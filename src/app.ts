@@ -87,7 +87,10 @@ export class Game {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
       // Whoever closes the game while the tree lights up keeps the night: the result is what saves it.
-      if (document.hidden && this.state === 'ending') this.enter('result');
+      if (document.hidden && this.state === 'ending') {
+        if (this.flight.phase === 'arrived') this.stage.skipCelebration();
+        this.enter('result');
+      }
       this.sound.hold(document.hidden);
     });
     onSavedElsewhere((saved) => this.adopt(saved));
@@ -98,9 +101,10 @@ export class Game {
 
   /** Another tab went on; this one must not write over it with what it remembers. */
   private adopt(saved: Saved): void {
-    const { sleigh, team } = this.saved;
+    const { sleigh, team, settings } = this.saved;
     Object.assign(this.saved, saved);
     this.sound.set(saved.settings.music, saved.settings.effects);
+    if (saved.settings.picture !== settings.picture) this.applyPicture();
     if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh), currentTeam(saved.nights, saved.team));
     if (this.idle || this.state === 'paused') this.enter(this.state);
   }
@@ -178,8 +182,7 @@ export class Game {
       const { settings } = this.saved;
       settings.picture = PICTURES[(PICTURES.indexOf(settings.picture) + 1) % PICTURES.length]!;
       save(this.saved);
-      this.pace = new Pace(this.startQuality());
-      this.stage.setQuality(QUALITY[this.pace.quality]);
+      this.applyPicture();
       this.menus.showSettings(settings);
       return;
     }
@@ -255,6 +258,11 @@ export class Game {
     small.height = CARD.height / 2;
     small.getContext('2d')!.drawImage(this.card, 0, 0, small.width, small.height);
     this.menus.showCard(small.toDataURL('image/jpeg', 0.88));
+  }
+
+  private applyPicture(): void {
+    this.pace = new Pace(this.startQuality());
+    this.stage.setQuality(QUALITY[this.pace.quality]);
   }
 
   private startQuality(): QualityName {
@@ -338,7 +346,9 @@ export class Game {
     const before = this.saved.daily;
     if (this.flight.phase !== 'arrived') return { newBest: false, streak: 0 };
     this.saved.daily = recordDaily(before, today, { score, rating });
-    return { newBest: before?.day === today && score > before.score, streak: before?.day === today ? 0 : this.saved.daily.streak };
+    // Only the first flight of a day makes the row longer, and none does after a journey back to yesterday.
+    const counted = before?.day !== today && this.saved.daily.day === today;
+    return { newBest: before?.day === today && score > before.score, streak: counted ? this.saved.daily.streak : 0 };
   }
 
   /** The letters of this night while the flight goes on. */
