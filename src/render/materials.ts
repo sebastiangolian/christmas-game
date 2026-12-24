@@ -132,7 +132,7 @@ export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim =
         '#include <emissivemap_fragment>',
         /* glsl */ `#include <emissivemap_fragment>
         float blinking = vEffect.y > 0.0 ? 0.55 + 0.45 * sin(uTime * 3.2 + vEffect.y * 2.4) : 1.0;
-        totalEmissiveRadiance += ownColor * vEffect.x * blinking * uGlow;
+        totalEmissiveRadiance += ownColor * vEffect.x * blinking * uGlow${dissolves ? ' * smoothstep(6.0, 20.0, length(vViewPosition))' : ''};
         float edge = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
         totalEmissiveRadiance += uRim * edge * uRimPower * (0.35 + 0.65 * max(0.0, vUp.y * 0.5 + 0.5)) * (vEffect.x > 0.0 ? 0.0 : 1.0);`,
       );
@@ -292,8 +292,13 @@ export const pointMaterial = (scale: { value: number }): THREE.ShaderMaterial =>
       void main() {
         vTint = tint;
         vec4 view = bendView(modelViewMatrix * vec4(position, 1.0));
+        // A light that passes right by the camera would fill half of the picture with haze.
+        vTint.a *= smoothstep(2.0, 12.0, -view.z);
         gl_Position = projectionMatrix * view;
         gl_PointSize = min(256.0, size * uScale / max(1.0, -view.z));
+        // A point goes out at once when its middle leaves the picture, so a large one fades before that.
+        vec2 off = abs(gl_Position.xy / max(0.001, gl_Position.w));
+        vTint.a *= 1.0 - smoothstep(0.72, 1.0, max(off.x, off.y)) * smoothstep(40.0, 140.0, gl_PointSize);
       }`,
     fragmentShader: /* glsl */ `
       varying vec4 vTint;

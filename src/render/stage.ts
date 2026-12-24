@@ -20,6 +20,18 @@ const SKY_LIGHT = new THREE.Vector3(-0.55, 1, 0.5).normalize();
 const SHADOW_SIZE = 46;
 const WREATH_COLORS = ['#7dff9a', '#ffd98a'].map((color) => new THREE.Color(color));
 const DANGER = new THREE.Color('#ff2a3f');
+/** Seconds a rocket climbs. */
+const ROCKET_TIME = 0.34;
+
+/** A rocket that a house sends up when its present arrives. */
+interface Rocket {
+  from: { x: number; y: number; s: number };
+  to: { x: number; y: number; s: number };
+  age: number;
+  big: boolean;
+  colors: readonly THREE.Color[];
+}
+
 const HEART_COLORS = ['#ff4d6d', '#ff9ab0', '#ffd98a'].map((color) => new THREE.Color(color));
 
 export interface Quality {
@@ -83,6 +95,7 @@ export class Stage {
   private readonly lamp = new THREE.PointLight('#fff0dc', 0, 40, 1.2);
   /** Chimneys that have just got a present. */
   private fountains: { x: number; y: number; s: number; left: number; colors: THREE.Color[] }[] = [];
+  private rockets: Rocket[] = [];
   private shake = 0;
   private readonly look = new THREE.Vector3();
   private readonly eye = new THREE.Vector3(0, 21, 12);
@@ -144,6 +157,7 @@ export class Stage {
     this.setWeather(land);
     this.sparks.clear();
     this.fountains = [];
+    this.rockets = [];
     this.finale?.dispose();
     this.finale = null;
     if (Number.isFinite(flight.night.length)) {
@@ -270,7 +284,11 @@ export class Stage {
       const { x, y, s, gold } = event.target;
       this.burst(x, y + 0.5, s, partyColors(event.target.id * 7 + 3), event.perfect || gold ? 90 : 45, event.perfect ? 11 : 8);
       this.sleigh.celebrate();
-      this.fountains.push({ x, y, s, left: 1.6, colors: partyColors(event.target.id * 7 + 3) });
+      const colors = partyColors(event.target.id * 7 + 3);
+      this.fountains.push({ x, y, s, left: 1.6, colors });
+      // The sleigh flies over the chimney and hides it, so the thanks go up where the player looks.
+      const side = x < 0 ? -1 : 1;
+      this.rockets.push({ from: { x, y, s }, to: { x: clamp(x + side * (6 + Math.random() * 3), -18, 18), y: 19.5 + Math.random() * 3, s: s + ROCKET_TIME * flight.speed + 9 }, age: 0, big: event.perfect || gold, colors });
     } else if (event.type === 'star') {
       const { x, y, s } = event.star;
       this.burst(x, y, s + 0.8, [new THREE.Color('#ffe27a'), new THREE.Color('#ffffff')], 9, 4, 0.3, flight.speed);
@@ -328,6 +346,7 @@ export class Stage {
     if (this.train?.update(flight.s, flight.night.speed[0], dt, this.sparks)) this.onWhistle();
     this.trailSnowballs(flight, dt);
     this.playFountains(dt);
+    this.playRockets(flight, dt);
     this.sparks.update(dt);
     this.moveCamera(flight, time, dt);
     this.letItSnow(land, flight.gust, dt);
@@ -428,14 +447,30 @@ export class Stage {
     this.fountains = this.fountains.filter((fountain) => (fountain.left -= dt) > 0);
   }
 
+  private playRockets(flight: Flight, dt: number): void {
+    for (const rocket of this.rockets) {
+      const { from, to, colors, big } = rocket;
+      rocket.age += dt;
+      const t = Math.min(1, rocket.age / ROCKET_TIME);
+      const x = lerp(from.x, to.x, t);
+      const y = lerp(from.y, to.y, 1 - (1 - t) ** 2);
+      const s = lerp(from.s, to.s, t);
+      for (let i = 0; i < 2; i++) this.sparks.add({ x, y: y - i * 0.4, z: -s, life: 0.4, size: 0.9, grow: 0.1, color: colors[i % colors.length]!, strength: 1.6 });
+      if (t === 1) this.burst(x, y, s, colors, big ? 90 : 45, big ? 13 : 9, big ? 0.95 : 0.8, flight.speed);
+    }
+    this.rockets = this.rockets.filter(({ age }) => age < ROCKET_TIME);
+  }
+
   private burst(x: number, y: number, s: number, colors: readonly THREE.Color[], count: number, force: number, size = 0.5, carry = 0): void {
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const lift = Math.random() * 2 - 0.6;
       const speed = force * (0.35 + Math.random() * 0.65);
       const flat = Math.sqrt(Math.max(0, 1 - (lift / 1.4) ** 2));
+      const [vx, vy, vz] = [Math.cos(angle) * flat * speed, lift * speed, Math.sin(angle) * flat * speed];
+      // Already a little apart, because all sparks in one spot are a white flash.
       this.sparks.add({
-        x, y, z: -s, vx: Math.cos(angle) * flat * speed, vy: lift * speed, vz: Math.sin(angle) * flat * speed - carry,
+        x: x + vx * 0.07, y: y + vy * 0.07, z: -s + vz * 0.07, vx, vy, vz: vz - carry,
         life: 0.6 + Math.random() * 0.9, size: size * (0.7 + Math.random() * 0.9), grow: 0.1,
         color: colors[i % colors.length]!, strength: 1.3, gravity: 7, drag: 1.6,
       });
