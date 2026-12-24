@@ -93,8 +93,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .throw svg { width: 2.7rem; height: 2.7rem; }
 .hud[data-device='touch'] .throw { display: inline-flex; }
 /* The flight is over: nothing left to press, only the tree to look at. */
-.hud :is(.round, .throw, .hint) { transition: transform 0.15s, background 0.15s, opacity 0.5s; }
-body[data-state='ending'] .hud :is(.round, .throw, .hint) { opacity: 0; }
+.hud :is(.round, .throw, .hint, .powers) { transition: transform 0.15s, background 0.15s, opacity 0.5s; }
+body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0; }
 /* Between the left edge and the button for the thumb. */
 .hud[data-device='touch'] .hint { left: max(1rem, env(safe-area-inset-left)); right: 7.6rem; bottom: 2rem; translate: none; width: auto; max-width: none; border-radius: 1.4rem; padding: 0.6rem 1rem; }
 .float { position: absolute; translate: -50% -50%; font-weight: 800; font-size: 1.25rem; white-space: nowrap; animation: float 0.95s ease-out forwards; }

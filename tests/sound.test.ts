@@ -91,3 +91,13 @@ describe('the carol of a flight', () => {
     expect(FakeContext.pitches.length / 8).toBeLessThan(60);
   });
 });
+
+it.each(['suspended', 'interrupted'])('wakes up with the next tap when it is %s', (state) => {
+  // An iPhone says "interrupted" after a phone call.
+  vi.stubGlobal('document', { hidden: false });
+  const sound = new Sound();
+  const resume = vi.fn(() => Promise.resolve());
+  Object.assign(sound, { context: { state, resume } });
+  sound.unlock();
+  expect(resume).toHaveBeenCalledOnce();
+});

@@ -82,6 +82,7 @@ export class Game {
     this.surface.addEventListener('webglcontextlost', () => this.pause());
     // Another window took the keyboard, so nobody steers the sleigh.
     window.addEventListener('blur', () => this.pause());
+    window.addEventListener('gamepaddisconnected', () => this.input.device === 'pad' && this.pause());
     window.addEventListener('resize', () => this.stage.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
@@ -379,6 +380,7 @@ export class Game {
 
   private readPadMenu(): void {
     const { move, press, back, start } = this.padMenu.read();
+    if (press || back || start) this.sound.unlock();
     if (this.state === 'flying') {
       if (start) this.pause();
       return;

@@ -91,7 +91,16 @@ test('arrow keys move through the map', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeFocused();
 });
 
-test('a gamepad starts, steers, throws and pauses', async ({ page }) => {
+test('a gamepad starts, steers, throws and pauses, with sound', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { AudioContext } = window;
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super();
+        document.documentElement.dataset.sound = 'on';
+      }
+    };
+  });
   await open(page);
   await page.evaluate(() => {
     const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
@@ -109,6 +118,7 @@ test('a gamepad starts, steers, throws and pauses', async ({ page }) => {
   };
   await press(0);
   await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
+  await expect(page.locator('html')).toHaveAttribute('data-sound', 'on');
   await hold(14, true);
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.x)).toBeLessThan(-3);
   await hold(14, false);
@@ -118,6 +128,9 @@ test('a gamepad starts, steers, throws and pauses', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   await press(9);
   await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
+  // Its battery is empty: nobody steers any more.
+  await page.evaluate(() => window.dispatchEvent(new Event('gamepaddisconnected')));
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
 });
 
 test('plays without a network after the first visit', async ({ page, context }) => {
