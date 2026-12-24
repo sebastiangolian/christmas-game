@@ -8,6 +8,8 @@ export const shared = {
   rim: { value: new THREE.Color('#7fa8ff') },
   snowColor: { value: new THREE.Color('#dfeaff') },
   wind: { value: 0 },
+  /** What a frozen lake mirrors: the sky at its foot and higher up, the aurora and the moon. */
+  mirror: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] },
 };
 
 export const BEND_GLSL = /* glsl */ `
@@ -38,6 +40,7 @@ const bindShared = (shader: { uniforms: Record<string, THREE.IUniform> }): void 
   shader.uniforms.uRim = shared.rim;
   shader.uniforms.uSnowColor = shared.snowColor;
   shader.uniforms.uWind = shared.wind;
+  shader.uniforms.uMirror = shared.mirror;
 };
 
 const PROJECT = /* glsl */ `
@@ -171,7 +174,7 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone[2];\nuniform vec3 uShade[2];\nuniform vec3 uRoad[2];\nuniform float uRoadWidth[2];\nuniform float uIce[2];\nuniform vec4 uChange;\nuniform vec3 uRim;\n${NOISE_GLSL}`,
+        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone[2];\nuniform vec3 uShade[2];\nuniform vec3 uRoad[2];\nuniform float uRoadWidth[2];\nuniform float uIce[2];\nuniform vec4 uChange;\nuniform vec3 uMirror[4];\nuniform vec3 uRim;\n${NOISE_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -188,10 +191,12 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
         float tracks = smoothstep(0.32, 0.1, abs(abs(middle) - 1.0)) * road;
         tone = mix(tone, roadTone * (0.85 + 0.3 * noise2(spot * 3.0)), road * 0.75);
         tone *= 1.0 - tracks * 0.22;
-        float ice = mix(uIce[0], uIce[1], turned) * (1.0 - smoothstep(15.0, 21.0, abs(spot.x) + noise2(spot * 0.2) * 5.0));
+        float ice = mix(uIce[0], uIce[1], turned) * (1.0 - smoothstep(27.0, 33.0, abs(spot.x) + noise2(spot * 0.07) * 14.0));
         float crack = smoothstep(0.035, 0.0, abs(noise2(spot * 0.32) - 0.5)) + smoothstep(0.02, 0.0, abs(noise2(spot * 0.9 + 7.0) - 0.5)) * 0.5;
-        vec3 iceTone = mix(vec3(0.03, 0.16, 0.24), vec3(0.16, 0.42, 0.52), noise2(spot * 0.11)) + crack * 0.35;
-        tone = mix(tone, iceTone, ice * (0.55 + 0.45 * smoothstep(0.35, 0.6, noise2(spot * 0.21 + 3.0))));
+        // Wind keeps the ice clear in large patches; thin snow lies on the rest.
+        ice *= 0.35 + 0.65 * smoothstep(0.3, 0.52, noise2(spot * 0.17 + 3.0) * 0.75 + noise2(spot * 0.8) * 0.25);
+        vec3 iceTone = mix(vec3(0.012, 0.07, 0.13), vec3(0.05, 0.22, 0.32), noise2(spot * 0.11)) + crack * 0.3;
+        tone = mix(tone, iceTone, ice);
         diffuseColor.rgb = tone;`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.28, ice);')
@@ -201,7 +206,20 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
         // Snow crystals catch the moon as the camera moves.
         vec2 grain = floor(spot * 9.0);
         float spark = step(0.985, hash21(grain)) * pow(max(0.0, sin(hash21(grain + 5.0) * 40.0 + (cameraPosition.x + cameraPosition.z) * 0.9)), 12.0);
-        totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * spark * 0.9 * (1.0 - road) * smoothstep(90.0, 20.0, length(vViewPosition));`,
+        totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * spark * 0.9 * (1.0 - road) * (1.0 - ice) * smoothstep(90.0, 20.0, length(vViewPosition));
+        if (ice > 0.01) {
+          vec3 back = normalize(vPlace - cameraPosition);
+          back.y = abs(back.y);
+          // The sheet is not quite flat, so the picture in it is broken a little.
+          vec2 bump = vec2(noise2(spot * vec2(0.9, 0.22)), noise2(spot * vec2(0.7, 0.3) + 9.0)) - 0.5;
+          float across = atan(back.x + bump.x * 0.12, -back.z), up = back.y + bump.y * 0.1;
+          vec3 mirrored = mix(uMirror[0], uMirror[1], smoothstep(0.05, 0.6, up));
+          float curtain = noise2(vec2(across * 7.0 + uTime * 0.03, 1.0)) * noise2(vec2(across * 26.0 + sin(uTime * 0.2) * 2.0, uTime * 0.2));
+          mirrored += uMirror[2] * curtain * 2.4 * smoothstep(0.08, 0.3, up) * smoothstep(0.95, 0.4, up);
+          mirrored += uMirror[3] * exp(-pow((across + 0.363) * 6.5, 2.0)) * (0.25 + 0.9 * noise2(spot * vec2(1.6, 0.35)));
+          float glance = 0.16 + 0.84 * pow(1.0 - back.y, 3.0);
+          totalEmissiveRadiance += mirrored * glance * ice * (1.0 - crack * 0.5);
+        }`,
       );
   };
   material.customProgramCacheKey = () => 'ground';

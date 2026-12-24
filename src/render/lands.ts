@@ -64,7 +64,7 @@ export const LANDS: Record<Land, LandLook> = {
     fog: { color: '#46747a', near: 35, far: 215 },
     moon: { color: '#e4fbff', intensity: 1.33, size: 1.3 },
     ambient: { sky: '#a5d6de', ground: '#3c5a66', intensity: 0.63 },
-    aurora: { strength: 0.2, low: '#5fffe0', high: '#5aa0ff' },
+    aurora: { strength: 0.65, low: '#5fffe0', high: '#5aa0ff' },
     mountains: { near: '#38555b', far: '#46747a', height: 0.07 },
     rim: '#c8f6ff',
     ground: { snow: '#e2f3f5', shade: '#a9cdd4', road: '#9fc0c8', roadWidth: 0, ice: 1 },

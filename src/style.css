@@ -68,7 +68,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .round { width: 2.8rem; min-height: 2.8rem; padding: 0; background: var(--glass); }
 .combo { grid-column: 1; align-self: start; padding-top: 0.4rem; }
 .combo b { display: inline-block; font-size: 2.6rem; line-height: 1; color: var(--gold); margin-right: 0.5rem; font-style: italic; }
-.combo span { font-weight: 600; }
+.combo span { font-weight: 600; white-space: nowrap; }
 /* The meeting with the giant */
 .giant { position: absolute; left: 50%; top: max(1rem, env(safe-area-inset-top)); translate: -50%; display: grid; justify-items: center; gap: 0.3rem; }
 .giant-name { font-family: var(--display); font-weight: 700; font-size: 1.5rem; line-height: 1; }
