@@ -6,6 +6,7 @@ import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
 import { fly, still } from './helpers';
+import { human, SKILLS, type Skill } from './human';
 
 const calm: Night = { ...NIGHTS[0]!, hazards: { cloud: 1 }, hazardGap: [1e9, 1e9] };
 
@@ -126,6 +127,43 @@ describe('a careful pilot', () => {
     fly(flight, autopilot, 240);
     expect(flight.s).toBeGreaterThan(4000);
     expect(flight.passed).toBeGreaterThan(50);
+  });
+});
+
+describe('people of different skill', () => {
+  /** Twenty flights on the course players get. */
+  const flights = (id: string, skill: Skill, rules = RULES.classic) =>
+    Array.from({ length: 20 }, (_, i) => {
+      const night = NIGHTS.find((item) => item.id === id)!;
+      const flight = new Flight(night, night.seed, rules);
+      fly(flight, human(skill, i + 1));
+      return rate(flight).rating;
+    });
+  const share = (ratings: number[], least: number): number => ratings.filter((rating) => rating >= least).length / ratings.length;
+
+  it('a child gets through the first two nights', () => {
+    for (const id of ['hollow', 'pines']) expect(share(flights(id, SKILLS.child), 1), id).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it('a child can see the whole journey with a gentle flight', () => {
+    for (const { id } of NIGHTS) expect(share(flights(id, SKILLS.child, RULES.gentle), 1), id).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('a beginner opens every night within a few tries', () => {
+    for (const { id } of NIGHTS) expect(share(flights(id, SKILLS.beginner), 1), id).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('a regular player can earn all stars', () => {
+    for (const { id } of NIGHTS) expect(share(flights(id, SKILLS.regular), 3), id).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it('nobody flies through Endless Night forever', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const flight = new Flight(ENDLESS, seed);
+      fly(flight, human(SKILLS.regular, seed), 900);
+      expect(flight.phase, `seed ${seed}`).toBe('lost');
+      expect(flight.s, `seed ${seed}`).toBeGreaterThan(1500);
+    }
   });
 });
 

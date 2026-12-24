@@ -26,11 +26,13 @@ lights up depends on how many presents you delivered.
 | Present | Flies forward and falls. In a marked chimney: delivered. Dead centre: "Perfect" bonus |
 | Combo | Every 3 deliveries in a row raise the multiplier, up to x5. A miss or a hit resets it |
 | Hearts | Three. A hit costs one, then the sleigh blinks and is safe for a moment |
+| Comet | Fast, safe, and presents throw themselves |
 | Rating | 1, 2 or 3 stars for 50, 75 and 90 percent of the marked chimneys |
 | Progress | One star opens the next night |
 
 Pick-ups: star (points), cocoa (one heart), magnet (pulls stars in), comet (speed, no damage).
-Hazards: grumpy snow clouds, hot-air balloons, tall pines, church towers, snowmen with snowballs.
+Hazards: grumpy snow clouds, hot-air balloons, tall pines, church towers, ice arches, snowmen with
+snowballs. Later nights place them closer to the good line.
 
 ## The journey
 
@@ -41,7 +43,7 @@ Hazards: grumpy snow clouds, hot-air balloons, tall pines, church towers, snowme
 | 3 | Frozen Harbour | Teal fog, ice, lighthouse | Balloons, low visibility |
 | 4 | Crystal Peaks | Violet, ice arches | Narrow passages, wind |
 | 5 | Lantern City | Warm towers, neon | Dense targets at different heights |
-| 6 | The Great Blizzard | Storm, then dawn | Finale: warm the heart of the Snow Giant |
+| 6 | The Great Blizzard | Storm, then dawn | Finale: warm the heart of the lonely Snow Giant |
 
 After the journey: Endless Night (survive as long as you can) and Santa's workshop, where stars
 unlock new sleighs.
@@ -50,7 +52,7 @@ unlock new sleighs.
 
 - Stylised 3D with soft shapes, thick snow on everything, cold night against warm windows.
 - All art is made in code: geometry from primitives, sky and aurora from shaders, icons from SVG.
-  No downloads means no licences to track and a game of well under 1 MB.
+  No downloaded art means no licences to track, and the whole game is smaller than one photo.
 - The world bends down towards the horizon, so houses rise over the edge of a small planet.
 - Three quality levels. The game measures its frame rate and lowers the level by itself.
 
@@ -75,20 +77,18 @@ night with a scripted pilot and check that every night can be finished.
 
 ## Steps
 
-Each step is one pull request that leaves the game working. Every merge to `main` is published to
-GitHub Pages.
+Each step was one pull request that left the game working.
 
 1. Plan, tooling, CI, publishing
-2. Rules: world generation, flight, presents, scoring
+2. Rules: world generation, flight, presents, hazards, pick-ups, scoring
 3. First playable night: scene, sleigh, HUD, menus
 4. Music and sound effects
-5. Effects: glow, stardust, fireworks, the tree that lights up, quality levels
-6. Pick-ups and moving hazards
-7. The journey: lands 2 to 5, map, saved progress
-8. The Great Blizzard
-9. Endless Night and the workshop
-10. Phones, gamepads, accessibility, offline play
-11. Balance pass with a scripted pilot, README with pictures
+5. Effects: glow, smoke, fireworks, the tree that lights up, quality levels
+6. The journey: six lands, map, saved progress, gentle flight
+7. The Snow Giant at the end of the last night
+8. Endless Night and the workshop
+9. Phones, gamepads, offline play, accessibility
+10. Balance with simulated players, README with pictures
 
 ## Done means
 
