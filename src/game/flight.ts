@@ -375,15 +375,24 @@ export class Flight {
   }
 
   private faultOf({ x, s, target, giant, wagon }: Aim): Fault | null {
-    const meant = this.upcoming();
-    if (target || giant !== null || wagon !== null || !meant) return null;
+    if (target || giant !== null || wagon !== null) return null;
     const { reach } = this.rules;
-    const across = (x - meant.x) / reach.x;
-    const along = (s - meant.s) / reach.s;
-    // Far from every chimney nobody can say what was meant.
-    if (Math.abs(across) > 4 || Math.abs(along) > 5) return null;
-    if (Math.abs(across) > Math.abs(along)) return across < 0 ? 'left' : 'right';
-    return along < 0 ? 'early' : 'late';
+    let nearest = Infinity;
+    let fault: Fault | null = null;
+    // The one meant may be right under the sleigh: whoever throws there is far too late.
+    for (const { target: chimney } of this.course.targetsUpTo(this.s + 250).slice(Math.max(0, this.nextTarget - 1))) {
+      if (this.promised.has(chimney!.id)) continue;
+      const across = (x - chimney!.x) / reach.x;
+      const along = (s - chimney!.s) / reach.s;
+      // A throw that comes late is late by up to the whole way that a present flies.
+      const off = along > 0 ? along * 0.5 : along;
+      const distance = Math.hypot(across, off);
+      // Far from every chimney nobody can say what was meant.
+      if (Math.abs(across) > 4 || Math.abs(off) > 5 || distance > nearest) continue;
+      nearest = distance;
+      fault = Math.abs(across) > Math.abs(off) ? (across < 0 ? 'left' : 'right') : along < 0 ? 'early' : 'late';
+    }
+    return fault;
   }
 
   private movePresents(dt: number): void {

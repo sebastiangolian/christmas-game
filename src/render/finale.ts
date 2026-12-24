@@ -94,6 +94,11 @@ export class Finale {
     this.rockets = 0;
   }
 
+  /** To the moment when everything is lit. */
+  skip(): void {
+    this.clock = Math.max(this.clock, 5);
+  }
+
   get running(): boolean {
     return this.clock >= 0;
   }

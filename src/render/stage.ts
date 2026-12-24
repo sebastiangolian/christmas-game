@@ -305,6 +305,12 @@ export class Stage {
     this.finale.start(share, rating);
   }
 
+  /** Nobody has seen the tree light up, because the page was put away. It shines when they come back. */
+  skipCelebration(): void {
+    this.finale?.skip();
+    this.farewell = 1;
+  }
+
   react(event: FlightEvent): void {
     const flight = this.flight!;
     if (event.type === 'delivered') {
@@ -496,7 +502,7 @@ export class Stage {
       const y = lerp(from.y, to.y, 1 - (1 - t) ** 2);
       const s = lerp(from.s, to.s, t);
       const count = Math.floor(dt * 120 + Math.random());
-      for (let i = 0; i < count; i++) this.sparks.add({ x, y: y - i * 0.4, z: -s, life: 0.4, size: 0.9, grow: 0.1, color: colors[i % colors.length]!, strength: 1.6 });
+      for (let i = 0; i < count; i++) this.sparks.add({ x, y: y - i * 0.4, z: -s, life: 0.4, size: 0.9, grow: 0.1, color: colors[Math.floor(Math.random() * colors.length)]!, strength: 1.6 });
       if (t === 1) this.burst(x, y, s, colors, big ? 90 : 45, big ? 13 : 9, big ? 0.95 : 0.8, flight.speed);
     }
     this.rockets = this.rockets.filter(({ age }) => age < ROCKET_TIME);

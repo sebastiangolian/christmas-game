@@ -83,6 +83,23 @@ describe('presents', () => {
     expect(events.filter(({ type }) => type === 'wasted')).toMatchObject([{ fault }]);
   });
 
+  it('that come when the sleigh is already over the chimney are late', () => {
+    const faults: (string | null)[] = [];
+    for (const night of NIGHTS) {
+      const quiet = { ...night, hazards: calm.hazards, hazardGap: calm.hazardGap, wind: 0 };
+      for (const { target } of new Flight(quiet, night.seed).course.targetsUpTo(900).slice(0, 8)) {
+        const flight = new Flight(quiet, night.seed);
+        flight.s = target!.s - 60;
+        const events = fly(flight, ({ s, presents }) => ({ ...still, goal: { x: target!.x, y: 14 }, throwing: s >= target!.s - 1 && !presents.length }), 5);
+        const present = events.flatMap((event) => (event.type === 'throw' ? [event.present] : []))[0]!;
+        // By chance it may fall into the next chimney or right next to it.
+        if (!present.target && !present.wagon) faults.push(present.fault);
+      }
+    }
+    expect(faults.length).toBeGreaterThan(50);
+    expect(faults.filter((fault) => fault === 'late').length / faults.length).toBeGreaterThan(0.85);
+  });
+
   it('are worth more in a row', () => {
     const flight = new Flight(calm, 1);
     const points = fly(flight, autopilot).flatMap((event) =>
