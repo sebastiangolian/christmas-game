@@ -79,6 +79,45 @@ test('every panel fits on the smallest phone', async ({ page }) => {
   expect(await outside()).toEqual([]);
 });
 
+test('the display of a gentle flight fits on the smallest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, '{"settings":{"gentle":true},"nights":{"hollow":{"rating":3,"score":900}}}');
+  // The metres of Endless Night belong to Endless Night.
+  await page.evaluate(() => {
+    window.sleigh.start('endless');
+    window.sleigh.skip(1);
+  });
+  await expect(page.locator('.distance')).toHaveText(/\d+ m/);
+  await page.evaluate(() => {
+    window.sleigh.start('pole');
+    window.sleigh.flight.stars = 374;
+    window.sleigh.flight.delivered = 44;
+  });
+  await expect(page.locator('.distance')).toBeEmpty();
+  await expect(page.getByText('374')).toBeVisible();
+  const [hearts, tally, pause] = await page.evaluate(() => ['.hearts span:last-child', '.tally', '[data-pause]'].map((name) => document.querySelector(name)!.getBoundingClientRect()));
+  expect(hearts!.right).toBeLessThanOrEqual(tally!.left);
+  expect(pause!.right).toBeLessThanOrEqual(320);
+});
+
+test('after a lost flight the same night is offered first', async ({ page }) => {
+  await open(page, SAVED);
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    const { flight } = window.sleigh;
+    flight.hearts = 1;
+    // Straight into whatever comes, until nothing is left.
+    for (let i = 0; i < 4000 && window.sleigh.state === 'flying'; i++) {
+      const hazard = flight.course.chunk(Math.floor((flight.s + 20) / 80)).hazards.find(({ s }) => s > flight.s);
+      if (hazard) Object.assign(flight, { x: hazard.x, y: hazard.y });
+      window.sleigh.skip(1 / 60);
+    }
+    window.sleigh.skip(3);
+  });
+  await expect(page.getByRole('dialog', { name: 'The sleigh needs a rest' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fly again' })).toBeFocused();
+});
+
 for (const [name, viewport, insets] of [
   ['upright', { width: 390, height: 844 }, { top: 59, bottom: 34, left: 0, right: 0 }],
   ['on its side', { width: 844, height: 390 }, { top: 0, bottom: 21, left: 59, right: 59 }],

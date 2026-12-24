@@ -29,7 +29,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
     { from: 'Zosia, 5', text: 'Fill all open cars of the express.', measure: 'trains', goal: 1 },
   ],
   pines: [
-    { from: 'Oskar, 7', text: 'Do not let the snowmen hit you.', measure: 'unhurt', goal: 1 },
+    { from: 'Oskar, 7', text: 'Fly past the snowmen without a hit.', measure: 'unhurt', goal: 1 },
     { from: 'Lena, 6', text: 'Deliver 20 presents in a row.', measure: 'row', goal: 20 },
     { from: 'Hugo, 9', text: 'Reach all 7 golden chimneys.', measure: 'golds', goal: 7 },
   ],

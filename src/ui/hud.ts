@@ -95,12 +95,17 @@ export class Hud {
   /** A child gets what the letter asked for, and a new team may thank for it. */
   wish({ from }: Wish, team?: string): void {
     const middle = window.innerWidth / 2;
-    const y = Math.max(144, window.innerHeight * 0.24);
+    const y = this.firstLine();
     this.float({ x: middle, y: team ? y - 34 : y }, `A wish came true: ${from}`, 'perfect');
     this.say(`A wish came true: ${from}`);
     if (!team) return;
     this.float({ x: middle, y }, `New in the stable: ${team}`, 'good');
     this.say(`New in the stable: ${team}`);
+  }
+
+  /** Height of the highest words over the scene, below the multiplier on a narrow phone. */
+  private firstLine(): number {
+    return Math.max(window.innerWidth <= 640 ? 192 : 144, window.innerHeight * 0.24);
   }
 
   /** For screen readers. What happens at the same moment is read together; a new text would cut off the last one. */
@@ -121,6 +126,7 @@ export class Hud {
       const percent = (flight.progress * 100).toFixed(1);
       this.style('route', 'width', `${percent}%`);
       this.style('sleigh', 'left', `${percent}%`);
+      this.set('distance', '');
     } else {
       this.set('gifts', String(flight.delivered));
       this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m`);
@@ -150,7 +156,10 @@ export class Hud {
       this.float(at, `${word} +${number.format(event.points)}`, event.perfect ? 'perfect' : 'good');
       this.say(`Delivered. ${event.combo} in a row.`);
     } else if (event.type === 'heart') {
-      this.float(project(event.x, event.y + 16, event.s), `+${number.format(event.points)}`, 'perfect');
+      const at = project(event.x, event.y, event.s);
+      // Beside him: above is the bar that shows how warm his heart is.
+      if (at) at.x += at.x < window.innerWidth / 2 ? -120 : 120;
+      this.float(at, `+${number.format(event.points)}`, 'perfect');
     } else if (event.type === 'warm') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.36 }, 'His heart is warm!', 'perfect');
       this.say('The heart of the Snow Giant is warm. The storm is over.');
@@ -161,7 +170,7 @@ export class Hud {
     } else if (event.type === 'express') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `Full steam! +${number.format(event.points)}`, 'perfect');
     } else if (event.type === 'wreath') {
-      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, `${event.streak > 1 ? `${event.streak} wreaths! ` : ''}+${event.points}`, 'good');
+      this.float({ x: window.innerWidth / 2, y: Math.max(window.innerHeight * 0.3, this.firstLine() + 36) }, `${event.streak > 1 ? `${event.streak} wreaths! ` : ''}+${event.points}`, 'good');
     } else if (event.type === 'close') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
     } else if (event.type === 'wasted') {

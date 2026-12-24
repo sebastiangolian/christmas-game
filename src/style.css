@@ -52,7 +52,8 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .hud button { pointer-events: auto; }
 .hearts { display: flex; gap: 0.2rem; color: #ff4d66; filter: drop-shadow(0 2px 4px rgb(5 10 35 / 0.6)); }
 .hearts svg { width: 1.7rem; height: 1.7rem; }
-.hearts .empty { color: rgb(255 255 255 / 0.28); }
+.hearts .empty { color: rgb(16 22 64 / 0.5); }
+.hearts .empty svg { stroke: rgb(255 255 255 / 0.7); stroke-width: 1.6; }
 .score b { font-size: 2.1rem; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .hud-middle { padding-top: 0.6rem; text-align: center; }
 .route { position: relative; height: 0.5rem; border-radius: 9px; background: rgb(8 16 48 / 0.55); border: 1px solid var(--edge); margin-right: 1.8rem; }
@@ -312,6 +313,13 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .numbers dd { font-size: 0.9rem; }
   .menus[data-open='workshop'] h2 { font-size: 1.6rem; }
   .sleigh { gap: 0.45rem; padding-inline: 0.5rem; font-size: 0.92rem; }
+  /* Five hearts, two long numbers and the button for a pause in one line. */
+  .hud { column-gap: 0.4rem; padding-inline: max(0.8rem, env(safe-area-inset-left)) max(0.8rem, env(safe-area-inset-right)); }
+  .hearts { gap: 0.1rem; padding-top: 0.3rem; }
+  .hearts svg { width: 1.15rem; height: 1.15rem; }
+  .hud-right { gap: 0.4rem; }
+  .tally { gap: 0.25rem; font-size: 0.95rem; padding-top: 0.6rem; }
+  .tally svg { width: 1.15rem; height: 1.15rem; }
   .swatch { width: 1.8rem; height: 1.8rem; }
 }
 
@@ -356,6 +364,14 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .menus[data-open='postcard'] header { grid-column: 1 / -1; margin-bottom: 0.4rem; }
   .card-picture { grid-row: 2 / 4; max-height: 66dvh; max-width: 52vw; }
   .menus[data-open='result'] .buttons .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* A small window on a desktop */
+@media (max-height: 480px) and (max-width: 560px) {
+  .menus[data-open='result'] .panel { width: min(27rem, 100%); }
+  .card-picture { max-width: 44vw; }
+  .menus[data-open='postcard'] .panel > * { min-width: 0; }
+  .menus[data-open='postcard'] input { width: 100%; min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
