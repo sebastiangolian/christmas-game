@@ -6,7 +6,8 @@ import type { GroundLook } from './materials';
 /** Decorations next to the flight path and how many of them stand in 80 metres. */
 export type PropKind =
   | 'pine' | 'pineTall' | 'pineLit' | 'birch' | 'lamp' | 'snowmanCute' | 'fence' | 'gifts' | 'candyCane'
-  | 'rock' | 'crystal' | 'boat' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner';
+  | 'rock' | 'crystal' | 'boat' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner'
+  | 'people' | 'skaters' | 'carousel' | 'ferrisWheel' | 'windmill';
 
 export interface LandLook {
   sky: { zenith: string; middle: string; horizon: string };
@@ -41,7 +42,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 0.45, fall: 2.2 },
     storm: 0,
     lamps: '#ffb45e',
-    props: { pine: 16, pineTall: 8, pineLit: 1.6, lamp: 5, snowmanCute: 1.2, fence: 3, gifts: 0.8, candyCane: 1.5, birch: 2 },
+    props: { pine: 16, pineTall: 8, pineLit: 1.6, lamp: 5, snowmanCute: 1.2, fence: 3, gifts: 0.8, candyCane: 1.5, birch: 2, people: 2.5, windmill: 0.5, carousel: 0.15 },
   },
   pines: {
     sky: { zenith: '#020c13', middle: '#08242d', horizon: '#30605b' },
@@ -56,7 +57,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 0.35, fall: 1.8 },
     storm: 0,
     lamps: '#ffc46b',
-    props: { pine: 34, pineTall: 26, pineLit: 1, lamp: 2, snowmanCute: 0.6, rock: 4, birch: 4, fence: 1.5 },
+    props: { pine: 34, pineTall: 26, pineLit: 1, lamp: 2, snowmanCute: 0.6, rock: 4, birch: 4, fence: 1.5, people: 0.7, windmill: 0.25 },
   },
   harbour: {
     sky: { zenith: '#07141f', middle: '#1c3b47', horizon: '#509192' },
@@ -71,7 +72,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 0.6, fall: 1.6 },
     storm: 0.25,
     lamps: '#ffd08a',
-    props: { boat: 2.4, lighthouse: 0.45, lamp: 4, pine: 8, rock: 5, igloo: 1, fence: 1, banner: 1, gifts: 0.6 },
+    props: { boat: 2.4, lighthouse: 0.45, lamp: 4, pine: 8, rock: 5, igloo: 1, fence: 1, banner: 1, gifts: 0.6, skaters: 1.4, people: 1.4 },
   },
   peaks: {
     sky: { zenith: '#0c061f', middle: '#2c1c50', horizon: '#ac306f' },
@@ -86,7 +87,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 0.5, fall: 2.6 },
     storm: 0,
     lamps: '#ffb170',
-    props: { peak: 3, crystal: 7, pine: 12, pineTall: 6, rock: 8, lamp: 2, igloo: 0.6 },
+    props: { peak: 3, crystal: 7, pine: 12, pineTall: 6, rock: 8, lamp: 2, igloo: 0.6, people: 0.5 },
   },
   city: {
     sky: { zenith: '#0b061b', middle: '#261637', horizon: '#bc5714' },
@@ -101,7 +102,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 0.4, fall: 2 },
     storm: 0,
     lamps: '#ffbf5a',
-    props: { skyscraper: 9, lamp: 9, stall: 3, pineLit: 4, banner: 3, gifts: 2, candyCane: 2, pine: 4, snowmanCute: 1 },
+    props: { skyscraper: 9, lamp: 9, stall: 3, pineLit: 4, banner: 3, gifts: 2, candyCane: 2, pine: 4, snowmanCute: 1, people: 4, carousel: 0.5, ferrisWheel: 0.55 },
   },
   blizzard: {
     sky: { zenith: '#0c111e', middle: '#263244', horizon: '#557199' },
@@ -116,7 +117,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 1, fall: 5 },
     storm: 0.8,
     lamps: '#ff9d5c',
-    props: { candyCane: 6, igloo: 1.6, pine: 14, crystal: 4, lamp: 5, gifts: 1.4, banner: 1.4, rock: 3, pineLit: 1 },
+    props: { candyCane: 6, igloo: 1.6, pine: 14, crystal: 4, lamp: 5, gifts: 1.4, banner: 1.4, rock: 3, pineLit: 1, people: 0.7 },
   },
 };
 

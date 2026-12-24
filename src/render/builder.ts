@@ -13,6 +13,8 @@ export interface Part {
   blink?: number;
   /** How much the wind moves it, metres at the top. */
   sway?: number;
+  /** Keeps turning: speed around the upright axis, speed around the axis towards the player, height of that axis. */
+  spin?: readonly [upright: number, facing: number, height: number];
   /** 0: no snow settles on it. */
   snow?: number;
 }
@@ -27,6 +29,8 @@ export interface Halo {
 export interface Model {
   geometry: THREE.BufferGeometry;
   halos: Halo[];
+  /** Has parts that keep turning. */
+  moving: boolean;
 }
 
 const matrix = new THREE.Matrix4();
@@ -49,11 +53,14 @@ export class Builder {
   private readonly colors: number[] = [];
   /** glow, blink, sway, snow */
   private readonly effects: number[] = [];
+  private readonly spins: number[] = [];
+  private moving = false;
   private readonly indices: number[] = [];
   private readonly halos: Halo[] = [];
 
   add(geometry: THREE.BufferGeometry, part: Part): this {
-    const { at = [0, 0, 0], turn = [0, 0, 0], scale = 1, glow = 0, blink = 0, sway = 0, snow = glow > 0 ? 0 : 1 } = part;
+    const { at = [0, 0, 0], turn = [0, 0, 0], scale = 1, glow = 0, blink = 0, sway = 0, spin = [0, 0, 0], snow = glow > 0 ? 0 : 1 } = part;
+    if (part.spin) this.moving = true;
     const [sx, sy, sz] = typeof scale === 'number' ? [scale, scale, scale] : scale;
     matrix.compose(place.set(...at), quaternion.setFromEuler(euler.set(...turn)), size.set(sx, sy, sz));
     normalMatrix.getNormalMatrix(matrix);
@@ -74,6 +81,7 @@ export class Builder {
       this.normals.push(vector.x, vector.y, vector.z);
       this.colors.push(low.r + (high.r - low.r) * height, low.g + (high.g - low.g) * height, low.b + (high.b - low.b) * height);
       this.effects.push(glow, blink, sway, snow);
+      this.spins.push(...spin);
     }
     const flip = sx * sy * sz < 0;
     const index = geometry.getIndex();
@@ -157,8 +165,9 @@ export class Builder {
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
     geometry.setAttribute('effect', new THREE.Float32BufferAttribute(this.effects, 4));
+    if (this.moving) geometry.setAttribute('spin', new THREE.Float32BufferAttribute(this.spins, 3));
     geometry.setIndex(this.indices);
     geometry.computeBoundingSphere();
-    return { geometry, halos: this.halos };
+    return { geometry, halos: this.halos, moving: this.moving };
   }
 }
