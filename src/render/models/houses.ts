@@ -41,6 +41,13 @@ const LOOKS: Record<HouseKind, readonly Colors[]> = {
     { wall: '#a35b52', trim: '#f8e8da', roof: '#4a2c34', door: '#2f5d62', window: '#ffd58a' },
     { wall: '#4f6f8a', trim: '#e8eef2', roof: '#2c3b52', door: '#c8443c', window: '#ffbe58' },
   ],
+  // The roof is the icing.
+  cupcake: [
+    { wall: '#e2476f', trim: '#fff3f7', roof: '#ffb3d2', door: '#7a3b24', window: '#ffd36b' },
+    { wall: '#3aa88c', trim: '#f4fff9', roof: '#fff0c8', door: '#c8443c', window: '#ffcf70' },
+    { wall: '#7a58c8', trim: '#f7f0ff', roof: '#a8e4ff', door: '#e2475b', window: '#ffd98a' },
+    { wall: '#8a4a2c', trim: '#ffe9d2', roof: '#ff8fb0', door: '#35806a', window: '#ffc95e' },
+  ],
 };
 
 const FAIRY = ['#ff4b4b', '#ffd34d', '#58e07c', '#5aa8ff', '#ff7ae0'];
@@ -202,6 +209,51 @@ const highrise = (b: Builder, c: Colors): void => {
   }
 };
 
+/** A paper case with lit windows, and icing in a spiral with a cherry on top. */
+const cupcake = (b: Builder, c: Colors): void => {
+  const { walls, ridge } = HOUSES.cupcake;
+  const bottom = 2.35;
+  const top = 3.05;
+  // Two folded cases, each showing where the other one goes in.
+  const folds = b.simple ? 14 : 26;
+  [c.wall, c.trim].forEach((paint, other) => {
+    const paper = new THREE.CylinderGeometry(top, bottom, walls + 0.6, folds * 2, 1, true);
+    const position = paper.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      if ((i % (folds * 2 + 1)) % 2 === other) continue;
+      position.setXYZ(i, position.getX(i) * 0.9, position.getY(i), position.getZ(i) * 0.9);
+    }
+    paper.computeVertexNormals();
+    b.add(paper, { paint, at: [0, walls / 2 - 0.3, 0], snow: 0 });
+  });
+  // Icing: thinner and thinner rings.
+  const layers = [[3.05, 0.95, walls + 0.25], [2.35, 0.9, walls + 1.35], [1.55, 0.85, walls + 2.4], [0.75, 0.7, walls + 3.3]] as const;
+  const pale = new THREE.Color(c.roof).lerp(new THREE.Color('#ffffff'), 0.55);
+  for (const [radius, thick, y] of layers) {
+    b.add(new THREE.TorusGeometry(radius * 0.78, thick, b.simple ? 5 : 9, b.simple ? 12 : 26), { paint: [c.roof, pale], at: [0, y, 0], turn: [Math.PI / 2, 0, 0], glow: 0.06, snow: 0.45 });
+    b.ball(radius * 0.8, { paint: c.roof, at: [0, y, 0], scale: [1, 0.55, 1], snow: 0.3 }, 12);
+  }
+  b.ball(0.62, { paint: ['#b0122c', '#ff4058'], at: [0, ridge + 0.55, 0], glow: 0.3, snow: 0.2 }, 12);
+  b.pipe([[0, ridge + 1, 0], [0.12, ridge + 1.6, 0], [0.5, ridge + 2, 0]], 0.05, { paint: '#3a7a3c', snow: 0 }, 4);
+  if (!b.simple) {
+    const sprinkles = ['#ff4b6b', '#ffd34d', '#58d6a0', '#5aa8ff', '#ffffff'];
+    for (let i = 0; i < 46; i++) {
+      const [radius, thick, y] = layers[i % 3]!;
+      const angle = i * 2.4;
+      const lift = 0.5 + (i % 4) * 0.22;
+      const out = radius * 0.78 + Math.cos(lift) * thick;
+      b.box(0.3, 0.1, 0.1, { paint: sprinkles[i % 5]!, at: [Math.cos(angle) * out, y + Math.sin(lift) * thick, Math.sin(angle) * out], turn: [0, angle * 3, 0.5], glow: 0.4 });
+    }
+    const round = Array.from({ length: 13 }, (_, i) => [Math.cos((i / 12) * Math.PI * 2) * 3.3, walls - 0.15, Math.sin((i / 12) * Math.PI * 2) * 3.3] as const);
+    b.lights(round, 24, FAIRY, 0.1);
+  }
+  for (const end of [1, -1]) {
+    door(b, c, end * 2.62, end);
+    for (const side of [-1, 1]) windowAt(b, c, [side * 1.75, 1.75, end * 2.08], end > 0 ? side * 0.7 : Math.PI - side * 0.7, 0.75, 0.95);
+  }
+  for (const side of [-1, 1]) windowAt(b, c, [side * 2.72, 1.75, 0], (side * Math.PI) / 2, 0.85, 1);
+};
+
 export const houseLooks = (kind: HouseKind): number => LOOKS[kind].length;
 
 export const buildHouse = (kind: HouseKind, look: number, simple = false): Model => {
@@ -209,6 +261,7 @@ export const buildHouse = (kind: HouseKind, look: number, simple = false): Model
   const { walls, depth } = HOUSES[kind];
   const b = new Builder(simple);
   if (kind === 'highrise') highrise(b, colors);
+  else if (kind === 'cupcake') cupcake(b, colors);
   else cottageLike(b, kind, colors);
   if (kind === 'cabin' || kind === 'lodge') logs(b, kind, colors);
   if (kind === 'gingerbread') icing(b, kind);

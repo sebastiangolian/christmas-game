@@ -210,7 +210,7 @@ export class Stage {
   private letItSnow({ snowfall }: LandLook, gust: number, dt: number): void {
     // The storm ends with the morning, and people who asked for less motion get a calm one.
     const calm = this.still ? Math.max(0.75, this.dawn) : this.dawn;
-    this.snowfall.update(dt, lerp(snowfall.amount, 0.25, this.dawn), lerp(snowfall.fall, 1.6, calm), gust * 2.2 + lerp(snowfall.side, 0.6, calm));
+    this.snowfall.update(dt, lerp(snowfall.amount, 0.25, this.dawn), lerp(snowfall.fall, 1.6, calm), gust * 2.2 + lerp(snowfall.side, 0.6, calm), snowfall.sugar);
     shared.blowing.value = clamp((snowfall.side - 1) / 14, 0, 1) * (1 - calm);
   }
 

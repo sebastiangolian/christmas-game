@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { Random } from '../core/random';
 import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
 import { crossing, type Aim, type Flight } from '../game/flight';
-import { hazardPosition } from '../game/hazards';
-import type { HazardKind } from '../game/nights';
+import { geyserHeight, hazardPosition } from '../game/hazards';
+import { landAt, type HazardKind } from '../game/nights';
 import { Builder } from './builder';
+import { LANDS } from './lands';
 import { BEND_GLSL, shared, solidMaterial, plainMaterial } from './materials';
 import { buildHazard } from './models/hazards';
 import { star, wreathRing } from './models/props';
@@ -123,7 +124,6 @@ const WARN_TIME = 1.7;
 const GREEN = new THREE.Color('#5dffa0');
 const GOLD = new THREE.Color('#ffc53a');
 const WHITE = new THREE.Color('#ffffff');
-const WISH = new THREE.Color('#ff5a78');
 
 class Pool<T extends THREE.Object3D> {
   private readonly items: T[] = [];
@@ -167,8 +167,11 @@ export class Actors {
   readonly group = new THREE.Group();
   private readonly material = solidMaterial({ snow: 0, roughness: 0.4, rim: 0.7 });
   private readonly snowy = solidMaterial({ snow: 1, dissolves: true });
+  private readonly wet = solidMaterial({ snow: 0, roughness: 0.22, dissolves: true });
   private readonly stars: THREE.InstancedMesh;
   private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
+  /** The pools geysers rise from. */
+  private readonly puddles: Pool<THREE.Mesh>;
   private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
   private readonly presents: Pool<THREE.Mesh>[];
   private readonly snowballs: Pool<THREE.Group>;
@@ -178,6 +181,7 @@ export class Actors {
   private readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly dummy = new THREE.Object3D();
   private lock = 0;
+  private readonly wish = new THREE.Color();
 
   constructor() {
     this.stars = new THREE.InstancedMesh(starShape(), this.material, MAX_STARS);
@@ -189,9 +193,10 @@ export class Actors {
       result.frustumCulled = false;
       return result;
     };
-    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch'] as const) {
-      this.hazards.set(kind, new Pool(mesh(buildHazard(kind).geometry, this.snowy), this.group));
+    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser'] as const) {
+      this.hazards.set(kind, new Pool(mesh(buildHazard(kind).geometry, kind === 'geyser' ? this.wet : this.snowy), this.group));
     }
+    this.puddles = new Pool(mesh(buildHazard('puddle').geometry, this.snowy), this.group);
     for (const kind of ['cocoa', 'magnet', 'comet'] as const) {
       this.pickups.set(kind, new Pool(mesh(pickupShape(kind), this.material, false), this.group));
     }
@@ -240,8 +245,9 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
   update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
-    const pools = [...this.hazards.values(), ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
+    const pools = [...this.hazards.values(), this.puddles, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
+    this.wish.set(LANDS[landAt(flight.night, flight.s).land].beam);
     let count = 0;
     // The snowy square with the tree lies behind the finish. Nothing of the course belongs there.
     const inside = ({ s }: { s: number }): boolean => s <= flight.finish;
@@ -295,7 +301,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
   }
 
   dispose(): void {
-    const seen = new Set<{ dispose(): void }>([this.material, this.snowy]);
+    const seen = new Set<{ dispose(): void }>([this.material, this.snowy, this.wet]);
     this.group.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       seen.add(object.geometry);
@@ -319,9 +325,15 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     if (hazard.s < flight.s - (hazard.kind === 'arch' ? 14 : 8)) return;
     const mesh = this.hazards.get(hazard.kind)!.take();
     const at = hazardPosition(hazard, flight.time);
-    const floats = hazard.kind === 'cloud' || hazard.kind === 'balloon';
+    const floats = hazard.kind === 'cloud' || hazard.kind === 'balloon' || hazard.kind === 'lollipop';
     mesh.position.set(at.x, floats ? at.y : -0.2, -hazard.s);
     mesh.scale.setScalar(hazard.kind === 'pine' ? hazard.y / 17 : 1);
+    if (hazard.kind === 'geyser') {
+      const height = geyserHeight(hazard, flight.time);
+      mesh.position.y = height - 2.4;
+      mesh.rotation.y = flight.time * 2.2;
+      this.puddles.take().position.set(at.x, -0.1, -hazard.s);
+    }
     if (hazard.kind === 'balloon') mesh.rotation.y = flight.time * 0.2 + hazard.phase;
     if (hazard.kind === 'snowman') {
       // Winds up before the throw.
@@ -346,7 +358,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     beam.position.set(target.x, target.y, -target.s);
     const width = 1 - (coming ?? 0) * 0.75;
     beam.scale.set(width, 1, width);
-    (material.uniforms.uColor!.value as THREE.Color).copy(good ? GREEN : target.gold ? GOLD : WISH);
+    (material.uniforms.uColor!.value as THREE.Color).copy(good ? GREEN : target.gold ? GOLD : this.wish);
     material.uniforms.uPower!.value = (good ? 1.5 : target.gold ? 1.05 : 0.95) * Math.min(1, (230 - ahead) / 60);
     gift.visible = coming === null;
     gift.position.y = 3.1 + Math.sin(time * 3 + target.id) * 0.3;

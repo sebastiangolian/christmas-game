@@ -267,6 +267,7 @@ export class Course {
       if (kind === 'cloud' || kind === 'balloon') hazard.y = clamp(path.y + random.range(-2, 2), 12, 20);
       if (kind === 'pine') hazard.y = random.range(15, 19);
       if (kind === 'tower') hazard.y = 20;
+      if (kind === 'lollipop') hazard.y = random.range(13, 19);
       // A trunk or a tower must not stand in a marked house or in front of its chimney.
       const nearTarget = chunk.houses.some(
         (house) => Math.abs(house.s - s) <= ROW && Math.abs(house.x - hazard.x) < HOUSES[house.kind].width / 2 + 2.2,

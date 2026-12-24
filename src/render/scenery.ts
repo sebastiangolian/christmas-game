@@ -29,7 +29,7 @@ const heightIn = (x: number, s: number, land: Land): number => {
   const bumps = noise1(s * 0.09 + x * 0.21, 1) * 0.22;
   if (side < 17) return bumps - 0.1;
   const { hills } = LANDS[land];
-  const steep = land === 'peaks' ? smoothstep(20, 62, side) : smoothstep(17, 78, side);
+  const steep = land === 'peaks' ? smoothstep(20, 62, side) : land === 'candy' ? smoothstep(19, 50, side) : smoothstep(17, 78, side);
   const roll = noise1(s * 0.024, x > 0 ? 5 : 9) * 0.5 + noise1(s * 0.06 + side * 0.07, 12) * 0.22 + 0.75;
   return bumps - 0.1 + steep * hills * roll + smoothstep(17, 30, side) * noise1(side * 0.13 + s * 0.05, 4) * 1.4;
 };
@@ -43,8 +43,8 @@ export const groundHeight = (x: number, s: number, night: Night): number => {
 };
 
 /** Low things may stand under the flight path, between the rows of houses. */
-const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch', 'carousel']);
-const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel']);
+const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch', 'carousel', 'gumdrop', 'cookie', 'gingerMan', 'donut']);
+const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel', 'iceCream']);
 
 /** Decorations of one part of the valley. They never influence the rules. */
 export const decorate = (night: Night, seed: number, chunk: Chunk): { props: PlacedProp[]; houses: PlacedHouse[] } => {
@@ -102,6 +102,9 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
         x = side * random.range(36, 56);
         turn = -side * 0.35;
         scale = 1;
+      } else if (kind === 'iceCream') {
+        x = side * random.range(27, 60);
+        scale *= 1.25;
       } else if (kind === 'windmill') {
         x = side * random.range(24, 52);
         turn = -side * 0.3;
@@ -125,6 +128,7 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
         scale *= 1 + Math.abs(x) * 0.006;
       }
       if (kind === 'fence' || kind === 'banner') turn = 0;
+      if (kind === 'donut' && Math.abs(x) < 18) scale *= 0.6;
       if (!clear(s) && Math.abs(x) < 34) continue;
       if (inHill(x, s)) continue;
       if (hasTrack(night, start) && Math.abs(x - trackX(s)) < (BIG.has(kind) ? 9 : 4.2)) continue;
