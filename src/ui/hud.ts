@@ -26,6 +26,7 @@ export class Hud {
   private readonly shown = new Map<string, string>();
   private readonly floats: HTMLElement[] = [];
   private readonly spoken: HTMLElement;
+  private readonly words: string[] = [];
   private readonly post: HTMLElement;
   private score = 0;
   /** Has thrown a present into the train before. */
@@ -89,10 +90,20 @@ export class Hud {
     this.post.innerHTML = `<b>${title}</b><span class="plain">${text}</span>`;
   }
 
-  /** A child gets what the letter asked for. */
-  wish({ from }: Wish): void {
-    this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.24 }, `A wish came true: ${from}`, 'perfect');
-    this.spoken.textContent = `A wish came true: ${from}`;
+  /** A child gets what the letter asked for, and a new team may thank for it. */
+  wish({ from }: Wish, team?: string): void {
+    const middle = window.innerWidth / 2;
+    const y = Math.max(144, window.innerHeight * 0.24);
+    this.float({ x: middle, y: team ? y - 34 : y }, `A wish came true: ${from}`, 'perfect');
+    this.say(`A wish came true: ${from}`);
+    if (!team) return;
+    this.float({ x: middle, y }, `New in the stable: ${team}`, 'good');
+    this.say(`New in the stable: ${team}`);
+  }
+
+  /** For screen readers. What happens at the same moment is read together; a new text would cut off the last one. */
+  private say(text: string): void {
+    this.words.push(text.replace(/\.$/, ''));
   }
 
   update(flight: Flight, device: Device, dt: number): void {
@@ -125,6 +136,7 @@ export class Hud {
     this.post.classList.toggle('is-read', flight.s > 88);
     this.set('hint', this.hint(flight, device, dt));
     this.element.dataset.device = device;
+    if (this.words.length) this.spoken.textContent = `${this.words.splice(0).join('. ')}.`;
   }
 
   react(event: FlightEvent, project: (x: number, y: number, s: number) => { x: number; y: number } | null): void {
@@ -134,16 +146,16 @@ export class Hud {
       if (at) at.x += at.x < window.innerWidth / 2 ? -95 : 95;
       const word = event.perfect ? 'Perfect!' : event.target.gold ? 'Golden!' : '';
       this.float(at, `${word} +${number.format(event.points)}`, event.perfect ? 'perfect' : 'good');
-      this.spoken.textContent = `Delivered. ${event.combo} in a row.`;
+      this.say(`Delivered. ${event.combo} in a row.`);
     } else if (event.type === 'heart') {
       this.float(project(event.x, event.y + 16, event.s), `+${number.format(event.points)}`, 'perfect');
     } else if (event.type === 'warm') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.36 }, 'His heart is warm!', 'perfect');
-      this.spoken.textContent = 'The heart of the Snow Giant is warm. The storm is over.';
+      this.say('The heart of the Snow Giant is warm. The storm is over.');
     } else if (event.type === 'loaded') {
       this.knowsExpress = true;
       this.float(project(event.x, event.y + 5, event.s), `${event.count}/${WAGONS.length} +${number.format(event.points)}`, 'good');
-      this.spoken.textContent = `${event.count} of ${WAGONS.length} cars of the express are full.`;
+      this.say(`${event.count} of ${WAGONS.length} cars of the express are full.`);
     } else if (event.type === 'express') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `Full steam! +${number.format(event.points)}`, 'perfect');
     } else if (event.type === 'wreath') {
@@ -162,7 +174,7 @@ export class Hud {
       this.element.classList.remove('is-hurt');
       void this.element.offsetWidth; // Starts the flash again.
       this.element.classList.add('is-hurt');
-      this.spoken.textContent = `Hit. ${event.hearts} hearts left.`;
+      this.say(`Hit. ${event.hearts} hearts left.`);
     }
   }
 

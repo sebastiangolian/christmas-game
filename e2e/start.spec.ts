@@ -315,3 +315,38 @@ test('a night is saved when the game is closed while the tree lights up', async 
   });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights.hollow.rating)).toBe(3);
 });
+
+test('two open tabs do not write over each other', async ({ page, context }) => {
+  await open(page);
+  const other = await context.newPage();
+  await open(other);
+  await other.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await page.bringToFront();
+  await page.getByRole('button', { name: /^Music/ }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!));
+  expect(saved.nights.hollow.rating).toBe(3);
+  expect(saved.settings.music).not.toBe(3);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByRole('button', { name: /Whispering Pines/ })).toBeEnabled();
+});
+
+test('a wish and the team it brings are told during the flight', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('starlight-sleigh', '{"nights":{"pines":{"rating":1,"score":9,"wishes":[0,1,2]},"harbour":{"rating":1,"score":9,"wishes":[0]}}}'),
+  );
+  await open(page);
+  const told = await page.evaluate(async () => {
+    const spoken = document.querySelector('[data-spoken]')!;
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    for (let i = 0; i < 6000 && !document.querySelector('.floats')!.textContent!.includes('New in the stable'); i++) window.sleigh.skip(1 / 60);
+    await new Promise((done) => new MutationObserver(done).observe(spoken, { childList: true }));
+    return spoken.textContent;
+  });
+  // Read together with what happened at the same moment.
+  expect(told).toMatch(/A wish came true: \w+, \d\. New in the stable: Huskies\. Delivered\. \d+ in a row\.$/);
+});
