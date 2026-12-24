@@ -1,8 +1,8 @@
-// Takes the pictures of the lands on the map from the game itself.
+// Takes the pictures of the lands on the map, and the one shown with a shared link, from the game itself.
 // Start `npm run dev -- --port 5173` first, then run `node scripts/land-pictures.mjs`.
 import { chromium } from '@playwright/test';
 
-const SCENES = { hollow: 40.5, pines: 47, harbour: 33, peaks: 27.6, city: 41, blizzard: 34 };
+const SCENES = { hollow: 40.5, pines: 47, harbour: 33, peaks: 27.6, city: 41, blizzard: 37 };
 const port = process.argv[2] ?? 5173;
 
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -35,4 +35,12 @@ await page.evaluate(() => {
 await page.addStyleTag({ content: '.hud, .menus { display: none !important; }' });
 await page.waitForTimeout(900);
 await page.screenshot({ path: 'public/lands/endless.jpg', type: 'jpeg', quality: 72, clip: { x: 0, y: 60, width: 1280, height: 250 } });
+// The title over the first village, for a link shared in a chat.
+await page.setViewportSize({ width: 1200, height: 630 });
+await page.goto(`http://localhost:${port}/?test&quality=high`);
+await page.waitForFunction(() => window.sleigh);
+await page.evaluate(() => window.sleigh.skip(12));
+await page.addStyleTag({ content: '.menus, .menus::before { background: none !important; } .menus button, .menus .row, .menus p:not(:first-child) { visibility: hidden !important; }' });
+await page.waitForTimeout(900);
+await page.screenshot({ path: 'public/share.jpg', type: 'jpeg', quality: 80 });
 await browser.close();

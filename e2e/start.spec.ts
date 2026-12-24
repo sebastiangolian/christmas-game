@@ -55,6 +55,14 @@ test('keys steer, throw and pause', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the sleigh waits while another window is in use', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+});
+
 test('the mouse steers and throws', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Start flying' }).click();

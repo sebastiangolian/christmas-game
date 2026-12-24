@@ -42,7 +42,7 @@ export const offline = (): Plugin => {
       folder = config.build.outDir;
     },
     closeBundle: () => {
-      const files = list(folder).filter((file) => !file.endsWith('sw.js') && !file.endsWith('.map')).sort();
+      const files = list(folder).filter((file) => !file.endsWith('sw.js') && !file.endsWith('.map') && !file.endsWith('share.jpg')).sort();
       const hash = createHash('sha256');
       for (const file of files) hash.update(file).update(readFileSync(file));
       const urls = files.map((file) => `./${relative(folder, file).replaceAll('\\', '/')}`).map((url) => (url === './index.html' ? './' : url));
