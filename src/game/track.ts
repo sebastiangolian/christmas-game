@@ -1,6 +1,6 @@
 import { noise1, smoothstep } from '../core/math';
-import { CHUNK } from '../game/course';
-import { landAt, type Land, type Night } from '../game/nights';
+import { CHUNK } from './course';
+import { landAt, type Land, type Night } from './nights';
 
 const WITH_TRAIN: ReadonlySet<Land> = new Set(['hollow', 'pines', 'city', 'peaks', 'pole']);
 

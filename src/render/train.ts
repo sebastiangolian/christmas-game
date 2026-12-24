@@ -1,16 +1,15 @@
 import * as THREE from 'three';
+import { CAR, CARS, WAGONS, type Express } from '../game/express';
 import type { Night } from '../game/nights';
+import { hasTrack, trackEnd, trackX, trackY } from '../game/track';
 import { Builder } from './builder';
 import { solidMaterial } from './materials';
-import { star } from './models/props';
+import { present, star } from './models/props';
 import type { Sparks } from './points';
-import { hasTrack, trackEnd, trackX, trackY } from './track';
 
 const FAIRY = ['#ff4b4b', '#ffd34d', '#58e07c', '#5aa8ff'];
 const SNOW: [string, string] = ['#c9d9ff', '#ffffff'];
-/** Metres from the middle of one car to the next. */
-const CAR = 6.4;
-const COACHES = ['#a8323c', '#2f6b4f', '#35528f', '#a8323c', '#2f6b4f', '#7a3f8f'];
+const COACHES = ['#a8323c', '#2f6b4f', '#35528f'];
 
 const wheels = (b: Builder, places: readonly number[], radius: number): void => {
   for (const z of places) {
@@ -64,68 +63,79 @@ const coach = (color: string): THREE.BufferGeometry => {
   return b.build().geometry;
 };
 
+/** An open car with straw. It waits for a present. */
 const cargo = (): THREE.BufferGeometry => {
   const b = new Builder();
   wheels(b, [-1.9, 1.9], 0.42);
-  b.box(2.3, 0.8, 5.6, { paint: '#7a4a32', at: [0, 1.3, 0], snow: 0 });
-  const papers = [['#e2304a', '#ffe27a'], ['#3f7fe8', '#ffffff'], ['#2f9f62', '#ffd34d'], ['#a650dc', '#b8ffe8'], ['#ff8a3c', '#fff6ec']] as const;
-  for (let i = 0; i < 9; i++) {
-    const [paper, ribbon] = papers[i % 5]!;
-    const size = 0.95 + (i % 3) * 0.2;
-    const at = [((i % 2) - 0.5) * 1.05, 1.7 + (i % 4 === 3 ? 0.95 : 0) + size / 2, -2.2 + i * 0.55] as const;
-    b.box(size, size, size, { paint: paper, at, turn: [0, i * 0.5, 0], snow: 0.4 });
-    b.box(size * 1.03, size * 1.03, size * 0.2, { paint: ribbon, at, turn: [0, i * 0.5, 0], snow: 0 });
-    b.box(size * 0.2, size * 1.03, size * 1.03, { paint: ribbon, at, turn: [0, i * 0.5, 0], snow: 0 });
+  b.box(2.5, 0.3, 5.6, { paint: '#5b3440', at: [0, 1, 0], snow: 0 });
+  for (const side of [-1, 1]) {
+    b.box(0.18, 1.15, 5.6, { paint: ['#7a4a32', '#a9764c'], at: [side * 1.2, 1.6, 0], snow: 0.4 });
+    b.box(2.5, 1.15, 0.18, { paint: ['#7a4a32', '#a9764c'], at: [0, 1.6, side * 2.75], snow: 0.4 });
+    b.box(0.24, 0.16, 5.7, { paint: '#ffcf5a', at: [side * 1.2, 2.2, 0], snow: 0, glow: 0.3 });
+    b.lights([[side * 1.34, 2.05, -2.7], [side * 1.34, 2.05, 2.7]], 11, FAIRY, 0.1);
   }
+  b.box(2.2, 0.3, 5.3, { paint: '#ffcf7a', at: [0, 1.4, 0], snow: 0, glow: 0.35 });
   return b.build().geometry;
 };
 
-/** The Christmas express. It drives along the valley and lets the sleigh overtake it again and again. */
+/** What lies in the car after a good throw. */
+const cargoLoad = (): THREE.BufferGeometry => {
+  const b = new Builder();
+  present(b, [0, 1.5, 0], 1.55, '#e2304a', '#ffe27a', 0.3);
+  present(b, [-0.25, 1.5, 1.6], 1.05, '#3f7fe8', '#ffffff', 0.8);
+  present(b, [0.3, 1.5, -1.55], 1.15, '#2f9f62', '#ffd34d', 1.2);
+  return b.build().geometry;
+};
+
+/** Draws the Christmas express where the rules say it is. */
 export class Train {
   readonly group = new THREE.Group();
   private readonly cars: THREE.Mesh[] = [];
+  private readonly loads = new Map<number, THREE.Mesh>();
   private readonly material = solidMaterial({ snow: 0.9, roughness: 0.55 });
   private readonly steam = new THREE.Color('#aebbe0');
   private readonly steamEnd = new THREE.Color('#3c4a78');
-  /** Front of the engine. The first meeting comes early in the night. */
-  private s = 170;
   private owed = 0;
   private near = false;
 
   constructor(private readonly night: Night) {
-    const shapes = [engine(), ...COACHES.map((color, i) => (i === 3 ? cargo() : coach(color)))];
-    for (const shape of shapes) {
+    const add = (shape: THREE.BufferGeometry): THREE.Mesh => {
       const mesh = new THREE.Mesh(shape, this.material);
       mesh.castShadow = true;
       mesh.frustumCulled = false;
-      this.cars.push(mesh);
-      this.group.add(mesh);
+      return mesh;
+    };
+    for (let i = 0; i < CARS; i++) {
+      const open = WAGONS.some((wagon) => wagon === i);
+      const car = add(i === 0 ? engine() : open ? cargo() : coach(COACHES[i >> 1]!));
+      if (open) {
+        const load = add(cargoLoad());
+        this.loads.set(i, load);
+        car.add(load);
+      }
+      this.cars.push(car);
+      this.group.add(car);
     }
   }
 
   /** Returns true at the moment to blow the whistle: the sleigh comes close from behind. */
-  update(sleighS: number, speed: number, dt: number, sparks: Sparks): boolean {
-    // Slower than the sleigh. When it has fallen behind, it comes again far ahead.
-    this.s += speed * 0.62 * dt;
-    const near = this.s - sleighS < 85;
+  update(express: Express, sleighS: number, dt: number, sparks: Sparks): boolean {
+    const near = express.s - sleighS < 85;
     const whistle = near && !this.near;
     this.near = near;
-    if (this.s < sleighS - 30 || this.s > sleighS + 420) this.s = sleighS + 290;
-    const end = trackEnd(this.night);
-    const last = this.s - (this.cars.length - 1) * CAR;
-    const visible = hasTrack(this.night, Math.min(this.s, end - 1)) && last < end && this.s - sleighS < 300;
+    const visible = express.inView(sleighS);
     this.group.visible = visible;
     if (!visible) return false;
+    const end = trackEnd(this.night);
     this.cars.forEach((car, i) => {
-      const s = this.s - i * CAR;
-      const x = trackX(s);
-      const y = trackY(s);
-      car.position.set(x, y + 0.12 + Math.sin(s * 1.9) * 0.02, -s);
+      const s = express.s - i * CAR;
+      car.position.set(trackX(s), trackY(s) + 0.12 + Math.sin(s * 1.9) * 0.02, -s);
       car.rotation.set(Math.atan2(trackY(s + 2) - trackY(s - 2), 4), -Math.atan2(trackX(s + 2) - trackX(s - 2), 4), 0, 'YXZ');
       // Inside the tunnel nothing is left to see.
       car.visible = s > 0 && s < end + 4;
     });
-    const chimney = this.s + 2.3;
+    this.loads.forEach((load, i) => (load.visible = express.loaded.has(i)));
+    const chimney = express.s + 2.3;
     if (chimney > end) return whistle;
     this.owed += dt * 16;
     for (; this.owed > 1; this.owed--) {
@@ -140,6 +150,7 @@ export class Train {
 
   dispose(): void {
     this.cars.forEach((car) => car.geometry.dispose());
+    this.loads.forEach((load) => load.geometry.dispose());
     this.material.dispose();
     this.group.removeFromParent();
   }

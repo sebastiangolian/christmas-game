@@ -4,6 +4,7 @@ import type { Flight, FlightEvent } from '../game/flight';
 import { Actors, partyColors } from './actors';
 import { Finale, TREE_AHEAD } from './finale';
 import { GiantView } from './giantView';
+import { CARS } from '../game/express';
 import { Giant } from '../game/giant';
 import { landAt } from '../game/nights';
 import { landBetween, type LandLook } from './lands';
@@ -167,7 +168,7 @@ export class Stage {
       this.scene.add(this.finale.group);
     }
     this.train?.dispose();
-    this.train = this.quality.detail && !flight.night.lands ? new Train(flight.night) : null;
+    this.train = flight.express ? new Train(flight.night) : null;
     if (this.train) this.scene.add(this.train.group);
     this.giant?.dispose();
     this.giant = null;
@@ -326,6 +327,17 @@ export class Stage {
       this.shake = 0.7;
       const { giant } = flight;
       for (let i = 0; i < 5; i++) this.burst(giant!.x() + (i - 2) * 5, 14 + (i % 2) * 9, flight.s + giant!.ahead - 6, i % 2 ? HEART_COLORS : partyColors(i * 11), 90, 19, 1.1, flight.speed);
+    } else if (event.type === 'loaded') {
+      this.sleigh.celebrate();
+      const colors = partyColors(event.count * 13 + 5);
+      this.burst(event.x, event.y + 0.6, event.s, colors, 60, 9, 0.6, flight.express!.speed);
+    } else if (event.type === 'express') {
+      const { express } = flight;
+      for (let i = 0; i < CARS; i++) {
+        const { x, y, s } = express!.car(i);
+        this.burst(x, y + 5 + (i % 2) * 2.5, s, partyColors(i * 17 + 2), 50, 10, 0.75, flight.speed);
+      }
+      this.onWhistle();
     } else if (event.type === 'wasted') {
       this.burst(event.x, event.y, event.s, [new THREE.Color('#dfe9ff')], 22, 5, 0.4);
     }
@@ -351,7 +363,7 @@ export class Stage {
       finale?.running ? finale.sleigh(flight, flight.speed) : { x: flight.x, y: flight.y, z: -flight.s, vx: flight.vx, vy: flight.vy, speed: flight.speed },
       time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying', flight.comet > 0,
     );
-    if (this.train?.update(flight.s, flight.night.speed[0], dt, this.sparks)) this.onWhistle();
+    if (this.train?.update(flight.express!, flight.s, dt, this.sparks)) this.onWhistle();
     this.trailSnowballs(flight, dt);
     this.playFountains(dt);
     this.playRockets(flight, dt);

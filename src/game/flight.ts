@@ -1,8 +1,10 @@
 import { clamp, damp, noise1 } from '../core/math';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target, type Wreath } from './course';
+import { Express, EXPRESS_X } from './express';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night } from './nights';
+import { hasTrack } from './track';
 
 /** The longest step. Shorter ones give the same flight. */
 export const STEP = 1 / 60;
@@ -46,6 +48,9 @@ export const RULES: Record<'gentle' | 'classic', Rules> = {
   classic: { hearts: 3, reach: { x: 2.6, s: 4.8 }, autoThrow: false },
 };
 
+/** Points for a train with a present in every open car. */
+const FULL_TRAIN = 1500;
+
 const PERFECT = { x: 1, s: 1.8 };
 
 export interface Present {
@@ -61,6 +66,8 @@ export interface Present {
   perfect: boolean;
   /** On its way to the heart of the giant. */
   forGiant: boolean;
+  /** Car of the express it will fall into, and the trip it was thrown on. */
+  wagon: { index: number; trip: number } | null;
 }
 
 export interface Snowball {
@@ -88,11 +95,15 @@ export interface Aim {
   perfect: boolean;
   /** The ring stands upright in front of the giant; true when the present would reach his heart. */
   giant: boolean | null;
+  /** Open car of the express under the ring. */
+  wagon: number | null;
 }
 
 export type FlightEvent =
   | { type: 'throw'; present: Present }
   | { type: 'delivered'; target: Target; points: number; perfect: boolean; combo: number }
+  | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
+  | { type: 'express'; points: number }
   | { type: 'wasted'; x: number; y: number; s: number }
   | { type: 'passed'; target: Target }
   | { type: 'star'; star: Star; streak: number }
@@ -139,7 +150,11 @@ export class Flight {
   safe = 0;
   comet = 0;
   magnet = 0;
-  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false, giant: null };
+  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false, giant: null, wagon: null };
+  readonly express: Express | null;
+  /** Presents for the express, and how often all its open cars were full. */
+  loaded = 0;
+  fullTrains = 0;
   giant: Giant | null = null;
   /** Where the night ends. The meeting with the giant moves it. */
   finish: number;
@@ -172,6 +187,7 @@ export class Flight {
     this.speed = night.speed[0];
     this.hearts = rules.hearts;
     this.finish = night.length;
+    this.express = hasTrack(night, 1) ? new Express(night) : null;
     this.updateAim();
   }
 
@@ -204,6 +220,7 @@ export class Flight {
     this.magnet = Math.max(0, this.magnet - dt);
     this.fly(controls, dt);
     this.meetGiant(dt);
+    this.express?.step(this.s, dt);
     this.updateAim();
     if (controls.throwing || ((this.rules.autoThrow || this.comet > 0) && this.wellAimed())) this.throwPresent();
     this.movePresents(dt);
@@ -276,7 +293,7 @@ export class Flight {
     const { giant } = this;
     if (giant && !giant.warm) {
       const on = giant.ready && giant.reached(this.x, GIANT_FLIGHT);
-      this.aim = { x: this.x, y: HEART_Y, s: this.s + giant.ahead - 5, target: null, perfect: false, giant: on };
+      this.aim = { x: this.x, y: HEART_Y, s: this.s + giant.ahead - 5, target: null, perfect: false, giant: on, wagon: null };
       return;
     }
     const target = this.upcoming();
@@ -295,13 +312,25 @@ export class Flight {
       target: inside ? target : null,
       perfect: inside && dx <= PERFECT.x && ds <= PERFECT.s,
       giant: null,
+      wagon: null,
     };
+    if (!inside) this.aimAtExpress();
+  }
+
+  /** At the right edge the ring jumps to an open car of the express. */
+  private aimAtExpress(): void {
+    const { express } = this;
+    if (!express || this.x < EXPRESS_X || Math.abs(express.s - this.s) > 110) return;
+    const fall = Math.sqrt((2 * Math.max(0.5, this.y - 0.6 - 2.9)) / GRAVITY);
+    const wagon = express.aim(this.s + (this.speed + THROW_SPEED) * fall, fall);
+    if (wagon !== null) this.aim = { ...this.aim, ...express.car(wagon, fall), wagon };
   }
 
   /** For automatic throws: wait for the best moment, but do not let the chimney get away. */
   private wellAimed(): boolean {
-    const { target, perfect, s, giant } = this.aim;
+    const { target, perfect, s, giant, wagon } = this.aim;
     if (giant !== null) return giant;
+    if (wagon !== null) return true;
     return target !== null && (perfect || s >= target.s);
   }
 
@@ -325,8 +354,10 @@ export class Flight {
       target: aim.target,
       perfect: aim.perfect,
       forGiant,
+      wagon: aim.wagon === null ? null : { index: aim.wagon, trip: this.express!.trip },
     };
     if (aim.target) this.promised.add(aim.target.id);
+    if (aim.wagon !== null) this.express!.promised.add(aim.wagon);
     this.presents.push(present);
     this.events.push({ type: 'throw', present });
   }
@@ -351,9 +382,10 @@ export class Flight {
       present.x = from.x + (to.x - from.x) * t;
       present.s = from.s + (to.s - from.s) * t;
       present.y = from.y + (to.y - from.y) * t * t;
-      if (present.target ? t >= 1 : present.y <= 0.3) {
+      if (present.target || present.wagon ? t >= 1 : present.y <= 0.3) {
         this.presents.splice(i, 1);
-        if (present.target) this.deliver(present.target, present.perfect);
+        if (present.wagon) this.loadExpress(present);
+        else if (present.target) this.deliver(present.target, present.perfect);
         else {
           this.breakCombo();
           this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s });
@@ -397,6 +429,25 @@ export class Flight {
     this.score += points;
     this.events.push({ type: 'delivered', target, points, perfect, combo: this.combo });
     if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier });
+  }
+
+  private loadExpress({ wagon, x, y, s }: Present): void {
+    const express = this.express!;
+    // The train may have started its next trip in the meantime.
+    if (wagon!.trip !== express.trip) return;
+    const before = this.multiplier;
+    this.combo++;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.loaded++;
+    const full = express.load(wagon!.index);
+    const points = 200 * this.multiplier;
+    this.score += points;
+    this.events.push({ type: 'loaded', points, count: express.loaded.size, x, y, s });
+    if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier });
+    if (!full) return;
+    this.fullTrains++;
+    this.score += FULL_TRAIN;
+    this.events.push({ type: 'express', points: FULL_TRAIN });
   }
 
   private breakCombo(): void {
