@@ -22,6 +22,8 @@ export interface Night {
   hazardGap: Ramp;
   hazards: Partial<Record<HazardKind, number>>;
   houses: Partial<Record<HouseKind, number>>;
+  /** The Snow Giant waits after this many metres. The night ends when his heart is warm. */
+  giantAt?: number;
   /** Strength of side gusts, metres per second. */
   wind: number;
 }
@@ -98,6 +100,7 @@ export const NIGHTS: readonly Night[] = [
     land: 'blizzard',
     hint: 'Something enormous is lonely at the North Pole.',
     length: 2300,
+    giantAt: 1640,
     speed: [26, 30],
     gap: [60, 44],
     hazardGap: [70, 44],

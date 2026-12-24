@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
 import { Flight, RULES, STEP } from '../src/game/flight';
+import { HEART_SIZE } from '../src/game/giant';
 import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
@@ -116,7 +117,7 @@ describe('a careful pilot', () => {
       expect(result.rating, `seed ${seed}: ${result.delivered} of ${result.targets}, ${flight.hits} hits`).toBe(3);
       expect(flight.hits, `seed ${seed}`).toBeLessThanOrEqual(2);
       expect(flight.time).toBeGreaterThan(60);
-      expect(flight.time).toBeLessThan(110);
+      expect(flight.time).toBeLessThan(115);
     }
   });
 
@@ -125,6 +126,49 @@ describe('a careful pilot', () => {
     fly(flight, autopilot, 240);
     expect(flight.s).toBeGreaterThan(4000);
     expect(flight.passed).toBeGreaterThan(50);
+  });
+});
+
+describe('the Snow Giant', () => {
+  const blizzard = NIGHTS.find((night) => night.giantAt)!;
+  /** A flight that has just met him. */
+  const meet = (seed = 3, rules = RULES.classic) => {
+    const flight = new Flight(blizzard, seed, rules);
+    flight.s = blizzard.giantAt! - 5;
+    return flight;
+  };
+
+  it('stays until his heart is warm, then the night ends', () => {
+    const flight = meet();
+    // Nobody throws, and nothing can hurt the sleigh.
+    fly(flight, (f) => ((f.safe = 1), still), 60);
+    expect(flight.phase).toBe('flying');
+    expect(flight.s).toBeGreaterThan(blizzard.length);
+    const events = fly(flight, (f) => ((f.safe = 1), autopilot(f)), 60);
+    expect(events.filter((event) => event.type === 'heart')).toHaveLength(HEART_SIZE);
+    expect(events.filter((event) => event.type === 'warm')).toHaveLength(1);
+    expect(flight.phase).toBe('arrived');
+  });
+
+  it('is not reached by presents thrown past him', () => {
+    const flight = meet();
+    const events = fly(flight, (f) => ((f.safe = 1), { ...still, throwing: true, goal: { x: f.giant && f.giant.x(1) > 0 ? -16 : 16, y: 14 } }), 14);
+    expect(events.some((event) => event.type === 'wasted')).toBe(true);
+    expect(flight.giant!.warmth).toBeLessThan(HEART_SIZE / 2);
+  });
+
+  it('always leaves a way through his snowballs', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const flight = meet(seed);
+      const events = fly(flight, autopilot, 90);
+      expect(flight.phase, `seed ${seed}`).toBe('arrived');
+      expect(events.filter((event) => event.type === 'hit').length, `seed ${seed}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('counts his presents in the rating', () => {
+    const flight = new Flight(blizzard, 1);
+    expect(flight.presentCount).toBe(flight.course.targetCount + HEART_SIZE);
   });
 });
 

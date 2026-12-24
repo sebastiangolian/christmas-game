@@ -120,12 +120,14 @@ export class Menus {
     const next = RATING_STEPS[result.rating as 0 | 1 | 2];
     const headline = details.lost
       ? 'The sleigh needs a rest'
-      : ['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
+      : night.giantAt && result.rating > 0
+        ? 'Christmas morning'
+        : ['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
     const message = details.lost
       ? `You lost your last heart after ${percent}% of the presents.`
       : next
         ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for the next star.`
-        : `${percent}% delivered. The whole valley is awake and waving.`;
+        : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;
     this.open('result', `
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <p class="eyebrow">${night.name}</p>

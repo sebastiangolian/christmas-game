@@ -1,5 +1,6 @@
 import { clamp, damp, noise1 } from '../core/math';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target } from './course';
+import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night } from './nights';
 
@@ -11,6 +12,8 @@ const GRAVITY = 24;
 /** A present flies this much faster than the sleigh, so it lands ahead, where the player looks. */
 const THROW_SPEED = 14;
 const RELOAD = 0.28;
+/** The way to the giant is long, so Santa takes more care. */
+const GIANT_RELOAD = 0.6;
 const SAFE_TIME = 1.8;
 const COMET_TIME = 4.5;
 const MAGNET_TIME = 9;
@@ -52,6 +55,8 @@ export interface Present {
   to: { x: number; y: number; s: number };
   target: Target | null;
   perfect: boolean;
+  /** On its way to the heart of the giant. */
+  forGiant: boolean;
 }
 
 export interface Snowball {
@@ -71,6 +76,8 @@ export interface Aim {
   s: number;
   target: Target | null;
   perfect: boolean;
+  /** The ring stands upright in front of the giant; true when the present would reach his heart. */
+  giant: boolean | null;
 }
 
 export type FlightEvent =
@@ -83,7 +90,10 @@ export type FlightEvent =
   | { type: 'hit'; hearts: number; x: number; y: number; s: number }
   | { type: 'smashed'; hazard: Hazard }
   | { type: 'close'; points: number }
-  | { type: 'snowball'; ball: Snowball; hazard: Hazard }
+  | { type: 'snowball'; ball: Snowball }
+  | { type: 'giant' }
+  | { type: 'heart'; warmth: number; points: number; x: number; y: number; s: number }
+  | { type: 'warm' }
   | { type: 'multiplier'; value: number }
   | { type: 'arrived' }
   | { type: 'lost' };
@@ -114,7 +124,10 @@ export class Flight {
   safe = 0;
   comet = 0;
   magnet = 0;
-  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false };
+  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false, giant: null };
+  giant: Giant | null = null;
+  /** Where the night ends. The meeting with the giant moves it. */
+  finish: number;
   readonly presents: Present[] = [];
   readonly snowballs: Snowball[] = [];
   readonly deliveredIds = new Set<number>();
@@ -135,12 +148,13 @@ export class Flight {
 
   constructor(
     readonly night: Night,
-    seed: number,
+    readonly seed: number,
     readonly rules: Rules = RULES.classic,
   ) {
     this.course = new Course(night, seed);
     this.speed = night.speed[0];
     this.hearts = rules.hearts;
+    this.finish = night.length;
     this.updateAim();
   }
 
@@ -150,7 +164,12 @@ export class Flight {
 
   /** 0..1 along the night; endless nights stay at 0. */
   get progress(): number {
-    return Number.isFinite(this.night.length) ? clamp(this.s / this.night.length, 0, 1) : 0;
+    return Number.isFinite(this.night.length) ? clamp(this.s / this.finish, 0, 1) : 0;
+  }
+
+  /** Presents to deliver this night, with those for the giant. */
+  get presentCount(): number {
+    return Number.isFinite(this.night.length) ? this.course.targetCount + (this.night.giantAt ? HEART_SIZE : 0) : this.passed;
   }
 
   drainEvents(): FlightEvent[] {
@@ -167,6 +186,7 @@ export class Flight {
     this.comet = Math.max(0, this.comet - dt);
     this.magnet = Math.max(0, this.magnet - dt);
     this.fly(controls, dt);
+    this.meetGiant(dt);
     this.updateAim();
     if (controls.throwing || ((this.rules.autoThrow || this.comet > 0) && this.wellAimed())) this.throwPresent();
     this.movePresents(dt);
@@ -175,7 +195,7 @@ export class Flight {
     this.moveSnowballs(dt);
     this.checkHazards();
     this.course.forgetBefore(Math.floor(this.s / CHUNK) - 2);
-    if (this.phase === 'flying' && this.s >= this.night.length) {
+    if (this.phase === 'flying' && this.s >= this.finish) {
       this.phase = 'arrived';
       this.events.push({ type: 'arrived' });
     }
@@ -219,7 +239,29 @@ export class Flight {
     return null;
   }
 
+  private meetGiant(dt: number): void {
+    const { giantAt } = this.night;
+    if (giantAt === undefined || this.s < giantAt) return;
+    if (!this.giant) {
+      this.giant = new Giant(this.seed);
+      this.events.push({ type: 'giant' });
+    }
+    for (const { x, y, ahead, vx, vy, closing } of this.giant.step(dt, this)) {
+      const ball = { id: this.nextId++, x, y, s: this.s + ahead, vx, vy, vs: this.speed - closing };
+      this.snowballs.push(ball);
+      this.events.push({ type: 'snowball', ball });
+    }
+    // The end stays out of reach until his heart is warm.
+    if (!this.giant.warm) this.finish = this.s + 230;
+  }
+
   private updateAim(): void {
+    const { giant } = this;
+    if (giant && !giant.warm) {
+      const on = giant.ready && giant.reached(this.x, GIANT_FLIGHT);
+      this.aim = { x: this.x, y: HEART_Y, s: this.s + giant.ahead - 5, target: null, perfect: false, giant: on };
+      return;
+    }
     const target = this.upcoming();
     const y = target && target.s - this.s < 130 ? target.y : 7;
     const fall = Math.sqrt((2 * Math.max(0.5, this.y - 0.6 - y)) / GRAVITY);
@@ -235,20 +277,24 @@ export class Flight {
       s,
       target: inside ? target : null,
       perfect: inside && dx <= PERFECT.x && ds <= PERFECT.s,
+      giant: null,
     };
   }
 
   /** For automatic throws: wait for the best moment, but do not let the chimney get away. */
   private wellAimed(): boolean {
-    const { target, perfect, s } = this.aim;
+    const { target, perfect, s, giant } = this.aim;
+    if (giant !== null) return giant;
     return target !== null && (perfect || s >= target.s);
   }
 
   private throwPresent(): void {
     if (this.reload > 0) return;
-    this.reload = RELOAD;
     const { aim } = this;
-    const fallTime = (aim.s - this.s) / (this.speed + THROW_SPEED);
+    const forGiant = aim.giant !== null;
+    if (forGiant && !this.giant!.ready) return;
+    this.reload = forGiant ? GIANT_RELOAD : RELOAD;
+    const fallTime = forGiant ? GIANT_FLIGHT : (aim.s - this.s) / (this.speed + THROW_SPEED);
     const present: Present = {
       id: this.nextId++,
       x: this.x,
@@ -261,6 +307,7 @@ export class Flight {
       to: aim.target ? { x: aim.target.x, y: aim.target.y, s: aim.target.s } : { x: aim.x, y: aim.y, s: aim.s },
       target: aim.target,
       perfect: aim.perfect,
+      forGiant,
     };
     if (aim.target) this.promised.add(aim.target.id);
     this.presents.push(present);
@@ -273,6 +320,17 @@ export class Flight {
       const { from, to, fallTime } = present;
       present.age += dt;
       const t = present.age / fallTime;
+      if (present.forGiant) {
+        // He moves as fast as the sleigh, so the way there is measured from the sleigh.
+        const { giant } = this;
+        present.s = this.s + giant!.ahead * t;
+        present.y = from.y + (HEART_Y - from.y) * t + Math.sin(t * Math.PI) * 3;
+        if (t >= 1) {
+          this.presents.splice(i, 1);
+          this.arriveAtGiant(present);
+        }
+        continue;
+      }
       present.x = from.x + (to.x - from.x) * t;
       present.s = from.s + (to.s - from.s) * t;
       present.y = from.y + (to.y - from.y) * t * t;
@@ -284,6 +342,30 @@ export class Flight {
           this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s });
         }
       }
+    }
+  }
+
+  private arriveAtGiant({ x, y, s }: Present): void {
+    const giant = this.giant!;
+    if (giant.warm) return;
+    if (!giant.reached(x)) {
+      this.breakCombo();
+      this.events.push({ type: 'wasted', x, y, s });
+      return;
+    }
+    const before = this.multiplier;
+    this.combo++;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.delivered++;
+    const points = 200 * this.multiplier;
+    this.score += points;
+    const last = giant.give();
+    this.events.push({ type: 'heart', warmth: giant.warmth, points, x: giant.x(), y: HEART_Y, s });
+    if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier });
+    if (last) {
+      this.finish = this.s + 230;
+      this.snowballs.length = 0;
+      this.events.push({ type: 'warm' });
     }
   }
 
@@ -432,7 +514,7 @@ export class Flight {
       vs: -16,
     };
     this.snowballs.push(ball);
-    this.events.push({ type: 'snowball', ball, hazard });
+    this.events.push({ type: 'snowball', ball });
   }
 
   private hit(at: { x: number; y: number; s: number }): void {

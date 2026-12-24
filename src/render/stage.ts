@@ -3,7 +3,8 @@ import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { Flight, FlightEvent } from '../game/flight';
 import { Actors, partyColors } from './actors';
 import { Finale, TREE_AHEAD } from './finale';
-import { LANDS } from './lands';
+import { GiantView } from './giantView';
+import { LANDS, type LandLook } from './lands';
 import { shared } from './materials';
 import { CLASSIC, type SleighLook } from './models/sleigh';
 import { pointScale, Sparks } from './points';
@@ -15,6 +16,7 @@ import { World } from './world';
 
 const SKY_LIGHT = new THREE.Vector3(-0.55, 1, 0.5).normalize();
 const SHADOW_SIZE = 46;
+const HEART_COLORS = ['#ff4d6d', '#ff9ab0', '#ffd98a'].map((color) => new THREE.Color(color));
 
 export interface Quality {
   pixels: number;
@@ -53,6 +55,10 @@ export class Stage {
   private world: World | null = null;
   private flight: Flight | null = null;
   private finale: Finale | null = null;
+  private giant: GiantView | null = null;
+  /** 0 the weather of the land, 1 a clear morning. */
+  private dawn = 0;
+  private readonly fogColor = new THREE.Color();
   private post: Post | null = null;
   /** 0 behind the sleigh, 1 in front of the tree. */
   private farewell = 0;
@@ -113,23 +119,51 @@ export class Stage {
     this.scene.add(this.world.group);
     this.world.update(flight.s, true);
     this.scene.fog = new THREE.Fog(land.fog.color, land.fog.near, land.fog.far);
-    this.sky.apply(land, flight.night.land === 'blizzard' ? 0.8 : flight.night.land === 'harbour' ? 0.25 : 0);
-    this.moonlight.color.set(land.moon.color);
-    this.moonlight.intensity = land.moon.intensity;
-    this.ambient.color.set(land.ambient.sky);
-    this.ambient.groundColor.set(land.ambient.ground);
-    this.ambient.intensity = land.ambient.intensity;
+    this.sky.apply(land, land.storm);
+    this.setWeather(land);
     shared.rim.value.set(land.rim);
     shared.snowColor.value.set(land.ground.snow);
     this.sparks.clear();
     this.finale?.dispose();
     this.finale = null;
     if (Number.isFinite(flight.night.length)) {
-      this.finale = new Finale(flight.night.length + TREE_AHEAD);
+      this.finale = new Finale();
       this.scene.add(this.finale.group);
     }
+    this.giant?.dispose();
+    this.giant = null;
     this.farewell = 0;
+    this.dawn = 0;
     this.eye.set(flight.x * 0.7, flight.y + 7, -flight.s + 13);
+  }
+
+  /** Light and fog between the storm of the land and the morning after it. */
+  private setWeather(land: LandLook): void {
+    const { dawn, moonlight, ambient } = this;
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.set(land.fog.color).lerp(this.fogColor.set('#c98a96'), dawn);
+    fog.near = lerp(land.fog.near, 70, dawn);
+    fog.far = lerp(land.fog.far, 300, dawn);
+    moonlight.color.set(land.moon.color).lerp(this.fogColor.set('#ffb98a'), dawn);
+    moonlight.intensity = lerp(land.moon.intensity, 2.1, dawn);
+    ambient.color.set(land.ambient.sky).lerp(this.fogColor.set('#ffc4c4'), dawn);
+    ambient.groundColor.set(land.ambient.ground).lerp(this.fogColor.set('#6a5a8c'), dawn);
+    ambient.intensity = lerp(land.ambient.intensity, 0.85, dawn);
+  }
+
+  private meetGiant(flight: Flight, land: LandLook, time: number, dt: number): void {
+    const { giant } = flight;
+    if (!giant) return;
+    if (!this.giant) {
+      this.giant = new GiantView();
+      this.scene.add(this.giant.group);
+    }
+    this.giant.update(giant, flight.s, { x: -27, z: -flight.finish - TREE_AHEAD - 8 }, time, dt);
+    if (!giant.warm || this.dawn === 1) return;
+    this.dawn = Math.min(1, this.dawn + dt / 6);
+    this.sky.storm = land.storm * (1 - this.dawn);
+    this.sky.dawn = this.dawn;
+    this.setWeather(land);
   }
 
   changeSleigh(look: SleighLook): void {
@@ -163,7 +197,9 @@ export class Stage {
 
   /** The flight reached the tree: light it up to the share of delivered presents. */
   celebrate(share: number, rating: number): void {
-    this.finale?.start(share, rating);
+    if (!this.finale) return;
+    this.finale.place(this.flight!.finish + TREE_AHEAD);
+    this.finale.start(share, rating);
   }
 
   react(event: FlightEvent): void {
@@ -184,8 +220,16 @@ export class Stage {
     } else if (event.type === 'smashed') {
       this.shake = 0.4;
       this.burst(event.hazard.x, Math.min(flight.y, 20), event.hazard.s, [new THREE.Color('#ffffff'), new THREE.Color('#ffb13c')], 110, 14, 0.6, flight.speed * 0.5);
+    } else if (event.type === 'heart') {
+      this.giant?.beat();
+      this.sleigh.celebrate();
+      this.burst(event.x, event.y, event.s - 8, HEART_COLORS, 60, 11, 0.8, flight.speed);
+    } else if (event.type === 'warm') {
+      this.shake = 0.7;
+      const { giant } = flight;
+      for (let i = 0; i < 5; i++) this.burst(giant!.x() + (i - 2) * 5, 14 + (i % 2) * 9, flight.s + giant!.ahead - 6, i % 2 ? HEART_COLORS : partyColors(i * 11), 90, 19, 1.1, flight.speed);
     } else if (event.type === 'wasted') {
-      this.burst(event.x, 0.6, event.s, [new THREE.Color('#dfe9ff')], 22, 5, 0.4);
+      this.burst(event.x, event.y, event.s, [new THREE.Color('#dfe9ff')], 22, 5, 0.4);
     }
   }
 
@@ -199,8 +243,10 @@ export class Stage {
     world.update(flight.s);
     this.actors.update(flight, time, dt, showAim);
     const { finale } = this;
+    this.meetGiant(flight, land, time, dt);
     if (finale) {
-      finale.group.visible = finale.s - flight.s < 330;
+      if (!finale.running) finale.place(flight.finish + TREE_AHEAD);
+      finale.group.visible = finale.s - flight.s < 330 && (!flight.giant || flight.giant.warm) && (!flight.night.giantAt || flight.giant !== null);
       if (finale.group.visible) finale.update(time, dt, this.sparks);
     }
     this.sleigh.update(
@@ -209,7 +255,7 @@ export class Stage {
     );
     this.sparks.update(dt);
     this.moveCamera(flight, time, dt);
-    this.snowfall.update(dt, land.snowfall.amount, land.snowfall.fall, flight.gust * 2.2 + 0.6);
+    this.snowfall.update(dt, lerp(land.snowfall.amount, 0.25, this.dawn), lerp(land.snowfall.fall, 1.6, this.dawn), flight.gust * 2.2 + 0.6);
     this.sky.mesh.position.copy(this.camera.position);
     this.sky.shift(this.camera.position.x);
     this.moveMoonlight(flight);
@@ -221,6 +267,7 @@ export class Stage {
   dispose(): void {
     this.world?.dispose();
     this.finale?.dispose();
+    this.giant?.dispose();
     this.post?.dispose();
     this.actors.dispose();
     this.sleigh.dispose();

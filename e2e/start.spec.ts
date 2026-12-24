@@ -89,3 +89,16 @@ test('a gentle flight throws for the player', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('the last night ends with the Snow Giant and the morning', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('blizzard');
+    window.sleigh.skip(68);
+  });
+  await expect(page.getByText('Snow Giant')).toBeVisible();
+  await page.evaluate(() => window.sleigh.skip(60));
+  await expect(page.getByRole('heading', { name: 'Christmas morning' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

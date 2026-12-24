@@ -193,7 +193,7 @@ export class Game {
     this.stage.render(this.time, this.state === 'paused' ? 0 : dt, playing);
     const flying = this.state === 'flying';
     this.sound.air(flying ? this.flight.speed : 0, flying ? this.flight.gust : 0);
-    this.sound.energy = flying ? (this.flight.multiplier - 1) / 4 : 0;
+    this.sound.energy = !flying ? 0 : this.flight.giant ? 1 : (this.flight.multiplier - 1) / 4;
     if (!this.hud.element.hidden) this.hud.update(this.flight, this.input.device, dt);
   }
 

@@ -41,6 +41,8 @@ const villager = (coat: string, hat: string): THREE.BufferGeometry => {
 
 /** The village square at the end of a night, with the tree that shows how well the flight went. */
 export class Finale {
+  /** Distance of the tree from the start. */
+  s = 0;
   readonly group = new THREE.Group();
   /** Seconds since the sleigh arrived; negative before. */
   private clock = -1;
@@ -58,8 +60,7 @@ export class Finale {
   private readonly dummy = new THREE.Object3D();
   private readonly places: { x: number; z: number; turn: number; phase: number; mesh: number; slot: number }[] = [];
 
-  constructor(readonly s: number) {
-    this.group.position.set(0, 0, -s);
+  constructor() {
     const tree = new THREE.Mesh(treeShape(), this.tree);
     tree.castShadow = tree.receiveShadow = true;
     const b = new Builder();
@@ -71,6 +72,11 @@ export class Finale {
     this.group.add(tree, this.starMesh, this.bulbs, this.glow);
     this.addCrowd();
     for (const mesh of [tree, this.starMesh, this.bulbs]) mesh.frustumCulled = false;
+  }
+
+  place(s: number): void {
+    this.s = s;
+    this.group.position.z = -s;
   }
 
   start(share: number, rating: number): void {
