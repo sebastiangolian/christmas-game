@@ -104,6 +104,9 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   70% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-3.2rem); }
 }
+/* A dark edge around the letters: some lands are as bright as the words. */
+.score b, .combo, .tally b, .distance, .float { -webkit-text-stroke: 0.2em rgb(16 14 52 / 0.72); paint-order: stroke fill; stroke-linejoin: round; }
+.combo span, .tally small { -webkit-text-stroke-width: 0.24em; }
 .hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgb(214 28 60 / 0.75)); }
 .is-hurt .hurt { animation: hurt 0.7s ease-out; }
 @keyframes hurt { 0% { opacity: 1; } 100% { opacity: 0; } }
@@ -117,9 +120,10 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 /* The tree stays in view next to the result, or above it on a phone. */
 .menus[data-open='result'] { place-items: end center; }
 @media (min-width: 900px) { .menus[data-open='result'] { place-items: center end; padding-right: 6vw; } }
-.menus[data-open='title'] { background: radial-gradient(ellipse 75% 65% at 50% 42%, rgb(8 16 52 / 0.62), transparent); }
+.menus[data-open='title'] { background: radial-gradient(ellipse 75% 65% at 50% 42%, rgb(8 16 52 / 0.74), transparent); }
 
 .eyebrow { margin: 0; color: var(--gold); font-weight: 650; }
+.title .eyebrow { text-shadow: 0 1px 8px rgb(5 10 35 / 0.95), 0 0 2px rgb(5 10 35 / 0.8); }
 .title { text-align: center; display: grid; justify-items: center; gap: 0.9rem; }
 .title h1 { font-family: var(--display); font-weight: 700; font-size: clamp(3.2rem, 11vw, 8rem); line-height: 0.9; margin: 0.1em 0; letter-spacing: -0.025em; }
 .title h1 span { display: inline-block; background: linear-gradient(#ffffff 30%, #ffe9b0 55%, #ffc24a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0.04em 0.02em rgb(90 20 40 / 0.65)) drop-shadow(0 0 0.35em rgb(255 200 90 / 0.4)); padding: 0 0.04em 0.12em; }
