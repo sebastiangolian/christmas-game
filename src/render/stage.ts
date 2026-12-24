@@ -179,6 +179,11 @@ export class Stage {
     this.sky.apply(look, look.storm);
     shared.rim.value.set(look.rim);
     shared.snowColor.value.set(look.ground.snow);
+    const [foot, high, aurora, moon] = shared.mirror.value as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+    foot.set(look.sky.horizon);
+    high.set(look.sky.middle);
+    aurora.set(look.aurora.low).multiplyScalar(look.aurora.strength * (1 - look.storm));
+    moon.set(look.moon.color).multiplyScalar(0.55 * (1 - look.storm));
     this.setWeather(look);
     return look;
   }
