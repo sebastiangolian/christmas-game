@@ -98,6 +98,7 @@ export class SleighView {
     // Only the meshes blink. Without the light of the nose every material would be compiled again.
     const shown = !blink || Math.sin(time * 34) > -0.2;
     for (const mesh of this.meshes) mesh.visible = shown;
+    this.reins.visible = shown;
     this.lean = damp(this.lean, clamp(vx / 19, -1, 1), 8, dt);
     this.pitch = damp(this.pitch, clamp(vy / 13, -1, 1), 7, dt);
     this.group.rotation.set(this.pitch * 0.2, heading - this.lean * 0.3, -this.lean * 0.42, 'YXZ');
