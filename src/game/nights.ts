@@ -1,7 +1,7 @@
 import type { HouseKind } from './houses';
 
-export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard';
-export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch';
+export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy';
+export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser';
 
 /** A value that changes from the start of a night to its end. */
 export type Ramp = readonly [start: number, end: number];
@@ -125,6 +125,22 @@ export const NIGHTS: readonly Night[] = [
     hazards: { cloud: 4, snowman: 3, pine: 2, arch: 1 },
     houses: { gingerbread: 3, cottage: 2, lodge: 1 },
     wind: 3,
+  },
+  // The way home, after the storm.
+  {
+    id: 'candy',
+    name: 'Candy Canyon',
+    seed: 5,
+    land: 'candy',
+    hint: 'Sugar snow and hot chocolate geysers.',
+    length: 2400,
+    speed: [26, 30],
+    gap: [58, 42],
+    hazardGap: [66, 36],
+    daring: 2.1,
+    hazards: { geyser: 4, lollipop: 4, cloud: 1 },
+    houses: { gingerbread: 3, cupcake: 4 },
+    wind: 1.5,
   },
 ];
 

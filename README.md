@@ -24,7 +24,7 @@ ring and drop every present down its chimney before dawn.
 - The ring shows where a present thrown now would land. Over a marked chimney it closes and turns green.
 - Deliveries in a row raise the multiplier, up to x5. A miss or a hit resets it.
 - Cocoa gives back a heart, the magnet pulls stars in, a comet makes you fast and safe and throws by itself.
-- Fly through the wreaths. Catching every one on all six nights opens a sleigh that stars cannot buy.
+- Fly through the wreaths. Catching every one on six nights opens a sleigh that stars cannot buy.
 - 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.
 - **Gentle flight** on the map is for children: five hearts, and Santa throws by himself.
 

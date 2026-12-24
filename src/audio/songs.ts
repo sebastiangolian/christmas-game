@@ -97,6 +97,20 @@ export const silentNight: Song = {
   chords: 'C C C C G G C C F F C C F F C C G G C C C G C C',
 };
 
+/** The first eight bars are Tchaikovsky's. The middle part was written for this game. */
+const sugarPlum: Song = {
+  title: 'Dance of the Sugar Plum Fairy (P. I. Tchaikovsky, 1892)',
+  tempo: 176,
+  meter: 4,
+  melody: `
+    -:3 G5:.5 E5:.5 | G5 F#5 D#5 E5 | D5:.5 D5:.5 D5 C#5:.5 C#5:.5 C#5 | C5:.5 C5:.5 C5 B4:.5 E5:.5 C5:.5 E5:.5 |
+    B4 -:2 G4:.5 E4:.5 | G4 F#4 C5 B4 | G5:.5 G5:.5 G5 F#5:.5 F#5:.5 F#5 | E5:.5 E5:.5 E5 D#5:.5 F#5:.5 E5:.5 F#5:.5 |
+    D#5 -:2 G5:.5 E5:.5 | G5 F#5 D#5 E5 | D5:.5 D5:.5 D5 C#5:.5 C#5:.5 C#5 | C5:.5 C5:.5 C5 B4:.5 E5:.5 C5:.5 E5:.5 |
+    B4 -:2 B4 | A4 C5 E5 A5 | G5:.5 F#5:.5 G5 E5:2 | A4 C5 F#5 A5 | G5:.5 F#5:.5 E5 B4:2 |
+    A4 C5 E5 A5 | G5 F#5 E5 D#5 | E5 B4 G4 B4 | E4:3 -`,
+  chords: 'Em Em G Am Em Em Em B B Em G Am Em Am Em D Em Am B Em Em',
+};
+
 export const SONGS: Record<Land, Song> = {
   hollow: jingleBells,
   pines: christmasTree,
@@ -104,6 +118,7 @@ export const SONGS: Record<Land, Song> = {
   peaks: bells,
   city: deckTheHalls,
   blizzard: godRestYe,
+  candy: sugarPlum,
 };
 
 export interface Note {

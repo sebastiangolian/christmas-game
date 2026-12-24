@@ -2,9 +2,11 @@ import { Color } from 'three';
 import { lerp } from '../core/math';
 import type { Land } from '../game/nights';
 import type { GroundLook } from './materials';
+import type { SweetKind } from './models/sweets';
 
 /** Decorations next to the flight path and how many of them stand in 80 metres. */
 export type PropKind =
+  | SweetKind
   | 'pine' | 'pineTall' | 'pineLit' | 'birch' | 'lamp' | 'snowmanCute' | 'fence' | 'gifts' | 'candyCane'
   | 'rock' | 'crystal' | 'boat' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner'
   | 'people' | 'skaters' | 'carousel' | 'ferrisWheel' | 'windmill';
@@ -22,10 +24,12 @@ export interface LandLook {
   /** Height of the hills at the sides, metres. */
   hills: number;
   /** `side` is the steady wind that drives the flakes, metres per second. */
-  snowfall: { amount: number; fall: number; side: number };
+  snowfall: { amount: number; fall: number; side: number; /** 0 white flakes, 1 coloured sugar. */ sugar: number };
   /** 0 clear, 1 nothing but clouds in the sky. */
   storm: number;
   lamps: string;
+  /** Light over the chimneys that wait for a present. */
+  beam: string;
   props: Partial<Record<PropKind, number>>;
 }
 
@@ -38,11 +42,12 @@ export const LANDS: Record<Land, LandLook> = {
     aurora: { strength: 0.12, low: '#4dffc3', high: '#7a6bff' },
     mountains: { near: '#1c3272', far: '#2c4790', height: 0.12 },
     rim: '#8fb2ff',
-    ground: { snow: '#e6efff', shade: '#a9bff0', road: '#8fa0cc', roadWidth: 3.2, ice: 0 },
+    ground: { snow: '#e6efff', shade: '#a9bff0', road: '#8fa0cc', roadWidth: 3.2, ice: 0, cake: 0 },
     hills: 15,
-    snowfall: { amount: 0.45, fall: 2.2, side: 0.6 },
+    snowfall: { amount: 0.45, fall: 2.2, side: 0.6, sugar: 0 },
     storm: 0,
     lamps: '#ffb45e',
+    beam: '#ff5a78',
     props: { pine: 16, pineTall: 8, pineLit: 1.6, lamp: 5, snowmanCute: 1.2, fence: 3, gifts: 0.8, candyCane: 1.5, birch: 2, people: 2.5, windmill: 0.5, carousel: 0.15 },
   },
   pines: {
@@ -53,11 +58,12 @@ export const LANDS: Record<Land, LandLook> = {
     aurora: { strength: 1, low: '#3dffa0', high: '#8a5bff' },
     mountains: { near: '#0c2a30', far: '#1d4549', height: 0.16 },
     rim: '#7dffd0',
-    ground: { snow: '#e2f3f3', shade: '#98c2cc', road: '#7fa5a8', roadWidth: 2.4, ice: 0 },
+    ground: { snow: '#e2f3f3', shade: '#98c2cc', road: '#7fa5a8', roadWidth: 2.4, ice: 0, cake: 0 },
     hills: 20,
-    snowfall: { amount: 0.35, fall: 1.8, side: 0.6 },
+    snowfall: { amount: 0.35, fall: 1.8, side: 0.6, sugar: 0 },
     storm: 0,
     lamps: '#ffc46b',
+    beam: '#ff5a78',
     props: { pine: 34, pineTall: 26, pineLit: 1, lamp: 2, snowmanCute: 0.6, rock: 4, birch: 4, fence: 1.5, people: 0.7, windmill: 0.25 },
   },
   harbour: {
@@ -68,11 +74,12 @@ export const LANDS: Record<Land, LandLook> = {
     aurora: { strength: 0.65, low: '#5fffe0', high: '#5aa0ff' },
     mountains: { near: '#38555b', far: '#46747a', height: 0.07 },
     rim: '#c8f6ff',
-    ground: { snow: '#e2f3f5', shade: '#a9cdd4', road: '#9fc0c8', roadWidth: 0, ice: 1 },
+    ground: { snow: '#e2f3f5', shade: '#a9cdd4', road: '#9fc0c8', roadWidth: 0, ice: 1, cake: 0 },
     hills: 7,
-    snowfall: { amount: 0.6, fall: 1.6, side: 0.6 },
+    snowfall: { amount: 0.6, fall: 1.6, side: 0.6, sugar: 0 },
     storm: 0.25,
     lamps: '#ffd08a',
+    beam: '#ff5a78',
     props: { boat: 2.4, lighthouse: 0.45, lamp: 4, pine: 8, rock: 5, igloo: 1, fence: 1, banner: 1, gifts: 0.6, skaters: 1.4, people: 1.4 },
   },
   peaks: {
@@ -83,11 +90,12 @@ export const LANDS: Record<Land, LandLook> = {
     aurora: { strength: 0.55, low: '#ff7ad9', high: '#6d7bff' },
     mountains: { near: '#402c5a', far: '#5e3c73', height: 0.26 },
     rim: '#ffb8ee',
-    ground: { snow: '#efeafa', shade: '#b3a9dc', road: '#9a90c4', roadWidth: 2.2, ice: 0 },
+    ground: { snow: '#efeafa', shade: '#b3a9dc', road: '#9a90c4', roadWidth: 2.2, ice: 0, cake: 0 },
     hills: 46,
-    snowfall: { amount: 0.5, fall: 2.6, side: 0.6 },
+    snowfall: { amount: 0.5, fall: 2.6, side: 0.6, sugar: 0 },
     storm: 0,
     lamps: '#ffb170',
+    beam: '#ff5a78',
     props: { peak: 3, crystal: 7, pine: 12, pineTall: 6, rock: 8, lamp: 2, igloo: 0.6, people: 0.5 },
   },
   city: {
@@ -98,11 +106,12 @@ export const LANDS: Record<Land, LandLook> = {
     aurora: { strength: 0.1, low: '#ffb45e', high: '#ff5bb0' },
     mountains: { near: '#39243f', far: '#673d4b', height: 0.05 },
     rim: '#ffc59a',
-    ground: { snow: '#f0e8ee', shade: '#aea2cc', road: '#6e5a78', roadWidth: 4, ice: 0 },
+    ground: { snow: '#f0e8ee', shade: '#aea2cc', road: '#6e5a78', roadWidth: 4, ice: 0, cake: 0 },
     hills: 4,
-    snowfall: { amount: 0.4, fall: 2, side: 0.6 },
+    snowfall: { amount: 0.4, fall: 2, side: 0.6, sugar: 0 },
     storm: 0,
     lamps: '#ffbf5a',
+    beam: '#ff5a78',
     props: { skyscraper: 9, lamp: 9, stall: 3, pineLit: 4, banner: 3, gifts: 2, candyCane: 2, pine: 4, snowmanCute: 1, people: 4, carousel: 0.5, ferrisWheel: 0.55 },
   },
   blizzard: {
@@ -113,12 +122,29 @@ export const LANDS: Record<Land, LandLook> = {
     aurora: { strength: 0, low: '#ffffff', high: '#ffffff' },
     mountains: { near: '#445062', far: '#4e627e', height: 0.14 },
     rim: '#dce8ff',
-    ground: { snow: '#eaf0fa', shade: '#b3c1d8', road: '#a5b3ca', roadWidth: 2.6, ice: 0 },
+    ground: { snow: '#eaf0fa', shade: '#b3c1d8', road: '#a5b3ca', roadWidth: 2.6, ice: 0, cake: 0 },
     hills: 18,
-    snowfall: { amount: 2.4, fall: 7, side: 15 },
+    snowfall: { amount: 2.4, fall: 7, side: 15, sugar: 0 },
     storm: 0.8,
     lamps: '#ff9d5c',
+    beam: '#ff5a78',
     props: { candyCane: 6, igloo: 1.6, pine: 14, crystal: 4, lamp: 5, gifts: 1.4, banner: 1.4, rock: 3, pineLit: 1, people: 0.7 },
+  },
+  candy: {
+    sky: { zenith: '#241a52', middle: '#8a4a96', horizon: '#ff9d8c' },
+    fog: { color: '#b9628e', near: 70, far: 300 },
+    moon: { color: '#ffd9d2', intensity: 1.2, size: 1.2 },
+    ambient: { sky: '#ffb3dc', ground: '#7a3f6a', intensity: 0.52 },
+    aurora: { strength: 0.3, low: '#ffd36b', high: '#ff6fc0' },
+    mountains: { near: '#6b2f52', far: '#b9628e', height: 0.15 },
+    rim: '#ffc4e2',
+    ground: { snow: '#ffe3ee', shade: '#f3a8c8', road: '#6a3a26', roadWidth: 3.4, ice: 0, cake: 1 },
+    hills: 30,
+    snowfall: { amount: 0.6, fall: 1.5, side: 0.6, sugar: 1 },
+    storm: 0,
+    lamps: '#ff9ac0',
+    beam: '#5a9dff',
+    props: { cottonTree: 17, lollipop: 7, gumdrop: 6, donut: 2.4, iceCream: 1.5, cookie: 2, gingerMan: 2.6, candyCane: 7, lamp: 4, gifts: 0.6, carousel: 0.2 },
   },
 };
 

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Random } from '../../core/random';
-import { ARCH } from '../../game/hazards';
+import { ARCH, GEYSER } from '../../game/hazards';
 import { Builder, type Model } from '../builder';
 import { fir, snowman, star } from './props';
+import { swirl } from './sweets';
 
 const SNOW: [string, string] = ['#c9d9ff', '#ffffff'];
 
@@ -111,7 +112,59 @@ const arch = (b: Builder): void => {
   b.halo([-halfGap, 9, 0], '#6fc8ff', 9).halo([halfGap, 9, 0], '#6fc8ff', 9);
 };
 
-const MODELS = { cloud, balloon, tower, pine, arch, snowman: (b: Builder) => snowman(b, 1.15) };
+/** The middle of the sweet is the origin; the stick goes down into the ground. */
+const lollipop = (b: Builder): void => {
+  for (let i = 0; i < 12; i++) b.tube(0.34, 0.34, 1.7, { paint: i % 2 ? '#e2304a' : '#ffffff', at: [0, -2.6 - i * 1.7, 0], glow: 0.12, snow: 0 }, 10);
+  swirl(b, 0, 2.5, '#e2304a', '#fff3f7', 0.3);
+  for (let i = 0; i < 18; i++) {
+    const angle = (i / 18) * Math.PI * 2;
+    b.ball(0.16, { paint: i % 2 ? '#ff5148' : '#fff1d8', at: [Math.cos(angle) * 2.58, Math.sin(angle) * 2.58, 0.2], glow: 2.6, blink: 1 + (i % 3) * 1.4 }, 5);
+  }
+  star(b, [0, 3.1, 0], 0.55, '#ff5a4a', 2.4);
+  b.halo([0, 3.1, 0], '#ff4a3a', 6);
+};
+
+const CHOCOLATE: [string, string] = ['#4a2114', '#9a5532'];
+
+/** The top of the chocolate is the origin. The renderer moves the whole column up and down. */
+const geyser = (b: Builder): void => {
+  const { height } = GEYSER;
+  b.tube(0.95, 1.5, height + 2, { paint: CHOCOLATE, at: [0, -height / 2 - 1.4, 0], glow: 0.1, snow: 0 }, 14);
+  const random = Random.for(8, 12);
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    // Streams wind around the column.
+    b.pipe(Array.from({ length: 6 }, (_, n): [number, number, number] => {
+      const turn = angle + n * 0.7;
+      const out = 0.95 + n * 0.09;
+      return [Math.cos(turn) * out, -0.6 - n * (height / 5), Math.sin(turn) * out];
+    }), 0.3, { paint: ['#5e2d1b', '#b46a40'], glow: 0.14, snow: 0 }, 14);
+  }
+  for (let i = 0; i < 16; i++) {
+    // The crown splashes to all sides, some streams further than others.
+    const angle = (i / 16) * Math.PI * 2 + random.range(-0.15, 0.15);
+    const far = random.range(1.5, 2.7);
+    const up = random.range(0.6, 1.9);
+    const at = (t: number, y: number): [number, number, number] => [Math.cos(angle) * far * t, y, Math.sin(angle) * far * t];
+    const paint: [string, string] = i % 3 ? ['#6b3520', '#c07a4c'] : ['#7d4429', '#d9935f'];
+    b.pipe([at(0.1, -0.5), at(0.5, up), at(0.85, up * 0.55), at(1, -random.range(0.6, 2))], random.range(0.2, 0.36), { paint, glow: 0.16, snow: 0 }, 9);
+    b.ball(random.range(0.14, 0.34), { paint: paint[1], at: at(random.range(0.6, 1.25), up + random.range(0.2, 1.3)), glow: 0.14, snow: 0 }, 7);
+  }
+  b.ball(1.15, { paint: ['#7a3f26', '#d9935f'], at: [0, 0, 0], glow: 0.18, snow: 0 }, 12);
+  for (const [x, z] of [[0.5, 0.9], [-0.7, 0.7], [0.1, 1.15]] as const) b.block(0.6, 0.45, 0.6, 0.14, { paint: '#fff3f0', at: [x, 0.75, z], turn: [0.4, x, 0.3], glow: 0.35, snow: 0 });
+};
+
+/** The pool a geyser rises from. It is always there, so everybody sees where the next burst will be. */
+const puddle = (b: Builder): void => {
+  b.tube(2.9, 3.4, 0.7, { paint: ['#ffd7e6', '#ffffff'], at: [0, 0.2, 0], snow: 1 }, 22);
+  b.tube(2.45, 2.45, 0.2, { paint: '#5a2a1a', at: [0, 0.52, 0], glow: 0.3, snow: 0 }, 22);
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    b.ball(0.2, { paint: i % 2 ? '#ff5148' : '#fff1d8', at: [Math.cos(angle) * 2.75, 0.7, Math.sin(angle) * 2.75], glow: 2.6, blink: 1 + (i % 3) * 1.4 }, 6);
+  }
+};
+
+const MODELS = { cloud, balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
 
 export type HazardModel = keyof typeof MODELS;
 

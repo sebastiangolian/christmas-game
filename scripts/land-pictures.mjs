@@ -2,12 +2,15 @@
 // Start `npm run dev -- --port 5173` first, then run `node scripts/land-pictures.mjs`.
 import { chromium } from '@playwright/test';
 
-const SCENES = { hollow: 40.5, pines: 47, harbour: 33, peaks: 27.6, city: 41, blizzard: 37 };
+const SCENES = { hollow: 40.5, pines: 47, harbour: 33, peaks: 27.6, city: 41, blizzard: 37, candy: 24.6 };
 const port = process.argv[2] ?? 5173;
+// Name one land to take only its picture.
+const only = process.argv[3];
 
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
 for (const [land, seconds] of Object.entries(SCENES)) {
+  if (only && only !== land) continue;
   await page.goto(`http://localhost:${port}/?test&quality=high`);
   await page.waitForFunction(() => window.sleigh);
   await page.evaluate(
@@ -22,6 +25,7 @@ for (const [land, seconds] of Object.entries(SCENES)) {
   await page.waitForTimeout(900);
   await page.screenshot({ path: `public/lands/${land}.jpg`, type: 'jpeg', quality: 72, scale: 'css' });
 }
+if (only) process.exit();
 // A wide strip for Endless Night, where one land turns into the next.
 await page.setViewportSize({ width: 1280, height: 420 });
 await page.goto(`http://localhost:${port}/?test&quality=high`);

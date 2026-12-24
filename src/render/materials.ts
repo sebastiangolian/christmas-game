@@ -158,6 +158,8 @@ export interface GroundLook {
   roadWidth: number;
   /** 0 snow, 1 a frozen lake between the shores. */
   ice: number;
+  /** 1: the slopes are layers of cake and cream. */
+  cake: number;
 }
 
 /** The next land shows through between two distances. */
@@ -179,6 +181,7 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
     }
     shader.uniforms.uRoadWidth = { value: [look.roadWidth, next.roadWidth] };
     shader.uniforms.uIce = { value: [look.ice, next.ice] };
+    shader.uniforms.uCake = { value: [look.cake, next.cake] };
     shader.uniforms.uChange = { value: new THREE.Vector4(change?.start ?? 0, change?.length ?? 1, change?.from ?? 0, change?.to ?? 0) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPlace;\n${BEND_GLSL}`)
@@ -186,7 +189,7 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone[2];\nuniform vec3 uShade[2];\nuniform vec3 uRoad[2];\nuniform float uRoadWidth[2];\nuniform float uIce[2];\nuniform vec4 uChange;\nuniform vec3 uMirror[4];\nuniform float uBlowing;\nuniform vec3 uRim;\n${NOISE_GLSL}`,
+        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone[2];\nuniform vec3 uShade[2];\nuniform vec3 uRoad[2];\nuniform float uRoadWidth[2];\nuniform float uIce[2];\nuniform float uCake[2];\nuniform vec4 uChange;\nuniform vec3 uMirror[4];\nuniform float uBlowing;\nuniform vec3 uRim;\n${NOISE_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -209,6 +212,18 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
         ice *= 0.35 + 0.65 * smoothstep(0.3, 0.52, noise2(spot * 0.17 + 3.0) * 0.75 + noise2(spot * 0.8) * 0.25);
         vec3 iceTone = mix(vec3(0.012, 0.07, 0.13), vec3(0.05, 0.22, 0.32), noise2(spot * 0.11)) + crack * 0.3;
         tone = mix(tone, iceTone, ice);
+        float cake = mix(uCake[0], uCake[1], turned) * smoothstep(1.6, 3.4, vPlace.y + noise2(spot * 0.35) * 1.4);
+        if (cake > 0.01) {
+          // Sponge, jam and cream one above the other; the cream runs down over the edge.
+          float layer = vPlace.y * 0.19 + noise2(spot * 0.05) * 0.35;
+          float part = fract(layer), wide = fwidth(layer) + 0.012;
+          float drip = 0.16 * noise2(vec2(spot.y * 0.9, floor(layer) * 7.0)) + 0.06 * noise2(vec2(spot.y * 2.7, 3.0));
+          vec3 sponge = mix(vec3(0.78, 0.42, 0.24), vec3(0.88, 0.36, 0.5), step(0.5, fract(floor(layer) * 0.5)));
+          sponge *= 0.9 + 0.2 * noise2(spot * 4.0);
+          vec3 slice = mix(sponge, vec3(1.0, 0.93, 0.88), smoothstep(0.74 - drip - wide, 0.74 - drip + wide, part));
+          slice = mix(slice, vec3(0.72, 0.08, 0.2), smoothstep(wide, 0.0, abs(part - 0.3) - 0.035));
+          tone = mix(tone, slice, cake);
+        }
         diffuseColor.rgb = tone;`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.28, ice);')
@@ -218,7 +233,7 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
         // Snow crystals catch the moon as the camera moves.
         vec2 grain = floor(spot * 9.0);
         float spark = step(0.985, hash21(grain)) * pow(max(0.0, sin(hash21(grain + 5.0) * 40.0 + (cameraPosition.x + cameraPosition.z) * 0.9)), 12.0);
-        totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * spark * 0.9 * (1.0 - road) * (1.0 - ice) * smoothstep(90.0, 20.0, length(vViewPosition));
+        totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * spark * 0.9 * (1.0 - road) * (1.0 - ice) * (1.0 - cake * 0.7) * smoothstep(90.0, 20.0, length(vViewPosition));
         if (uBlowing > 0.01) {
           // Long veils close to the ground, two layers at different speeds.
           vec2 way = vec2(spot.x * 0.045 - uTime * 0.75, spot.y * 0.24 + sin(spot.x * 0.08 + uTime * 0.7) * 0.5);

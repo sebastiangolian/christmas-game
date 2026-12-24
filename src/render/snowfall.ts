@@ -24,7 +24,7 @@ export class Snowfall {
     geometry.setAttribute('nature', new THREE.BufferAttribute(nature, 2));
     const material = new THREE.ShaderMaterial({
       uniforms: {
-        uBox: { value: BOX }, uDrift: { value: this.drift }, uAmount: { value: 1 }, uStreak: { value: new THREE.Vector3(0, -1, 0) }, uScale: pointScale, uTime: shared.time,
+        uBox: { value: BOX }, uDrift: { value: this.drift }, uAmount: { value: 1 }, uStreak: { value: new THREE.Vector3(0, -1, 0) }, uScale: pointScale, uTime: shared.time, uSugar: { value: 0 },
       },
       vertexShader: /* glsl */ `
         attribute vec2 nature;
@@ -33,7 +33,9 @@ export class Snowfall {
         // Direction on the picture, and how much a fast flake is drawn out along it.
         uniform vec3 uStreak;
         varying float vAlpha;
+        varying float vNature;
         void main() {
+          vNature = nature.x;
           vec3 corner = cameraPosition - vec3(uBox.x * 0.5, uBox.y * 0.5, uBox.z - 6.0);
           vec3 wander = vec3(sin(uTime * 0.7 + nature.x * 40.0), 0.0, cos(uTime * 0.6 + nature.x * 30.0)) * 0.7;
           vec3 place = mod(position + uDrift * (0.7 + nature.x * 0.6) + wander - corner, uBox) + corner;
@@ -46,12 +48,15 @@ export class Snowfall {
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uStreak;
+        uniform float uSugar;
         varying float vAlpha;
+        varying float vNature;
         void main() {
           vec2 spot = (gl_PointCoord - 0.5) * 2.0;
           spot = vec2(dot(spot, uStreak.xy), dot(spot, vec2(-uStreak.y, uStreak.x)) * (1.0 + uStreak.z * 3.5));
           float d = length(spot);
-          gl_FragColor = vec4(vec3(0.95, 0.97, 1.0), smoothstep(1.0, 0.2, d) * vAlpha);
+          vec3 sugar = 0.62 + 0.38 * cos(6.283 * (vNature * 9.0 + vec3(0.0, 0.33, 0.67)));
+          gl_FragColor = vec4(mix(vec3(0.95, 0.97, 1.0), sugar, uSugar), smoothstep(1.0, 0.2, d) * vAlpha);
         }`,
       transparent: true,
       depthWrite: false,
@@ -61,8 +66,9 @@ export class Snowfall {
     this.points.renderOrder = 5;
   }
 
-  update(dt: number, amount: number, fall: number, wind: number): void {
+  update(dt: number, amount: number, fall: number, wind: number, sugar = 0): void {
     const { uniforms } = this.points.material;
+    uniforms.uSugar!.value = sugar;
     uniforms.uAmount!.value = amount / MOST_SNOW;
     // The y axis of a point sprite goes down.
     const speed = Math.hypot(wind, fall);
