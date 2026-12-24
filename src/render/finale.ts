@@ -3,6 +3,8 @@ import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { Builder } from './builder';
 import { shared, solidMaterial, BEND_GLSL } from './materials';
+import type { Land } from '../game/nights';
+import { santasHome } from './models/toys';
 import { floatingGround } from './models/clouds';
 import { fir, present, star, villager } from './models/props';
 import { pointScale, type Sparks } from './points';
@@ -49,7 +51,7 @@ export class Finale {
   private readonly places: { x: number; z: number; turn: number; phase: number; mesh: number; slot: number }[] = [];
 
   /** `glow` belongs to the scene: a light that comes and goes would make every material compile again. */
-  constructor(private readonly glow: THREE.PointLight, floats = false) {
+  constructor(private readonly glow: THREE.PointLight, land: Land = 'hollow') {
     const tree = new THREE.Mesh(treeShape(), this.tree);
     tree.castShadow = tree.receiveShadow = true;
     const b = new Builder();
@@ -59,7 +61,17 @@ export class Finale {
     this.bulbs = this.makeBulbs();
     this.group.add(tree, this.starMesh, this.bulbs);
     this.addCrowd();
-    if (floats) {
+    if (land === 'pole') {
+      const home = new Builder();
+      santasHome(home);
+      const mesh = new THREE.Mesh(home.build().geometry, this.people);
+      mesh.position.set(37, -0.2, -24);
+      mesh.rotation.y = -0.5;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    }
+    if (land === 'clouds') {
       const ground = new Builder();
       floatingGround(ground, 27, Random.for(5));
       const mesh = new THREE.Mesh(ground.build().geometry, this.people);

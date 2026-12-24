@@ -207,7 +207,71 @@ const wing = (b: Builder): void => {
   for (let i = 0; i < 4; i++) b.ball(0.3, { paint: '#141a3c', at: [-0.3 - i * 0.05, 0, 0.8 + i * 0.27], scale: [1.25, 0.14, 0.5], snow: 0 }, 7);
 };
 
-const MODELS = { thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
+/** Head and collar of the jack; the neck is the origin. */
+const jack = (b: Builder): void => {
+  b.ball(1.55, { paint: ['#f2c49a', '#ffe0c0'], at: [0, 2.2, 0], snow: 0, glow: 0.06 }, 18);
+  b.ball(0.42, { paint: '#ff3b4b', at: [0, 2.2, 1.6], glow: 0.7 }, 12);
+  b.ring(0.75, 0.13, { paint: '#c2203c', at: [0, 1.75, 1.28], turn: [0.35, 0, Math.PI], snow: 0, glow: 0.2 }, 14, Math.PI);
+  for (const side of [-1, 1]) {
+    b.ball(0.26, { paint: '#ffffff', at: [side * 0.55, 2.75, 1.34], scale: [1, 1.3, 0.5], glow: 0.5 }, 9);
+    b.ball(0.13, { paint: '#1c1c28', at: [side * 0.52, 2.72, 1.5], glow: 0.001 }, 7);
+    b.ball(0.28, { paint: '#ff7a8a', at: [side * 1.02, 1.95, 1.12], scale: [1, 0.7, 0.4], glow: 0.35 }, 8);
+    // A cap with two bells.
+    b.pipe([[side * 0.3, 3.3, 0], [side * 1.5, 4.5, 0], [side * 2.5, 3.6, 0.2]], 0.62, { paint: side > 0 ? '#e2304a' : '#3f7fe8', snow: 0.3, glow: 0.12 }, 9);
+    b.ball(0.36, { paint: '#ffd34d', at: [side * 2.55, 3.05, 0.25], glow: 1.5 }, 9);
+  }
+  for (let i = 0; i < 10; i++) {
+    const angle = (i / 10) * Math.PI * 2;
+    b.add(new THREE.ConeGeometry(0.42, 1.2, 4), { paint: ['#e2304a', '#ffd34d', '#3f7fe8'][i % 3]!, at: [Math.cos(angle) * 1.15, 0.7, Math.sin(angle) * 1.15], turn: [Math.sin(angle) * 1.9, 0, -Math.cos(angle) * 1.9], snow: 0, glow: 0.12 });
+  }
+  star(b, [0, 5, 0], 0.5, '#ff5a4a', 2.4);
+  b.halo([0, 5, 0], '#ff4a3a', 5);
+};
+
+/** Length of the spring at rest; the renderer stretches it. */
+export const SPRING = 12;
+
+const spring = (b: Builder): void => {
+  const turns = 8;
+  b.pipe(Array.from({ length: turns * 8 + 1 }, (_, i): [number, number, number] => {
+    const angle = (i / 8) * Math.PI * 2;
+    return [Math.cos(angle) * 0.8, (i / (turns * 8)) * SPRING, Math.sin(angle) * 0.8];
+  }), 0.15, { paint: ['#8fa4e0', '#e8eeff'], snow: 0, glow: 0.12 }, turns * 14);
+};
+
+const box = (b: Builder): void => {
+  b.box(3.4, 2.7, 3.4, { paint: ['#24489c', '#3f7fe8'], at: [0, 1.35, 0], snow: 0 });
+  for (const y of [0.2, 2.6]) b.box(3.6, 0.3, 3.6, { paint: '#ffd34d', at: [0, y, 0], snow: 0, glow: 0.25 });
+  b.box(3.4, 0.2, 3.4, { paint: '#e2304a', at: [0, 3.9, -2.2], turn: [1.25, 0, 0], snow: 0.6 });
+  star(b, [0, 1.4, 1.75], 0.85, '#ffe27a', 1);
+  for (const side of [-1, 1]) star(b, [side * 1.2, 0.8, 1.74], 0.3, '#ffffff', 0.8);
+  for (let i = 0; i < 12; i++) {
+    const t = (i / 12) * 4;
+    const [edge, along] = [Math.floor(t), (t % 1) * 3.4 - 1.7];
+    const [x, z] = ([[along, 1.8], [1.8, -along], [-along, -1.8], [-1.8, along]] as const)[edge]!;
+    b.ball(0.17, { paint: i % 2 ? '#ff5148' : '#fff1d8', at: [x, 2.85, z], glow: 2.6, blink: 1 + (i % 3) * 1.4 }, 6);
+  }
+};
+
+/** A toy biplane. It flies towards -z. */
+const plane = (b: Builder): void => {
+  b.add(new THREE.CylinderGeometry(0.62, 0.3, 3.4, 12), { paint: ['#b01e30', '#ff4b5f'], at: [0, 0, 0.3], turn: [-Math.PI / 2, 0, 0], snow: 0, glow: 0.12 });
+  b.ball(0.63, { paint: '#ffd34d', at: [0, 0, -1.45], scale: [1, 1, 0.6], snow: 0, glow: 0.3 }, 12);
+  for (const y of [-0.35, 0.95]) b.block(5, 0.16, 1.15, 0.07, { paint: ['#ffd34d', '#fff1a8'], at: [0, y, -0.35], snow: 0.5, glow: 0.14 });
+  for (const x of [-1.9, -0.8, 0.8, 1.9]) b.box(0.1, 1.3, 0.1, { paint: '#5b3440', at: [x, 0.3, -0.35], snow: 0 });
+  b.box(1.9, 0.12, 0.7, { paint: '#ffd34d', at: [0, 0.1, 1.85], snow: 0.4, glow: 0.14 });
+  b.box(0.12, 0.95, 0.7, { paint: '#3f7fe8', at: [0, 0.55, 1.85], snow: 0, glow: 0.14 });
+  // The pilot is an elf.
+  b.ball(0.3, { paint: '#f0b790', at: [0, 0.68, 0.45], snow: 0 }, 9);
+  b.add(new THREE.ConeGeometry(0.28, 0.62, 9), { paint: '#2f9f62', at: [0, 1.1, 0.5], turn: [0.3, 0, 0], snow: 0 });
+  for (const angle of [0, Math.PI / 2]) b.box(2.1, 0.17, 0.06, { paint: '#fff1de', at: [0, 0, -1.95], turn: [0, 0, angle], snow: 0, glow: 0.2, spin: [0, 19, 0] });
+  for (const side of [-1, 1]) {
+    b.ball(0.2, { paint: side > 0 ? '#58e07c' : '#ff4b4b', at: [side * 2.5, 0.95, -0.35], glow: 3 }, 7);
+    b.ball(0.26, { paint: '#2a2f45', at: [side * 0.55, -0.95, -0.7], scale: [0.5, 1, 1], snow: 0 }, 8);
+  }
+};
+
+const MODELS = { jack, spring, box, plane, thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
 
 export type HazardModel = keyof typeof MODELS;
 

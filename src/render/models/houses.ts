@@ -41,6 +41,20 @@ const LOOKS: Record<HouseKind, readonly Colors[]> = {
     { wall: '#a35b52', trim: '#f8e8da', roof: '#4a2c34', door: '#2f5d62', window: '#ffd58a' },
     { wall: '#4f6f8a', trim: '#e8eef2', roof: '#2c3b52', door: '#c8443c', window: '#ffbe58' },
   ],
+  // The roof is a tall soft hat.
+  elfhouse: [
+    { wall: '#f2e2cc', trim: '#7a4a32', roof: '#c22a3c', door: '#2f7a55', window: '#ffc561' },
+    { wall: '#e6d2e8', trim: '#5e3f7c', roof: '#2f8f5b', door: '#c8443c', window: '#ffd07a' },
+    { wall: '#d2e2f2', trim: '#3a4f86', roof: '#e0912e', door: '#a8382f', window: '#ffcf70' },
+    { wall: '#f4e6c0', trim: '#7a4a32', roof: '#4868bc', door: '#2f7a55', window: '#ffb84f' },
+  ],
+  // A present with windows; the roof is the ribbon.
+  giftbox: [
+    { wall: '#c22a3c', trim: '#fff1de', roof: '#ffd34d', door: '#7a2434', window: '#ffd07a' },
+    { wall: '#2f8f62', trim: '#fff6e6', roof: '#ff5a72', door: '#1f5a40', window: '#ffcf70' },
+    { wall: '#4460c0', trim: '#f4f0e6', roof: '#ffe9b0', door: '#2b3f86', window: '#ffc561' },
+    { wall: '#8a4fb8', trim: '#fff0ff', roof: '#8fffe0', door: '#5b3080', window: '#ffd98a' },
+  ],
   // The roof is the icing.
   cupcake: [
     { wall: '#e2476f', trim: '#fff3f7', roof: '#ffb3d2', door: '#7a3b24', window: '#ffd36b' },
@@ -254,6 +268,56 @@ const cupcake = (b: Builder, c: Colors): void => {
   for (const side of [-1, 1]) windowAt(b, c, [side * 2.72, 1.75, 0], (side * Math.PI) / 2, 0.85, 1);
 };
 
+const elfhouse = (b: Builder, c: Colors): void => {
+  const { walls, ridge } = HOUSES.elfhouse;
+  b.tube(2.75, 2.95, walls + 0.8, { paint: c.wall, at: [0, (walls - 0.8) / 2, 0], snow: 0 }, 18);
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2 + 0.35;
+    b.box(0.24, walls, 0.2, { paint: c.trim, at: [Math.sin(angle) * 2.86, walls / 2, Math.cos(angle) * 2.86], turn: [0, angle, 0], snow: 0 });
+  }
+  // Rings that get smaller and lean over: a hat with a bobble.
+  const rings = b.simple ? 6 : 11;
+  const pale = new THREE.Color(c.roof).lerp(new THREE.Color('#ffffff'), 0.25);
+  for (let i = 0; i < rings; i++) {
+    const t = i / (rings - 1);
+    const radius = 3.7 * (1 - t) ** 0.8 + 0.22;
+    b.tube(radius * 0.86, radius, (ridge - walls) / rings + 0.3, {
+      paint: i % 2 ? c.roof : pale, at: [-(t ** 2.4) * 1.5, walls + 0.05 + t * (ridge - walls + 0.4), 0], turn: [0, 0, t * t * 0.75], snow: 0.35,
+    }, 20);
+  }
+  b.ball(0.55, { paint: ['#dfe6ff', '#ffffff'], at: [-1.95, ridge + 0.45, 0], glow: 0.15 }, 12);
+  b.ring(3.5, 0.42, { paint: SNOW, at: [0, walls - 0.05, 0], turn: [Math.PI / 2, 0, 0] }, 26);
+  b.lights(Array.from({ length: 13 }, (_, i) => [Math.cos((i / 12) * Math.PI * 2) * 3.75, walls - 0.35, Math.sin((i / 12) * Math.PI * 2) * 3.75] as const), 24, FAIRY, 0.1);
+  for (const end of [1, -1]) {
+    door(b, c, end * 2.8, end);
+    for (const side of [-1, 1]) windowAt(b, c, [side * 1.85, 1.6, end * 2.2], end > 0 ? side * 0.7 : Math.PI - side * 0.7, 0.8, 0.95);
+  }
+  for (const side of [-1, 1]) windowAt(b, c, [side * 2.88, 1.6, 0], (side * Math.PI) / 2, 0.85, 1);
+};
+
+const giftbox = (b: Builder, c: Colors): void => {
+  const { width: w, depth: d, walls } = HOUSES.giftbox;
+  b.box(w, walls + 0.8, d, { paint: c.wall, at: [0, (walls - 0.8) / 2, 0], snow: 0 });
+  b.box(w + 0.5, 1.1, d + 0.5, { paint: c.wall, at: [0, walls + 0.1, 0], snow: 0.9 });
+  // Ribbons over the lid and down the walls.
+  b.box(1.1, 1.2, d + 0.62, { paint: c.roof, at: [-0.6, walls + 0.12, 0], snow: 0, glow: 0.12 });
+  b.box(w + 0.62, 1.2, 1.1, { paint: c.roof, at: [0, walls + 0.12, -0.7], snow: 0, glow: 0.12 });
+  for (const side of [-1, 1]) {
+    b.box(0.12, walls, 1.1, { paint: c.roof, at: [side * (w / 2 + 0.04), walls / 2, -0.7], snow: 0, glow: 0.12 });
+    b.add(new THREE.TorusGeometry(0.85, 0.3, b.simple ? 4 : 8, 18), { paint: c.roof, at: [-0.6 + side * 0.95, walls + 1.4, -0.7], turn: [0, 0.3 * side, 0], scale: [1.15, 0.85, 1], snow: 0.3, glow: 0.12 });
+  }
+  b.ball(0.5, { paint: c.roof, at: [-0.6, walls + 1.05, -0.7], snow: 0.3, glow: 0.12 }, 10);
+  for (const end of [1, -1]) {
+    const turn = end > 0 ? 0 : Math.PI;
+    const z = (end * d) / 2;
+    door(b, c, z, end);
+    for (const x of [-1.95, 1.95]) for (const y of [1.6, 3.9]) windowAt(b, c, [x, y, z], turn, 0.85, 1);
+    windowAt(b, c, [0, 3.9, z], turn, 0.85, 1);
+    b.lights([[-w / 2 - 0.3, walls - 0.55, z + end * 0.3], [w / 2 + 0.3, walls - 0.55, z + end * 0.3]], 12, FAIRY, 0.11, 0.2);
+  }
+  for (const side of [-1, 1]) for (const y of [1.6, 3.9]) windowAt(b, c, [(side * w) / 2, y, 1.4], (side * Math.PI) / 2, 0.85, 1);
+};
+
 export const houseLooks = (kind: HouseKind): number => LOOKS[kind].length;
 
 export const buildHouse = (kind: HouseKind, look: number, simple = false): Model => {
@@ -262,6 +326,8 @@ export const buildHouse = (kind: HouseKind, look: number, simple = false): Model
   const b = new Builder(simple);
   if (kind === 'highrise') highrise(b, colors);
   else if (kind === 'cupcake') cupcake(b, colors);
+  else if (kind === 'elfhouse') elfhouse(b, colors);
+  else if (kind === 'giftbox') giftbox(b, colors);
   else cottageLike(b, kind, colors);
   if (kind === 'cabin' || kind === 'lodge') logs(b, kind, colors);
   if (kind === 'gingerbread') icing(b, kind);

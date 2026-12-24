@@ -125,7 +125,7 @@ export class Menus {
       const swatch = `<i class="swatch" style="--body:${look.body};--dark:${look.dark};--trim:${look.trim};--dust:${look.dust}"></i>`;
       return open
         ? `<li><button type="button" class="sleigh" data-action="sleigh" data-id="${look.id}" aria-pressed="${look === current}" ${look === current ? 'data-focus' : ''}>${swatch}<span>${look.name}</span></button></li>`
-        : `<li><div class="sleigh is-locked">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}All wreaths of ${look.wreaths} nights` : `${icons.star}${look.stars} stars`}</small></span></div></li>`;
+        : `<li><div class="sleigh is-locked">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${look.wreaths} nights` : `${icons.star}${look.stars} stars`}</small></span></div></li>`;
     });
     this.open('workshop', `
       <section class="panel" aria-labelledby="panel-title">
@@ -176,8 +176,8 @@ export class Menus {
       ? `${number.format(details.distance!)} metres`
       : details.lost
       ? 'The sleigh needs a rest'
-      : night.giantAt && result.rating > 0
-        ? 'Christmas morning'
+      : night.ending && result.rating > 0
+        ? night.ending
         : ['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
     const message = endless
       ? 'The reindeer land on a quiet roof and ask for carrots.'

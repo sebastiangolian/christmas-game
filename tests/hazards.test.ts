@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Hazard } from '../src/game/course';
-import { distanceTo, geeseAt, GEYSER, geyserHeight, hazardShapes, thunderAt, THUNDER_PERIOD } from '../src/game/hazards';
+import { distanceTo, geeseAt, GEYSER, geyserHeight, hazardShapes, JACK, jackHeight, planeAt, thunderAt, THUNDER_PERIOD } from '../src/game/hazards';
 
 const geyser: Hazard = { id: 1, kind: 'geyser', x: 3, y: 0, s: 100, phase: 1 };
 const moments = Array.from({ length: 200 }, (_, i) => (i / 200) * GEYSER.period);
@@ -38,5 +38,17 @@ it('geese turn without a jump', () => {
   for (let time = 0; time < 12; time += 1 / 60) {
     const [now, next] = [geeseAt(geese, time), geeseAt(geese, time + 1 / 60)];
     now.birds.forEach((bird, i) => expect(Math.abs(bird.x - next.birds[i]!.x)).toBeLessThan(0.25));
+  }
+});
+
+it('a jack rests in his box for a while and a toy plane never leaves its circle', () => {
+  const jack: Hazard = { id: 4, kind: 'jack', x: 0, y: 0, s: 100, phase: 1 };
+  const times = Array.from({ length: 200 }, (_, i) => (i / 200) * JACK.period);
+  expect(times.filter((time) => hazardShapes(jack, time).length === 0).length / times.length).toBeGreaterThan(0.25);
+  for (const time of times) expect(jackHeight(jack, time)).toBeLessThan(JACK.height + 2.3);
+  const plane: Hazard = { id: 5, kind: 'plane', x: 2, y: 14, s: 100, phase: 0 };
+  for (let time = 0; time < 10; time += 0.1) {
+    const { x, s } = planeAt(plane, time);
+    expect(Math.hypot(x - 2, s - 100)).toBeCloseTo(4.2, 5);
   }
 });

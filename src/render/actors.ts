@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { Random } from '../core/random';
 import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
 import { crossing, type Aim, type Flight } from '../game/flight';
-import { geeseAt, geyserHeight, hazardPosition, thunderAt } from '../game/hazards';
+import { geeseAt, geyserHeight, hazardPosition, jackHeight, planeAt, thunderAt } from '../game/hazards';
 import { landAt, type HazardKind } from '../game/nights';
 import { Builder } from './builder';
 import { LANDS } from './lands';
 import { BEND_GLSL, shared, solidMaterial, plainMaterial } from './materials';
-import { buildHazard } from './models/hazards';
+import { buildHazard, SPRING } from './models/hazards';
 import { star, wreathRing } from './models/props';
 import { buildPresent } from './models/sleigh';
 
@@ -172,6 +172,8 @@ export class Actors {
   private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
   /** The pools geysers rise from. */
   private readonly puddles: Pool<THREE.Mesh>;
+  private readonly boxes: Pool<THREE.Mesh>;
+  private readonly springs: Pool<THREE.Mesh>;
   private readonly bolts: Pool<THREE.Mesh>;
   private readonly wings: Pool<THREE.Mesh>;
   private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
@@ -195,10 +197,12 @@ export class Actors {
       result.frustumCulled = false;
       return result;
     };
-    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser', 'thunder', 'geese'] as const) {
+    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser', 'thunder', 'geese', 'jack', 'plane'] as const) {
       this.hazards.set(kind, new Pool(mesh(buildHazard(kind === 'geese' ? 'goose' : kind).geometry, kind === 'geyser' ? this.wet : this.snowy), this.group));
     }
     this.puddles = new Pool(mesh(buildHazard('puddle').geometry, this.snowy), this.group);
+    this.boxes = new Pool(mesh(buildHazard('box').geometry, this.snowy), this.group);
+    this.springs = new Pool(mesh(buildHazard('spring').geometry, this.snowy), this.group);
     this.bolts = new Pool(mesh(buildHazard('bolt').geometry, this.material, false), this.group);
     this.wings = new Pool(mesh(buildHazard('wing').geometry, this.material), this.group);
     for (const kind of ['cocoa', 'magnet', 'comet'] as const) {
@@ -249,7 +253,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
   update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
-    const pools = [...this.hazards.values(), this.puddles, this.bolts, this.wings, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
+    const pools = [...this.hazards.values(), this.puddles, this.boxes, this.springs, this.bolts, this.wings, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
     this.wish.set(LANDS[landAt(flight.night, flight.s).land].beam);
     let count = 0;
@@ -333,6 +337,26 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     const floats = hazard.kind === 'cloud' || hazard.kind === 'balloon' || hazard.kind === 'lollipop' || hazard.kind === 'thunder';
     mesh.position.set(at.x, floats ? at.y : -0.2, -hazard.s);
     mesh.scale.setScalar(hazard.kind === 'pine' ? hazard.y / 17 : 1);
+    if (hazard.kind === 'plane') {
+      const { x, y, s, angle } = planeAt(hazard, flight.time);
+      mesh.position.set(x, y, -s);
+      // Along the circle, leaning into it.
+      mesh.rotation.set(0, angle, 0.45, 'YXZ');
+    }
+    if (hazard.kind === 'jack') {
+      const height = jackHeight(hazard, flight.time);
+      const lean = Math.sin(flight.time * 3 + hazard.phase) * 0.05;
+      const lid = 1.6;
+      mesh.position.set(at.x - lean * height, Math.max(height, -1) + (height < 1 ? -1.8 : 0), -hazard.s);
+      mesh.rotation.set(0, Math.sin(flight.time * 2) * 0.3, lean);
+      this.boxes.take().position.set(at.x, -0.1, -hazard.s);
+      if (height > 1) {
+        const spring = this.springs.take();
+        spring.position.set(at.x, lid, -hazard.s);
+        spring.rotation.z = lean;
+        spring.scale.set(1, (height + 0.6 - lid) / SPRING, 1);
+      }
+    }
     if (hazard.kind === 'thunder') {
       const { warn, strike } = thunderAt(hazard, flight.time);
       // It trembles, and a thin line shows where the lightning will be.

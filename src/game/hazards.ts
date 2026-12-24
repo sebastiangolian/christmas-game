@@ -15,6 +15,25 @@ export const geyserHeight = ({ phase }: Pick<Hazard, 'phase'>, time: number): nu
   return GEYSER.height * smoothstep(0, 0.14, t) * (1 - smoothstep(0.42, 0.6, t));
 };
 
+/** A jack-in-the-box: seconds from one jump to the next, and how high he gets. */
+export const JACK = { period: 4, height: 17 };
+
+/** Height of his head above the box right now. He jumps up, swings and is pulled back in. */
+export const jackHeight = ({ phase }: Pick<Hazard, 'phase'>, time: number): number => {
+  const t = (((time / JACK.period + phase / (Math.PI * 2)) % 1) + 1) % 1;
+  const swing = t > 0.1 && t < 0.5 ? Math.sin((t - 0.1) * 42) * Math.exp(-(t - 0.1) * 12) * 2.2 : 0;
+  return JACK.height * smoothstep(0, 0.1, t) * (1 - smoothstep(0.5, 0.72, t)) + swing;
+};
+
+/** Toy planes fly in circles: radius and speed. */
+const PLANE = { radius: 4.2, pace: 1.5 };
+
+/** Where a toy plane is, and the angle of its way. */
+export const planeAt = (hazard: Hazard, time: number): { x: number; y: number; s: number; angle: number } => {
+  const angle = time * PLANE.pace + hazard.phase;
+  return { x: hazard.x + Math.cos(angle) * PLANE.radius, y: hazard.y + Math.sin(angle * 0.5) * 1.2, s: hazard.s + Math.sin(angle) * PLANE.radius, angle };
+};
+
 /** Lightning under a thundercloud: seconds from one flash to the next. */
 export const THUNDER_PERIOD = 3.2;
 
@@ -85,6 +104,19 @@ export const hazardShapes = (hazard: Hazard, time: number): Shape[] => {
     case 'geyser': {
       const height = geyserHeight(hazard, time);
       return height < 1 ? [] : [{ type: 'post', x, s, height, bottom: 1.5, top: 1.3 }];
+    }
+    case 'jack': {
+      const height = jackHeight(hazard, time);
+      return height < 1
+        ? []
+        : [
+            { type: 'ball', x, y: height + 2.2, s, r: 1.7 },
+            { type: 'post', x, s, height: height + 1, bottom: 0.9, top: 0.9 },
+          ];
+    }
+    case 'plane': {
+      const { angle: _, ...at } = planeAt(hazard, time);
+      return [{ type: 'ball', ...at, r: 1.9 }];
     }
     case 'thunder':
       return [
