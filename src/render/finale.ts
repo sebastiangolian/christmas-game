@@ -16,7 +16,7 @@ export const TREE_AHEAD = 62;
 
 const treeShape = (): THREE.BufferGeometry => {
   const b = new Builder();
-  fir(b, HEIGHT, RADIUS * 2.1, 12, ['#0a3a28', '#1f7a4c']);
+  fir(b, HEIGHT, RADIUS * 2.1, 12, ['#062c1c', '#12603a']);
   b.tube(5.5, 6.2, 0.9, { paint: '#7a4a32', at: [0, 0.4, 0] }, 24);
   for (let i = 0; i < 26; i++) {
     const angle = (i / 26) * Math.PI * 2;
@@ -37,7 +37,7 @@ export class Finale {
   private share = 0;
   private rating = 0;
   private rockets = 0;
-  private readonly tree = solidMaterial({ snow: 0.3 });
+  private readonly tree = solidMaterial({ snow: 0, rim: 0.12, roughness: 0.95 });
   private readonly people = solidMaterial({ snow: 1 });
   private readonly starMesh: THREE.Mesh;
   private readonly starGlow = { value: 0.1 };
@@ -100,7 +100,7 @@ export class Finale {
     this.bulbs.material.uniforms.uLit!.value = lit;
     this.glow.color.set('#ffb45e');
     this.glow.position.set(0, 12, 14 - this.s);
-    this.glow.intensity = 25 + 85 * lit;
+    this.glow.intensity = 25 + 30 * lit;
     const top = this.running && this.rating === 3 && this.clock > 4.6;
     this.starGlow.value = top ? 1 : 0.1;
     this.starMesh.rotation.y = time * 0.7;
@@ -192,8 +192,9 @@ export class Finale {
         varying float vOn;
         void main() {
           float d = length(gl_PointCoord - 0.5) * 2.0;
-          float light = pow(max(0.0, 1.0 - d), 2.0) + smoothstep(0.42, 0.2, d) * 1.2;
-          gl_FragColor = vec4(mix(vec3(0.16, 0.18, 0.26) * step(d, 0.8), vTint * light * 1.5, vOn), 1.0);
+          // A small bright bulb. A wide glow of every bulb together would wash the tree white.
+          float light = pow(max(0.0, 1.0 - d), 4.0) * 0.4 + smoothstep(0.36, 0.2, d) * 1.15;
+          gl_FragColor = vec4(mix(vec3(0.16, 0.18, 0.26) * step(d, 0.8), vTint * light * 1.25, vOn), 1.0);
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,

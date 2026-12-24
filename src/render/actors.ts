@@ -243,14 +243,16 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     const pools = [...this.hazards.values(), ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
     let count = 0;
+    // The snowy square with the tree lies behind the finish. Nothing of the course belongs there.
+    const inside = ({ s }: { s: number }): boolean => s <= flight.finish;
     for (let index = from; index <= to; index++) {
       const chunk = flight.course.chunk(index);
-      for (const item of chunk.stars) {
+      for (const item of chunk.stars.filter(inside)) {
         if (count >= MAX_STARS || item.s < flight.s - 12 || flight.takenStars.has(item.id)) continue;
         this.placeStar(count++, item, time);
       }
-      for (const hazard of chunk.hazards) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
-      for (const wreath of chunk.wreaths) {
+      for (const hazard of chunk.hazards.filter(inside)) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
+      for (const wreath of chunk.wreaths.filter(inside)) {
         const ahead = wreath.s - flight.s;
         // Gone before it reaches the camera, which is right behind the sleigh.
         if (ahead < -3.5 || ahead > 230 || (closeUp && ahead < 40)) continue;
@@ -259,7 +261,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
         mesh.rotation.z = Math.sin(time * 1.4 + wreath.id) * 0.08;
         mesh.scale.setScalar(ahead < 0 ? 1 - ahead * 0.08 : 1);
       }
-      for (const pickup of chunk.pickups) if (!flight.takenPickups.has(pickup.id)) this.placePickup(pickup, time);
+      for (const pickup of chunk.pickups.filter(inside)) if (!flight.takenPickups.has(pickup.id)) this.placePickup(pickup, time);
     }
     this.stars.count = count;
     this.stars.instanceMatrix.needsUpdate = true;
@@ -283,7 +285,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     }
     for (const house of flight.course.targetsUpTo(flight.s + 230)) {
       const target = house.target!;
-      if (target.s < flight.s - 6 || flight.deliveredIds.has(target.id)) continue;
+      if (target.s < flight.s - 6 || !inside(target) || flight.deliveredIds.has(target.id)) continue;
       if (target.s < flight.s + 230) this.placeBeam(target, flight.aim, time, target.s - flight.s);
     }
     pools.forEach((pool) => pool.end());

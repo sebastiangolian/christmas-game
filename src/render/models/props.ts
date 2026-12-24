@@ -287,6 +287,8 @@ const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
         const k = Math.sin(position.getX(i) * 1.3 + position.getY(i) * 0.7) * Math.cos(position.getZ(i) * 1.1 + height) * height * 0.05;
         position.setXYZ(i, position.getX(i) + k, position.getY(i), position.getZ(i) - k);
       }
+      // The foot goes straight down, deep into uneven ground.
+      for (let i = 0; i < position.count; i++) if (position.getY(i) < -height / 2 + 0.1) position.setY(i, -height / 2 - 16);
       const jagged = cone.toNonIndexed();
       jagged.computeVertexNormals();
       b.add(jagged, { paint: ['#5a4688', '#b79be0'], at: [0, height / 2 - 3, 0] });

@@ -93,7 +93,8 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
         turn = 0;
         scale = 1;
       } else if (kind === 'peak') {
-        x = side * random.range(62, 95);
+        // Behind the edge of the slope, so the whole foot is in the ground.
+        x = side * random.range(80, 98);
       } else if (kind === 'skyscraper') {
         x = side * random.range(42, 74);
         turn = 0;
