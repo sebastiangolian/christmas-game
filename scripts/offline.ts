@@ -4,12 +4,14 @@ import { join, relative } from 'node:path';
 import type { Plugin } from 'vite';
 
 /** The service worker. `FILES` and `VERSION` are filled in by the build. */
-const worker = (files: string[], version: string): string => `
+export const worker = (files: string[], version: string): string => `
 const CACHE = 'starlight-sleigh-${version}';
 const FILES = ${JSON.stringify(files)};
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  // Past the memory of the browser, which may still hold files of the version before.
+  const fresh = FILES.map((file) => new Request(file, { cache: 'reload' }));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
