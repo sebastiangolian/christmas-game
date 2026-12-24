@@ -42,3 +42,10 @@ it('understands the sound switches of the first version', () => {
   const { settings } = load({ getItem: () => '{"settings":{"music":false,"effects":true}}' });
   expect(settings).toMatchObject({ music: 0, effects: 3 });
 });
+
+it('remembers granted wishes and the team, and drops impossible ones', () => {
+  const storage = memory('{"team":"huskies","nights":{"hollow":{"rating":1,"score":5,"wishes":[2,0,7,"1"]},"pines":{"rating":1,"score":5,"wishes":"all"}}}');
+  const saved = load(storage);
+  expect(saved.team).toBe('huskies');
+  expect(saved.nights).toEqual({ hollow: { rating: 1, score: 5, wishes: [0, 2] }, pines: { rating: 1, score: 5 } });
+});

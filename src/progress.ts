@@ -1,12 +1,15 @@
 import { NIGHTS, type Night } from './game/nights';
 import { sleighById, SLEIGHS, type SleighLook } from './game/sleighs';
 import type { Result } from './game/rating';
+import { TEAMS, teamById, type Team } from './game/teams';
 
 export interface NightRecord {
   rating: 0 | 1 | 2 | 3;
   score: number;
   /** Every wreath was caught in one flight. */
   wreaths?: boolean;
+  /** Numbers of the wishes that have come true, on any flight. */
+  wishes?: number[];
 }
 
 /** Best results by the id of the night. */
@@ -31,14 +34,16 @@ export const totalStars = (progress: Progress): number =>
   NIGHTS.reduce((sum, night) => sum + (progress[night.id]?.rating ?? 0), 0);
 
 /** Keeps the best rating and the best score, which may come from different flights. */
-export const record = (progress: Progress, night: Night, result: Result): { newBest: boolean; opened: Night | null } => {
+export const record = (progress: Progress, night: Night, result: Result, granted: readonly number[] = []): { newBest: boolean; opened: Night | null } => {
   const before: NightRecord = progress[night.id] ?? { rating: 0, score: 0 };
   const next = nightAfter(night);
+  const wishes = [...new Set([...(before.wishes ?? []), ...granted])].sort();
   const wasOpen = next ? isOpen(progress, next) : true;
   progress[night.id] = {
     rating: Math.max(before.rating, result.rating) as NightRecord['rating'],
     score: Math.max(before.score, result.score),
     ...(before.wreaths || result.allWreaths ? { wreaths: true } : {}),
+    ...(wishes.length ? { wishes } : {}),
   };
   return {
     newBest: before.score > 0 && result.score > before.score,
@@ -63,3 +68,16 @@ export const currentSleigh = (progress: Progress, id: string): SleighLook => {
 /** Sleighs that a flight has brought into the workshop. */
 export const newSleighs = (before: Progress, now: Progress): SleighLook[] =>
   SLEIGHS.filter((sleigh) => !isUnlocked(before, sleigh) && isUnlocked(now, sleigh));
+
+export const totalWishes = (progress: Progress): number => NIGHTS.reduce((sum, night) => sum + (progress[night.id]?.wishes?.length ?? 0), 0);
+
+export const hasTeam = (progress: Progress, team: Team): boolean => totalWishes(progress) >= team.wishes;
+
+/** The chosen team, or the reindeer when the choice is not available. */
+export const currentTeam = (progress: Progress, id: string): Team => {
+  const team = teamById(id);
+  return hasTeam(progress, team) ? team : TEAMS[0];
+};
+
+/** Teams that a flight has brought into the stable. */
+export const newTeams = (before: Progress, now: Progress): Team[] => TEAMS.filter((team) => !hasTeam(before, team) && hasTeam(now, team));

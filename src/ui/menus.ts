@@ -1,7 +1,9 @@
 import { ENDLESS, NIGHTS, type Night } from '../game/nights';
 import { RATING_STEPS, type Result } from '../game/rating';
 import { SLEIGHS } from '../game/sleighs';
-import { currentSleigh, ENDLESS_STARS, isOpen, isUnlocked, nextNight, totalStars } from '../progress';
+import { TEAMS } from '../game/teams';
+import { WISH_COUNT, wishesOf } from '../game/wishes';
+import { currentSleigh, currentTeam, ENDLESS_STARS, hasTeam, isOpen, isUnlocked, nextNight, totalStars, totalWishes } from '../progress';
 import type { Saved, Settings, Volume } from '../store';
 import { icons } from './icons';
 
@@ -12,7 +14,7 @@ const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects' | 'gentle';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'sleigh' | 'picture' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -31,7 +33,29 @@ const rating = (stars: number, label = `${stars} of 3 stars`): string => `
     ${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : ''}" style="--n:${n}">${icons.star}</span>`).join('')}
   </span>`;
 
+/** What the letters of a night say about this flight or the best so far. */
+export interface WishState {
+  /** Granted on an earlier flight or on this one. */
+  done: boolean;
+  /** Came true just now. */
+  fresh?: boolean;
+  /** How far this flight has got. */
+  progress?: string;
+}
+
+const letters = (nightId: string, states: readonly WishState[]): string => {
+  const wishes = wishesOf(nightId);
+  if (!wishes.length) return '';
+  return `<ul class="letters" aria-label="Wishes">${wishes
+    .map(({ from, text }, i) => {
+      const { done, fresh, progress } = states[i]!;
+      return `<li class="${done ? 'is-done' : ''}${fresh ? ' is-fresh' : ''}">${done ? icons.check : icons.letter}<span><b>${from}</b>${text}</span><span class="${done ? 'sr' : 'letters-count'}">${done ? 'Granted' : (progress ?? '')}</span></li>`;
+    })
+    .join('')}</ul>`;
+};
+
 export interface ResultDetails {
+  wishes: readonly WishState[];
   /** Caught, and all there are on a night that ends. */
   wreaths: [caught: number, all: number | null];
   bestCombo: number;
@@ -45,6 +69,11 @@ export interface ResultDetails {
   /** There is a next night and it is open. */
   canGoOn: boolean;
 }
+
+const tabs = (open: 'workshop' | 'stable'): string => `
+  <div class="tabs">${([['workshop', 'Sleighs'], ['stable', 'Team']] as const)
+    .map(([action, label]) => `<button type="button" data-action="${action}" ${action === open ? 'aria-current="true"' : ''}>${label}</button>`)
+    .join('')}</div>`;
 
 /** The panels over the scene. One is open at a time. */
 export class Menus {
@@ -85,7 +114,7 @@ export class Menus {
         <span class="card-text">
           <span class="card-name">${i + 1}. ${night.name}</span>
           <span class="card-hint">${open ? night.hint : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`}</span>
-          ${open ? `<span class="card-best">${rating(best?.rating ?? 0)}${best?.wreaths ? `<span class="medal" role="img" aria-label="All wreaths caught">${icons.wreath}</span>` : ''}${best?.score ? `<b>${number.format(best.score)}</b>` : ''}</span>` : ''}
+          ${open ? `<span class="card-best">${rating(best?.rating ?? 0)}${best?.wreaths ? `<span class="medal" role="img" aria-label="All wreaths caught">${icons.wreath}</span>` : ''}${best?.wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${best.wishes.length}/3</span><span class="sr">${best.wishes.length} of 3 wishes granted</span></span>` : ''}${best?.score ? `<b>${number.format(best.score)}</b>` : ''}</span>` : ''}
         </span>`;
       return open
         ? `<li><button type="button" class="card${night === next ? ' is-next' : ''}" data-action="fly" data-id="${night.id}" ${night === next ? 'data-focus' : ''}>${inner}</button></li>`
@@ -133,14 +162,36 @@ export class Menus {
           <button type="button" class="round" data-action="map" aria-label="Back to the journey">${icons.back}</button>
           <h2 id="panel-title">Santa's workshop</h2>
         </header>
+        ${tabs('workshop')}
         <p>You have ${totalStars(progress)} of ${NIGHTS.length * 3} stars. More stars bring more sleighs.</p>
         <ul class="sleighs">${items.join('')}</ul>
       </section>`);
   }
 
-  /** Marks another sleigh without rebuilding the list. */
-  showSleigh(id: string): void {
-    for (const button of this.element.querySelectorAll('[data-action="sleigh"]')) button.setAttribute('aria-pressed', String((button as HTMLElement).dataset.id === id));
+  /** The animals that pull the sleigh. */
+  stable({ nights: progress, team }: Saved): void {
+    const current = currentTeam(progress, team);
+    const items = TEAMS.map((item) => {
+      const swatch = `<i class="swatch swatch-${item.id}"></i>`;
+      return hasTeam(progress, item)
+        ? `<li><button type="button" class="sleigh" data-action="team" data-id="${item.id}" aria-pressed="${item === current}" ${item === current ? 'data-focus' : ''}>${swatch}<span>${item.name}</span></button></li>`
+        : `<li><div class="sleigh is-locked">${swatch}<span>${item.name}<small>${icons.letter}${item.wishes} wishes</small></span></div></li>`;
+    });
+    this.open('workshop', `
+      <section class="panel" aria-labelledby="panel-title">
+        <header>
+          <button type="button" class="round" data-action="map" aria-label="Back to the journey">${icons.back}</button>
+          <h2 id="panel-title">Santa's workshop</h2>
+        </header>
+        ${tabs('stable')}
+        <p>You have granted ${totalWishes(progress)} of ${WISH_COUNT} wishes. Every night has letters from three children.</p>
+        <ul class="sleighs">${items.join('')}</ul>
+      </section>`);
+  }
+
+  /** Marks another choice without rebuilding the list. */
+  showChoice(action: 'sleigh' | 'team', id: string): void {
+    for (const button of this.element.querySelectorAll(`[data-action="${action}"]`)) button.setAttribute('aria-pressed', String((button as HTMLElement).dataset.id === id));
   }
 
   title(settings: Settings): void {
@@ -154,11 +205,11 @@ export class Menus {
       </main>`);
   }
 
-  pause(settings: Settings): void {
+  pause(night: Night, settings: Settings, wishes: readonly WishState[]): void {
     this.open('pause', `
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <h2 id="panel-title">Paused</h2>
-        <p>The reindeer are catching their breath.</p>
+        ${letters(night.id, wishes) || '<p>The reindeer are catching their breath.</p>'}
         <div class="buttons">
           <button type="button" class="main-button" data-action="resume" data-focus>${icons.play} Resume</button>
           <button type="button" data-action="retry">Start again</button>
@@ -200,6 +251,7 @@ export class Menus {
           <div><dt>Best row</dt><dd>${details.bestCombo}</dd></div>
           <div><dt>Wreaths</dt><dd>${details.wreaths[0]}${details.wreaths[1] === null ? '' : `/${details.wreaths[1]}`}</dd></div>
         </dl>
+        ${letters(night.id, details.wishes)}
         <div class="buttons">
           ${details.canGoOn ? `<button type="button" class="main-button" data-action="next" data-focus>${icons.play} Next night</button>` : ''}
           <button type="button" ${details.canGoOn ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>

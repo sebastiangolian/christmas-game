@@ -10,6 +10,8 @@ export const icons = {
   pause: svg('<path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/>'),
   play: svg('<path fill="currentColor" d="M7 3.5v17l14-8.5z"/>'),
   wreath: svg('<circle cx="12" cy="12" r="7.5" fill="none" stroke="#3fa864" stroke-width="5" stroke-dasharray="4.2 0.5"/><circle cx="6" cy="8" r="1.4" fill="#ffd45c"/><circle cx="18" cy="9" r="1.4" fill="#ff5a6e"/><circle cx="8" cy="18" r="1.4" fill="#ff5a6e"/><path fill="#e2304a" d="m12 19-5 3.5v-7zm0 0 5 3.5v-7z"/>'),
+  letter: svg('<path fill="#fff1de" d="M2.5 5.5h19v13.5h-19z"/><path fill="none" stroke="#d9a46a" stroke-width="1.6" stroke-linejoin="round" d="m2.8 6 9.2 7.2L21.2 6"/><circle cx="12" cy="13" r="2.6" fill="#e2304a"/>'),
+  check: svg('<path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.5 5 5 10-11"/>'),
   lock: svg('<path fill="currentColor" d="M5 10h14v11H5z"/><path fill="none" stroke="currentColor" stroke-width="2.4" d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   back: svg('<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M15 4 7 12l8 8"/>'),
   gentle: svg('<path fill="currentColor" d="M20 3C9 3 4 9 4 15l-2 6 2 .5 1.5-4C14 18 20 13 20 3z"/>'),

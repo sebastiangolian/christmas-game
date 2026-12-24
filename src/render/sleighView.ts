@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { clamp, damp } from '../core/math';
 import { solidMaterial, plainMaterial } from './materials';
 import type { SleighLook } from '../game/sleighs';
-import { buildSleigh, TEAM } from './models/sleigh';
+import { TEAMS, type Team } from '../game/teams';
+import { buildSleigh, buildTeam, PLACES } from './models/sleigh';
 import type { Sparks } from './points';
 
 const HIPS: readonly (readonly [number, number, number])[] = [[-0.2, -0.25, -0.55], [0.2, -0.25, -0.55], [-0.2, -0.25, 0.6], [0.2, -0.25, 0.6]];
@@ -25,7 +26,7 @@ interface Deer {
   phase: number;
 }
 
-/** The sleigh with Santa and the reindeer: placement, lean, gallop and the trail of stardust. */
+/** The sleigh with Santa and his team: placement, lean, gallop and the trail of stardust. */
 export class SleighView {
   readonly group = new THREE.Group();
   private readonly cart = new THREE.Group();
@@ -43,8 +44,9 @@ export class SleighView {
   private owed = 0;
   private cheer = 0;
 
-  constructor(look: SleighLook) {
+  constructor(look: SleighLook, team: Team = TEAMS[0]) {
     const parts = buildSleigh(look);
+    const animals = buildTeam(team.id);
     this.dust.set(look.dust);
     this.dustEnd.set(look.dustEnd);
     const mesh = (geometry: THREE.BufferGeometry): THREE.Mesh => {
@@ -56,16 +58,16 @@ export class SleighView {
     this.santa.position.set(0, 0, 0.12);
     this.cart.add(mesh(parts.body), this.santa);
     this.group.add(this.cart);
-    TEAM.forEach((home, i) => {
+    PLACES.forEach((home, i) => {
       const root = new THREE.Group();
-      root.add(mesh(i === TEAM.length - 1 ? parts.leader : parts.reindeer));
+      root.add(mesh(i === PLACES.length - 1 ? animals.leader : animals.animal));
       const legs = HIPS.map((hip) => {
-        const leg = mesh(parts.leg);
+        const leg = mesh(animals.leg);
         leg.position.set(...hip);
         root.add(leg);
         return leg;
       });
-      if (i === TEAM.length - 1) {
+      if (i === PLACES.length - 1) {
         this.nose.position.set(0, 1.05, -1.9);
         root.add(this.nose);
       }
@@ -74,7 +76,7 @@ export class SleighView {
       this.deer.push({ root, legs, home, phase: i * 1.3 });
     });
     const lines = new THREE.BufferGeometry();
-    lines.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TEAM.length * 2 * 2 * 3), 3));
+    lines.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PLACES.length * 2 * 2 * 3), 3));
     this.reins = new THREE.LineSegments(lines, plainMaterial('#ffcf5a'));
     this.reins.frustumCulled = false;
     this.group.add(this.reins);

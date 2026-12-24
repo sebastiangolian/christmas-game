@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SleighLook } from '../../game/sleighs';
+import type { Team } from '../../game/teams';
 import { Builder } from '../builder';
 import { present } from './props';
 
@@ -146,10 +147,107 @@ const leg = (): THREE.BufferGeometry => {
   return b.build().geometry;
 };
 
-/** Reindeer places: x and z in front of the sleigh. The last one leads with the red nose. */
-export const TEAM: readonly (readonly [x: number, z: number])[] = [[-0.75, -3.7], [0.75, -3.7], [-0.75, -5.7], [0.75, -5.7], [0, -7.6]];
+const bells = (b: Builder, scarf: string): void => {
+  b.ring(0.44, 0.06, { paint: scarf, at: [0, 0.02, -0.5], snow: 0 }, 16);
+  b.ring(0.43, 0.05, { paint: scarf, at: [0, 0, 0.25], snow: 0 }, 16);
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) b.ball(0.06, { paint: '#ffd34d', at: [side * (0.42 - i * 0.03), 0.02 - i * 0.14, -0.52], glow: 0.7 }, 6);
+};
 
-export const buildSleigh = (look: SleighLook) => ({ body: body(look), santa: santa(look.coat), reindeer: reindeerBody(false), leader: reindeerBody(true), leg: leg() });
+/** All animals face -z and have their heads where the reindeer has its own, so the leader's light fits everybody. */
+const huskyBody = (leads: boolean): THREE.BufferGeometry => {
+  const b = new Builder();
+  const coat: [string, string] = ['#dfe6f2', '#5a6480'];
+  const part = (radius: number, at: [number, number, number], scale: [number, number, number], paint: string | [string, string] = coat): void => {
+    b.ball(radius, { paint, at, scale, snow: 0 }, 12);
+  };
+  part(0.4, [0, 0, 0.35], [0.9, 0.95, 1.35]);
+  part(0.44, [0, 0.03, -0.35], [0.95, 1.05, 1.15]);
+  part(0.34, [0, -0.05, -0.62], [0.9, 1.1, 0.8], '#f4f7ff');
+  // The tail curls over the back.
+  b.pipe([[0, 0.25, 0.85], [0, 0.65, 1.1], [0, 0.95, 0.85], [0, 0.85, 0.6]], 0.15, { paint: ['#5a6480', '#f4f7ff'], snow: 0, sway: 0.06 }, 8);
+  part(0.3, [0, 0.5, -0.85], [0.9, 1.1, 0.95]);
+  part(0.33, [0, 0.98, -1.1], [1, 0.95, 1]);
+  part(0.24, [0, 0.9, -1.28], [1.05, 0.9, 0.9], '#f4f7ff');
+  part(0.15, [0, 0.88, -1.52], [0.95, 0.85, 1.25], '#f4f7ff');
+  b.ball(leads ? 0.12 : 0.07, { paint: leads ? '#ff2a2a' : '#17131a', at: [0, 0.94, -1.7], glow: leads ? 4 : 0, snow: 0 }, 9);
+  for (const side of [-1, 1]) {
+    b.ball(0.06, { paint: '#7fd4ff', at: [side * 0.15, 1.08, -1.38], glow: 0.8, snow: 0 }, 6);
+    b.add(new THREE.ConeGeometry(0.13, 0.36, 4), { paint: '#4a5370', at: [side * 0.2, 1.36, -1], turn: [0, 0.6, -side * 0.15], snow: 0 });
+  }
+  bells(b, '#3f7fe8');
+  b.box(0.16, 0.5, 0.06, { paint: '#e2304a', at: [0.16, 0.42, -0.62], turn: [0.3, 0, 0.3], snow: 0, sway: 0.08 });
+  b.ring(0.3, 0.09, { paint: '#e2304a', at: [0, 0.62, -0.86], turn: [Math.PI / 2 - 0.5, 0, 0], snow: 0 }, 14);
+  return b.build().geometry;
+};
+
+const RAINBOW = ['#ff5a7a', '#ffa04a', '#ffe06b', '#6fe08c', '#6fb8ff', '#b48aff'];
+
+const unicornBody = (leads: boolean): THREE.BufferGeometry => {
+  const b = new Builder();
+  const coat: [string, string] = ['#e4dcf6', '#ffffff'];
+  b.ball(0.43, { paint: coat, at: [0, 0, 0.35], scale: [0.95, 1, 1.3], snow: 0, glow: 0.08 }, 13);
+  b.ball(0.45, { paint: coat, at: [0, 0.03, -0.35], scale: [0.95, 1.05, 1.2], snow: 0, glow: 0.08 }, 13);
+  b.pipe([[0, 0.15, -0.6], [0, 0.6, -0.92], [0, 1, -1.05]], 0.22, { paint: coat, snow: 0, glow: 0.08 }, 7);
+  b.ball(0.26, { paint: coat, at: [0, 1.1, -1.18], scale: [0.85, 0.95, 1.1], snow: 0, glow: 0.08 }, 11);
+  b.ball(0.19, { paint: '#ffe3ee', at: [0, 0.98, -1.46], scale: [0.9, 0.85, 1.15], snow: 0 }, 10);
+  b.ball(leads ? 0.12 : 0.05, { paint: leads ? '#ff2a2a' : '#c98aa8', at: [0, 1.04, -1.68], glow: leads ? 4 : 0, snow: 0 }, 8);
+  b.add(new THREE.ConeGeometry(0.075, 0.75, 8), { paint: ['#ffb02e', '#fff1b0'], at: [0, 1.62, -1.38], turn: [-0.45, 0, 0], snow: 0, glow: 1.3 });
+  RAINBOW.forEach((color, i) => {
+    const t = i / 5;
+    b.ball(0.17, { paint: color, at: [0, 1.36 - t * 0.95, -0.98 + t * 0.55], scale: [0.6, 1, 1], snow: 0, glow: 0.35, sway: 0.05 }, 8);
+    b.pipe([[(i - 2.5) * 0.045, 0.2, 0.85], [(i - 2.5) * 0.08, 0.28, 1.2], [(i - 2.5) * 0.12, -0.35, 1.5]], 0.05, { paint: color, snow: 0, glow: 0.35, sway: 0.08 }, 6);
+  });
+  for (const side of [-1, 1]) {
+    b.ball(0.05, { paint: '#3a2a5c', at: [side * 0.19, 1.16, -1.34], snow: 0 }, 6);
+    b.add(new THREE.ConeGeometry(0.08, 0.26, 6), { paint: coat, at: [side * 0.17, 1.4, -1.1], turn: [0, 0, -side * 0.25], snow: 0 });
+  }
+  bells(b, '#ff7ab8');
+  return b.build().geometry;
+};
+
+const bearBody = (leads: boolean): THREE.BufferGeometry => {
+  const b = new Builder();
+  const coat: [string, string] = ['#cfd9ee', '#ffffff'];
+  b.ball(0.54, { paint: coat, at: [0, 0.02, 0.32], scale: [0.95, 1, 1.15], snow: 0 }, 14);
+  b.ball(0.5, { paint: coat, at: [0, 0.05, -0.38], scale: [0.95, 1.02, 1.1], snow: 0 }, 14);
+  b.ball(0.12, { paint: coat, at: [0, 0.2, 0.98], snow: 0 }, 8);
+  b.ball(0.36, { paint: coat, at: [0, 0.55, -0.85], scale: [1, 1, 0.95], snow: 0 }, 12);
+  b.ball(0.37, { paint: coat, at: [0, 0.95, -1.12], scale: [1.05, 0.92, 1], snow: 0 }, 13);
+  b.ball(0.2, { paint: '#ffffff', at: [0, 0.85, -1.46], scale: [1, 0.8, 1.1], snow: 0 }, 10);
+  b.ball(leads ? 0.13 : 0.085, { paint: leads ? '#ff2a2a' : '#17131a', at: [0, 0.93, -1.67], glow: leads ? 4 : 0, snow: 0 }, 9);
+  for (const side of [-1, 1]) {
+    b.ball(0.055, { paint: '#17131a', at: [side * 0.16, 1.05, -1.43], snow: 0 }, 6);
+    b.ball(0.12, { paint: ['#cfd9ee', '#ffffff'], at: [side * 0.28, 1.25, -1.02], scale: [1, 1, 0.6], snow: 0 }, 8);
+  }
+  b.ring(0.36, 0.12, { paint: '#2f9f62', at: [0, 0.62, -0.88], turn: [Math.PI / 2 - 0.5, 0, 0], snow: 0 }, 14);
+  b.box(0.2, 0.6, 0.07, { paint: '#2f9f62', at: [0.2, 0.4, -0.6], turn: [0.35, 0, 0.35], snow: 0, sway: 0.08 });
+  bells(b, '#d8323c');
+  return b.build().geometry;
+};
+
+/** Upper leg, lower leg, foot; how thick they are and how large the foot is. */
+const pawedLeg = (upper: [string, string], lower: [string, string], foot: string, thick: number, paw: number): THREE.BufferGeometry => {
+  const b = new Builder();
+  b.pipe([[0, 0, 0], [0, -0.32, 0.03], [0, -0.55, 0]], thick, { paint: upper, snow: 0 }, 4);
+  b.pipe([[0, -0.5, 0], [0, -0.92, 0.04]], thick * 0.75, { paint: lower, snow: 0 }, 2);
+  b.ball(paw, { paint: foot, at: [0, -0.96, -0.02], scale: [1, 0.7, 1.25], snow: 0 }, 8);
+  return b.build().geometry;
+};
+
+const ANIMALS: Record<Team['id'], { body: (leads: boolean) => THREE.BufferGeometry; leg: () => THREE.BufferGeometry }> = {
+  reindeer: { body: reindeerBody, leg },
+  huskies: { body: huskyBody, leg: () => pawedLeg(['#dfe6f2', '#5a6480'], ['#f4f7ff', '#dfe6f2'], '#f4f7ff', 0.1, 0.12) },
+  unicorns: { body: unicornBody, leg: () => pawedLeg(['#ffffff', '#ffffff'], ['#e4dcf6', '#ffffff'], '#ffd34d', 0.095, 0.1) },
+  bears: { body: bearBody, leg: () => pawedLeg(['#dde6f6', '#ffffff'], ['#cfd9ee', '#ffffff'], '#ffffff', 0.17, 0.19) },
+};
+
+/** One animal of a team and one of its legs. */
+export const buildTeam = (team: Team['id']) => ({ animal: ANIMALS[team].body(false), leader: ANIMALS[team].body(true), leg: ANIMALS[team].leg() });
+
+/** Places of the team: x and z in front of the sleigh. The last one leads with the red nose. */
+export const PLACES: readonly (readonly [x: number, z: number])[] = [[-0.75, -3.7], [0.75, -3.7], [-0.75, -5.7], [0.75, -5.7], [0, -7.6]];
+
+export const buildSleigh = (look: SleighLook) => ({ body: body(look), santa: santa(look.coat) });
 
 export const buildPresent = (paper: string, ribbon: string): THREE.BufferGeometry => {
   const b = new Builder();
