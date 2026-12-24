@@ -126,32 +126,40 @@ const lollipop = (b: Builder): void => {
 
 const CHOCOLATE: [string, string] = ['#4a2114', '#9a5532'];
 
-/** The top of the chocolate is the origin. The renderer moves the whole column up and down. */
+/** The top of the chocolate is the origin. The renderer moves the whole column up and down and turns it. */
 const geyser = (b: Builder): void => {
   const { height } = GEYSER;
-  b.tube(0.95, 1.5, height + 2, { paint: CHOCOLATE, at: [0, -height / 2 - 1.4, 0], glow: 0.1, snow: 0 }, 14);
   const random = Random.for(8, 12);
-  for (let i = 0; i < 8; i++) {
-    const angle = (i / 8) * Math.PI * 2;
-    // Streams wind around the column.
-    b.pipe(Array.from({ length: 6 }, (_, n): [number, number, number] => {
-      const turn = angle + n * 0.7;
-      const out = 0.95 + n * 0.09;
-      return [Math.cos(turn) * out, -0.6 - n * (height / 5), Math.sin(turn) * out];
-    }), 0.3, { paint: ['#5e2d1b', '#b46a40'], glow: 0.14, snow: 0 }, 14);
+  // The jet: wide at the ground, thin in the middle and opening again at the top, with swellings on their way up.
+  const jet = new THREE.CylinderGeometry(1, 1, height + 2, 18, 40, true);
+  const position = jet.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const t = 0.5 - y / (height + 2);
+    const angle = Math.atan2(z, x);
+    const wide = 0.62 + 0.75 * (1 - t) ** 6 + 0.75 * t ** 2 + Math.sin(t * 26) * 0.1 + Math.sin(angle * 5 + t * 9) * 0.09;
+    position.setXYZ(i, x * wide, y, z * wide);
   }
-  for (let i = 0; i < 16; i++) {
-    // The crown splashes to all sides, some streams further than others.
-    const angle = (i / 16) * Math.PI * 2 + random.range(-0.15, 0.15);
-    const far = random.range(1.5, 2.7);
-    const up = random.range(0.6, 1.9);
+  jet.computeVertexNormals();
+  b.add(jet, { paint: CHOCOLATE, at: [0, -height / 2 - 1, 0], glow: 0.1, snow: 0 });
+  // Sheets that rise a little and fall far to all sides, in two rings.
+  for (let i = 0; i < 22; i++) {
+    const outer = i % 2 === 0;
+    const angle = (i / 22) * Math.PI * 2 + random.range(-0.12, 0.12);
+    const far = outer ? random.range(3, 4) : random.range(1.7, 2.4);
+    const up = outer ? random.range(0.9, 1.6) : random.range(1.8, 2.8);
+    const down = outer ? random.range(4.5, 7.5) : random.range(1.5, 3);
     const at = (t: number, y: number): [number, number, number] => [Math.cos(angle) * far * t, y, Math.sin(angle) * far * t];
-    const paint: [string, string] = i % 3 ? ['#6b3520', '#c07a4c'] : ['#7d4429', '#d9935f'];
-    b.pipe([at(0.1, -0.5), at(0.5, up), at(0.85, up * 0.55), at(1, -random.range(0.6, 2))], random.range(0.2, 0.36), { paint, glow: 0.16, snow: 0 }, 9);
-    b.ball(random.range(0.14, 0.34), { paint: paint[1], at: at(random.range(0.6, 1.25), up + random.range(0.2, 1.3)), glow: 0.14, snow: 0 }, 7);
+    const paint: [string, string] = i % 3 ? ['#6b3520', '#c98654'] : ['#7d4429', '#e0a26c'];
+    b.pipe([at(0.08, -0.8), at(0.35, up), at(0.68, up * 0.35), at(0.88, -down * 0.4), at(1, -down)], random.range(0.13, 0.24), { paint, glow: 0.16, snow: 0 }, 12);
+    // Every stream breaks up into drops.
+    for (let n = 0; n < 4; n++) {
+      b.ball(random.range(0.1, 0.27) * (1 - n * 0.12), { paint: paint[1], at: at(1 + n * 0.05 + random.range(-0.04, 0.04), -down - 0.7 - n * random.range(0.8, 1.3)), scale: [1, 1.5, 1], glow: 0.16, snow: 0 }, 6);
+    }
+    if (!outer) b.ball(random.range(0.12, 0.24), { paint: paint[1], at: at(random.range(0.3, 0.8), up + random.range(0.4, 1.5)), glow: 0.16, snow: 0 }, 6);
   }
-  b.ball(1.15, { paint: ['#7a3f26', '#d9935f'], at: [0, 0, 0], glow: 0.18, snow: 0 }, 12);
-  for (const [x, z] of [[0.5, 0.9], [-0.7, 0.7], [0.1, 1.15]] as const) b.block(0.6, 0.45, 0.6, 0.14, { paint: '#fff3f0', at: [x, 0.75, z], turn: [0.4, x, 0.3], glow: 0.35, snow: 0 });
+  b.ball(1.05, { paint: ['#7a3f26', '#e0a26c'], at: [0, 0.2, 0], scale: [1, 1.25, 1], glow: 0.18, snow: 0 }, 14);
+  for (const [x, z] of [[0.5, 0.9], [-0.7, 0.7], [0.1, 1.15]] as const) b.block(0.6, 0.45, 0.6, 0.14, { paint: '#fff3f0', at: [x, 1.1, z], turn: [0.4, x, 0.3], glow: 0.35, snow: 0 });
 };
 
 /** The pool a geyser rises from. It is always there, so everybody sees where the next burst will be. */
