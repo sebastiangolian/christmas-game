@@ -156,7 +156,8 @@ export class Sparks {
         tint[i * 4 + axis] = data[at + 10 + axis]! * (1 - t) + data[at + 13 + axis]! * t;
       }
       size[i] = data[at + 8]! * (1 + (data[at + 9]! - 1) * t);
-      tint[i * 4 + 3] = data[at + 16]! * (1 - t * t);
+      // Sparks of one burst start close together. They light up while they spread, or they would flash.
+      tint[i * 4 + 3] = data[at + 16]! * (1 - t * t) * Math.min(1, 0.1 + age / 0.16);
     }
     this.positions.needsUpdate = true;
     this.sizes.needsUpdate = true;

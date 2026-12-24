@@ -286,7 +286,9 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     for (const house of flight.course.targetsUpTo(flight.s + 230)) {
       const target = house.target!;
       if (target.s < flight.s - 6 || !inside(target) || flight.deliveredIds.has(target.id)) continue;
-      if (target.s < flight.s + 230) this.placeBeam(target, flight.aim, time, target.s - flight.s);
+      if (target.s >= flight.s + 230) continue;
+      const present = flight.presents.find((item) => item.target === target);
+      this.placeBeam(target, flight.aim, time, target.s - flight.s, present ? present.age / present.fallTime : null);
     }
     pools.forEach((pool) => pool.end());
     this.placeAim(flight.aim, dt, showAim && flight.phase === 'flying');
@@ -335,16 +337,21 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     mesh.scale.setScalar(1.25);
   }
 
-  private placeBeam(target: Target, aim: Aim, time: number, ahead: number): void {
+  /** `coming`: how far a present on its way to this chimney has got, 0 to 1. */
+  private placeBeam(target: Target, aim: Aim, time: number, ahead: number, coming: number | null): void {
     const beam = this.beams.take();
-    const locked = aim.target === target;
+    // A thrown present is as good as delivered. Back to red would look like a miss.
+    const good = coming !== null || aim.target === target;
     const { material, gift } = beam.userData;
     beam.position.set(target.x, target.y, -target.s);
-    (material.uniforms.uColor!.value as THREE.Color).copy(locked ? GREEN : target.gold ? GOLD : WISH);
-    material.uniforms.uPower!.value = (locked ? 1.5 : target.gold ? 1.05 : 0.95) * Math.min(1, (230 - ahead) / 60);
+    const width = 1 - (coming ?? 0) * 0.75;
+    beam.scale.set(width, 1, width);
+    (material.uniforms.uColor!.value as THREE.Color).copy(good ? GREEN : target.gold ? GOLD : WISH);
+    material.uniforms.uPower!.value = (good ? 1.5 : target.gold ? 1.05 : 0.95) * Math.min(1, (230 - ahead) / 60);
+    gift.visible = coming === null;
     gift.position.y = 3.1 + Math.sin(time * 3 + target.id) * 0.3;
     gift.rotation.y = time * 1.6;
-    gift.scale.setScalar((target.gold ? 1.5 : 1.15) * (locked ? 1.2 : 1));
+    gift.scale.setScalar((target.gold ? 1.5 : 1.15) * (good ? 1.2 : 1));
   }
 
   private placeAim(aim: Aim, dt: number, visible: boolean): void {
