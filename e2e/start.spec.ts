@@ -226,3 +226,22 @@ test('letters are granted, remembered and open a team', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Huskies' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Unicorns' })).toHaveCount(0);
 });
+
+test("today's flight counts the days in a row", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 18));
+  await open(page);
+  await page.evaluate(() =>
+    localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"daily":{"day":"2026-12-23","score":5,"rating":1,"streak":4}}'),
+  );
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByText('4 days in a row')).toBeVisible();
+  await page.getByRole('button', { name: /Today's flight/ }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(120);
+  });
+  await expect(page.getByText('5 days in a row!')).toBeVisible();
+  await page.getByRole('button', { name: 'Journey' }).click();
+  await expect(page.getByText('5 days in a row')).toBeVisible();
+});

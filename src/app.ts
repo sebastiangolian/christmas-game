@@ -1,5 +1,6 @@
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
+import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily';
 import { Flight, RULES, STEP, type Controls } from './game/flight';
 import { ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
 import { autopilot } from './game/pilot';
@@ -87,13 +88,15 @@ export class Game {
 
   /** Starts a night; tests may name one. */
   start(choice: Night | string = this.night): void {
-    const night = typeof choice === 'string' ? [...NIGHTS, ENDLESS].find(({ id }) => id === choice)! : choice;
+    const today = dailyFlight(dayOf(new Date()));
+    const night = typeof choice === 'string' ? [...NIGHTS, ENDLESS, today.night].find(({ id }) => id === choice)! : choice;
     this.night = night;
     this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
     this.stage.show(this.flight);
     this.heard = new Set(this.saved.nights[night.id]?.wishes);
     // New players have enough to read on their first night.
     this.hud.reset(this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.heard.has(i)) : []);
+    if (night.id === 'daily') this.hud.announce(today.twist.name, today.twist.text);
     this.input.reset();
     this.enter('flying');
   }
@@ -207,7 +210,7 @@ export class Game {
       menus.title(this.saved.settings);
       this.sound.play(silentNight);
     } else if (state === 'map') {
-      menus.map(this.saved);
+      menus.map(this.saved, dayOf(new Date()));
       this.sound.play(silentNight);
     } else if (state === 'workshop') {
       menus.workshop(this.saved);
@@ -219,13 +222,16 @@ export class Game {
       const result = rate(flight);
       const endless = night === ENDLESS;
       const before = structuredClone(this.saved.nights);
-      const firstWreaths = result.allWreaths && !endless && !before[night.id]?.wreaths;
+      const firstWreaths = result.allWreaths && !endless && night.id !== 'daily' && !before[night.id]?.wreaths;
       const wishes = granted(night.id, flight);
-      const best = record(this.saved.nights, night, result, wishes);
+      const daily = night.id === 'daily' ? this.keepDaily(result) : null;
+      const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result, wishes);
       const distance = endless ? Math.floor(flight.s) : null;
       const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
       this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
       const news = [
+        ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
+        ...(daily && flight.phase === 'arrived' ? ['Tomorrow brings another flight.'] : []),
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
         ...(firstWreaths ? ['Every wreath of this night is yours!'] : []),
         ...newTeams(before, this.saved.nights).slice(-1).map(({ name }) => `New in the stable: ${name}.`),
@@ -244,6 +250,15 @@ export class Game {
       });
       for (let n = 1; n <= result.rating; n++) this.sound.award(n);
     } else menus.hide();
+  }
+
+  /** Only flights that reach the tree count for the day. */
+  private keepDaily({ score, rating }: Pick<DailyRecord, 'score' | 'rating'>): { newBest: boolean; streak: number } {
+    const today = dayOf(new Date());
+    const before = this.saved.daily;
+    if (this.flight.phase !== 'arrived') return { newBest: false, streak: 0 };
+    this.saved.daily = recordDaily(before, today, { score, rating });
+    return { newBest: before?.day === today && score > before.score, streak: before?.day === today ? 0 : this.saved.daily.streak };
   }
 
   /** The letters of this night while the flight goes on. */

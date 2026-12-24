@@ -1,3 +1,4 @@
+import type { PickupKind } from './course';
 import type { HouseKind } from './houses';
 
 export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy' | 'clouds' | 'pole';
@@ -32,6 +33,10 @@ export interface Night {
   giantAt?: number;
   /** Headline after a night that ends a part of the story. */
   ending?: string;
+  /** Share of golden chimneys, chance of a pick-up in 80 metres, and which ones. */
+  golds?: number;
+  pickupChance?: number;
+  pickups?: Partial<Record<PickupKind, number>>;
   /** Strength of side gusts, metres per second. */
   wind: number;
 }

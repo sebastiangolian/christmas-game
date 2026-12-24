@@ -1,3 +1,4 @@
+import type { DailyRecord } from './game/daily';
 import type { NightRecord, Progress } from './progress';
 
 /** What the game remembers between visits. Works without storage too, for example in a private window. */
@@ -26,9 +27,19 @@ export interface Saved {
   team: string;
   /** Longest Endless Night, metres. */
   distance: number;
+  daily: DailyRecord | null;
 }
 
-const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0 });
+/** The record of the daily flight, or nothing when a part of it makes no sense. */
+const readDaily = (data: unknown): DailyRecord | null => {
+  const { day, score, rating, streak } = (data ?? {}) as Record<string, unknown>;
+  const stars = ([0, 1, 2, 3] as const).find((value) => value === rating);
+  const count = (value: unknown): value is number => typeof value === 'number' && value >= 0 && Number.isFinite(value);
+  if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day) || !count(score) || !count(streak) || stars === undefined) return null;
+  return { day, score, rating: stars, streak };
+};
+
+const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -38,6 +49,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       sleigh?: unknown;
       team?: unknown;
       distance?: unknown;
+      daily?: unknown;
       nights?: Record<string, Partial<Record<keyof NightRecord, unknown>> | null>;
     } | null;
     for (const key of ['music', 'effects'] as const) {
@@ -52,6 +64,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;
     if (typeof data?.team === 'string') saved.team = data.team;
     if (typeof data?.distance === 'number' && data.distance > 0) saved.distance = Math.floor(data.distance);
+    saved.daily = readDaily(data?.daily);
     for (const [id, night] of Object.entries(data?.nights ?? {})) {
       const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
       const score = typeof night?.score === 'number' && night.score > 0 ? Math.floor(night.score) : 0;
