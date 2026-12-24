@@ -71,6 +71,9 @@ export class Stage {
   /** No shaking, leaning or speed blur. */
   still = false;
   private closeness = 0;
+  /** Lights of the tree and of the giant. They are always in the scene, dark when not needed. */
+  private readonly treeGlow = new THREE.PointLight('#ffb45e', 0, 90, 1.3);
+  private readonly heartGlow = new THREE.PointLight('#ff5a70', 0, 60, 1.4);
   private readonly lamp = new THREE.PointLight('#fff0dc', 0, 40, 1.2);
   private shake = 0;
   private readonly look = new THREE.Vector3();
@@ -98,7 +101,7 @@ export class Stage {
     shadow.bias = -0.0006;
     shadow.normalBias = 0.05;
     this.scene.fog = new THREE.Fog('#000000', 10, 100);
-    this.scene.add(this.sky.mesh, this.moonlight, this.moonlight.target, this.ambient, this.sparks.points, this.snowfall.points, this.actors.group, this.sleigh.group, this.lamp);
+    this.scene.add(this.sky.mesh, this.moonlight, this.moonlight.target, this.ambient, this.sparks.points, this.snowfall.points, this.actors.group, this.sleigh.group, this.lamp, this.treeGlow, this.heartGlow);
     this.setQuality(quality);
   }
 
@@ -133,11 +136,19 @@ export class Stage {
     this.finale?.dispose();
     this.finale = null;
     if (Number.isFinite(flight.night.length)) {
-      this.finale = new Finale();
+      this.finale = new Finale(this.treeGlow);
       this.scene.add(this.finale.group);
     }
     this.giant?.dispose();
     this.giant = null;
+    if (flight.night.giantAt) {
+      this.giant = new GiantView(this.heartGlow);
+      this.giant.group.visible = false;
+      this.scene.add(this.giant.group);
+    }
+    this.treeGlow.intensity = this.heartGlow.intensity = 0;
+    // Everything of this night is ready before the first frame, so nothing stutters on the way.
+    this.renderer.compile(this.scene, this.camera);
     this.farewell = 0;
     this.dawn = 0;
     this.eye.set(flight.x * 0.7, flight.y + 7, -flight.s + 13);
@@ -174,11 +185,8 @@ export class Stage {
 
   private meetGiant(flight: Flight, land: LandLook, time: number, dt: number): void {
     const { giant } = flight;
-    if (!giant) return;
-    if (!this.giant) {
-      this.giant = new GiantView();
-      this.scene.add(this.giant.group);
-    }
+    if (!giant || !this.giant) return;
+    this.giant.group.visible = true;
     this.giant.update(giant, flight.s, { x: -27, z: -flight.finish - TREE_AHEAD - 8 }, time, dt);
     if (!giant.warm || this.dawn === 1) return;
     this.dawn = Math.min(1, this.dawn + dt / 6);

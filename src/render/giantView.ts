@@ -109,10 +109,9 @@ export class GiantView {
   private readonly head = new THREE.Group();
   private readonly faces: [THREE.Mesh, THREE.Mesh];
   private readonly arms: [THREE.Mesh, THREE.Mesh];
-  private readonly light = new THREE.PointLight('#ff5a70', 0, 60, 1.4);
   private pulse = 0;
 
-  constructor() {
+  constructor(private readonly light: THREE.PointLight) {
     const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material = this.material): THREE.Mesh => {
       const result = new THREE.Mesh(geometry, material);
       result.castShadow = true;
@@ -121,14 +120,13 @@ export class GiantView {
     };
     this.heart = mesh(heart(), this.heartMaterial);
     this.heart.position.set(0, HEART_Y, 5.9);
-    this.light.position.set(0, HEART_Y, 10);
     this.faces = [mesh(face(false)), mesh(face(true))];
     this.head.add(mesh(head()), ...this.faces);
     this.head.position.set(0, 23.6, 0.8);
     this.arms = [mesh(arm(-1)), mesh(arm(1))];
     this.arms[0].position.set(-6.2, 18.6, 0.4);
     this.arms[1].position.set(6.2, 18.6, 0.4);
-    this.group.add(mesh(body()), this.head, ...this.arms, this.heart, this.light);
+    this.group.add(mesh(body()), this.head, ...this.arms, this.heart);
   }
 
   /** A present has reached the heart. */
@@ -163,6 +161,7 @@ export class GiantView {
     this.heart.scale.setScalar(beat);
     this.heartMaterial.color.lerpColors(COLD, WARM, warmth);
     this.glow.value = 0.7 + warmth * 1.5 + this.pulse * 1.5;
+    this.light.position.set(this.group.position.x, HEART_Y, this.group.position.z + 10);
     this.light.intensity = 15 + warmth * 60 + this.pulse * 110;
     this.light.color.lerpColors(COLD, WARM, warmth);
   }

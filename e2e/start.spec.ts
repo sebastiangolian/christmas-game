@@ -128,3 +128,21 @@ test('stars open sleighs and Endless Night', async ({ page }) => {
   await page.getByRole('button', { name: 'Workshop' }).click();
   await expect(page.getByRole('button', { name: 'Evergreen' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('nothing has to be compiled in the middle of a night', async ({ page }) => {
+  await open(page);
+  const programs = () =>
+    page.evaluate(async () => {
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+      return window.sleigh.programs;
+    });
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('blizzard');
+  });
+  const before = await programs();
+  await page.evaluate(() => window.sleigh.skip(68));
+  expect(await programs()).toBe(before);
+  await page.evaluate(() => window.sleigh.skip(38));
+  expect(await programs()).toBe(before);
+});
