@@ -111,6 +111,14 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .panel h2 { font-family: var(--display); font-size: 2.3rem; line-height: 1.1; margin: 0.15em 0 0.3em; text-wrap: balance; }
 .panel p { margin: 0.4rem 0; }
 .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; margin-top: 1.3rem; }
+.toggles { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 0.9rem; }
+.toggle { background: var(--glass); font-size: 0.95rem; padding-inline: 1.1em; }
+.toggle i { width: 2.3em; height: 1.3em; border-radius: 9em; background: rgb(255 255 255 / 0.2); position: relative; transition: background 0.2s; }
+.toggle i::after { content: ''; position: absolute; inset: 0.18em auto 0.18em 0.18em; aspect-ratio: 1; border-radius: 50%; background: #fff; transition: translate 0.2s; }
+.toggle[aria-checked='true'] i { background: #2f9f62; }
+.toggle[aria-checked='true'] i::after { translate: 1em; }
+.toggle[aria-checked='false'] { color: var(--dim); }
+
 .rating { display: flex; justify-content: center; gap: 0.5rem; margin: 0.6rem 0; }
 .rating span { color: rgb(255 255 255 / 0.18); }
 .rating span:nth-child(2) { translate: 0 -0.5rem; }

@@ -59,3 +59,15 @@ test('the mouse steers and throws', async ({ page }) => {
   await page.mouse.down();
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.presents.length)).toBe(1);
 });
+
+test('sound switches are remembered', async ({ page }) => {
+  await open(page);
+  const music = page.getByRole('switch', { name: 'Music' });
+  await expect(music).toBeChecked();
+  await music.click();
+  await expect(music).not.toBeChecked();
+  await expect(music).toBeFocused();
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Music' })).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Sounds' })).toBeChecked();
+});

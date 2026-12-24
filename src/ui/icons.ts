@@ -9,6 +9,8 @@ export const icons = {
   tree: svg('<path fill="#2f9f62" d="m12 2 5 6h-2.5l4 5H15l5 6H4l5-6H5.5l4-5H7z"/><path fill="#8a5636" d="M10.5 19h3v3h-3z"/><circle cx="12" cy="3" r="1.8" fill="#ffd45c"/>'),
   pause: svg('<path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/>'),
   play: svg('<path fill="currentColor" d="M7 3.5v17l14-8.5z"/>'),
+  music: svg('<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3" fill="currentColor"/><circle cx="17.5" cy="16" r="3" fill="currentColor"/>'),
+  effects: svg('<path fill="currentColor" d="M3 9v6h4l6 5V4L7 9z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/>'),
   magnet: svg('<path fill="none" stroke="#ff5a6e" stroke-width="4.5" d="M6 4v8a6 6 0 0 0 12 0V4"/><path fill="#fff" d="M3.7 2h4.6v4H3.7zm12 0h4.6v4h-4.6z"/>'),
   comet: svg('<circle cx="16" cy="8" r="4.5" fill="#fff3b0"/><path fill="none" stroke="#ffb13c" stroke-width="2.2" stroke-linecap="round" d="M11 9 3 17m9-5-6 9m9-8-2 8"/>'),
 };
