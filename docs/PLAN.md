@@ -62,7 +62,10 @@ unlock new sleighs.
 ## Sound
 
 Web Audio only. Old carols in the public domain (Jingle Bells, Deck the Halls, Silent Night...)
-played by a small music-box and bell synthesiser, plus effects. Music and effects can be muted.
+played by a small synthesiser: a music box and a wooden pipe in turns, bass, quiet strings and sleigh
+bells. Stars, deliveries and wreaths play tones of the chord that sounds at that moment, so the game
+joins in with the carol. Nothing that sounds many times a minute is loud or high. Music and effects
+have their own volume.
 
 ## Architecture
 
@@ -96,6 +99,7 @@ Each step was one pull request that left the game working.
 12. Life: people, skaters, carousels, windmills, a ferris wheel and the Christmas express
 13. Fairness: a warning where a snowball will pass, obstacles that never cover the view
 14. Nature: ridges on the horizon, a lake that mirrors the aurora, a real blizzard with its sound
+15. Sound and motion: carols that play on, volumes, a delivery the player can see, no flicker
 
 ## Done means
 
