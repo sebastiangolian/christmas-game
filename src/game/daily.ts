@@ -1,0 +1,63 @@
+import { Random } from '../core/random';
+import { NIGHTS, type Night } from './nights';
+
+/** A calendar day where the player lives, such as `2026-12-24`. */
+export const dayOf = (date: Date): string =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+
+export const dayBefore = (day: string): string => {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return dayOf(new Date(year, month - 1, date - 1));
+};
+
+/** What is different on a day. */
+export interface Twist {
+  name: string;
+  text: string;
+  change: (night: Night) => Partial<Night>;
+}
+
+const scale = ([start, end]: Night['gap'], by: number): Night['gap'] => [start * by, end * by];
+
+export const TWISTS: readonly Twist[] = [
+  { name: 'Golden night', text: 'Every chimney is a golden one.', change: () => ({ golds: 1 }) },
+  { name: 'Comet rain', text: 'Comets are falling all over the valley.', change: () => ({ pickupChance: 0.85, pickups: { comet: 1 } }) },
+  { name: 'Snowball fight', text: 'Every snowman is up and has good aim.', change: ({ hazardGap }) => ({ hazards: { snowman: 1 }, hazardGap: scale(hazardGap, 0.85) }) },
+  { name: 'Flying start', text: 'The reindeer have had too much sugar.', change: ({ speed, gap, hazardGap }) => ({ speed: scale(speed, 1.18), gap: scale(gap, 1.12), hazardGap: scale(hazardGap, 1.25) }) },
+  { name: 'Strong wind', text: 'Hold on to your hat and steer against it.', change: () => ({ wind: 6 }) },
+  { name: 'Busy night', text: 'Everybody has written a letter: more chimneys, close together.', change: ({ gap, hazardGap }) => ({ gap: scale(gap, 0.8), hazardGap: scale(hazardGap, 1.5) }) },
+  { name: 'Hot cocoa for all', text: 'Cocoa everywhere, and you will need it.', change: ({ hazardGap }) => ({ pickupChance: 0.8, pickups: { cocoa: 1 }, hazardGap: scale(hazardGap, 0.75) }) },
+];
+
+const number = (day: string): number => Math.round(Date.UTC(...(day.split('-').map((part, i) => Number(part) - (i === 1 ? 1 : 0)) as [number, number, number])) / 86_400_000);
+
+/** Everybody gets the same flight on the same day, and another one on the next. */
+export const dailyFlight = (day: string): { night: Night; twist: Twist } => {
+  const n = number(day);
+  const random = Random.for(n, 24);
+  // Neighbouring days never share the land or the twist.
+  const lands = NIGHTS.filter(({ giantAt }) => giantAt === undefined);
+  const base = lands[(n * 3) % lands.length]!;
+  const twist = TWISTS[n % TWISTS.length]!;
+  const { ending: _, ...calm } = base;
+  const night = { ...calm, id: 'daily', name: "Today's flight", hint: twist.text, seed: random.int(1, 1e6), length: 1800 };
+  return { night: { ...night, ...twist.change(night) }, twist };
+};
+
+export interface DailyRecord {
+  /** The last day with a flight that reached the tree. */
+  day: string;
+  score: number;
+  rating: 0 | 1 | 2 | 3;
+  /** Days in a row. */
+  streak: number;
+}
+
+/** Days in a row up to today, or up to yesterday while today is still open. */
+export const streakOn = (record: DailyRecord | null, today: string): number =>
+  record && (record.day === today || record.day === dayBefore(today)) ? record.streak : 0;
+
+export const recordDaily = (before: DailyRecord | null, today: string, { score, rating }: Pick<DailyRecord, 'score' | 'rating'>): DailyRecord => {
+  if (before?.day === today) return { ...before, score: Math.max(before.score, score), rating: Math.max(before.rating, rating) as DailyRecord['rating'] };
+  return { day: today, score, rating, streak: streakOn(before, today) + 1 };
+};

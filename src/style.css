@@ -85,6 +85,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .post.is-read { opacity: 0; translate: -50% -2rem; }
 .post > b { color: var(--gold); }
 .post > span { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.6rem; align-items: center; line-height: 1.25; }
+.post > .plain { display: block; }
 .post svg { width: 1.5rem; height: 1.5rem; }
 .post i { font-style: normal; color: var(--dim); margin-right: 0.5em; }
 .hint b { color: var(--pine); }
@@ -187,10 +188,10 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .map h2 { font-family: var(--display); font-size: 2.6rem; line-height: 1; margin: 0; flex: 1; }
 .stars-total { display: flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .stars-total svg { color: var(--gold); }
-.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
 .cards li { display: grid; }
 .card { position: relative; display: block; padding: 0; min-height: 0; border-radius: 1.2rem; overflow: hidden; text-align: left; border: 2px solid var(--edge); background: #101c48; font-weight: 500; }
-.card img { display: block; width: 100%; height: clamp(7.5rem, 19vh, 14rem); object-fit: cover; object-position: 50% 30%; transition: scale 0.4s; }
+.card img { display: block; width: 100%; height: clamp(6.4rem, 18vh, 14rem); object-fit: cover; object-position: 50% 30%; transition: scale 0.4s; }
 button.card:hover { background: #101c48; border-color: #fff; }
 button.card:hover img { scale: 1.05; }
 .card.is-next { border-color: var(--gold); box-shadow: 0 0 1.6rem rgb(255 200 90 / 0.4); }
@@ -209,9 +210,13 @@ button.card:hover img { scale: 1.05; }
 .map .toggles { justify-content: flex-start; align-items: center; }
 .map .toggles p { margin: 0; color: var(--dim); }
 
-.cards .wide { grid-column: 1 / -1; }
-.wide .card img { height: clamp(5rem, 12vh, 8rem); }
-.wide .card-text { padding-top: 1rem; }
+.cards .wide { grid-column: 2 / -1; }
+.card-hint b { color: var(--gold); }
+.streak { display: flex; align-items: center; gap: 0.25rem; margin-left: 0.6rem; font-weight: 650; font-size: 0.95rem; }
+.streak svg { width: 1.2rem; height: 1.2rem; }
+.streak:first-child { margin-left: 0; }
+:is(.wide, .daily) .card img { height: clamp(5.5rem, 14vh, 8.5rem); }
+:is(.wide, .daily) .card-text { padding-top: 0.6rem; }
 
 /* The workshop */
 .tabs { display: flex; gap: 0.4rem; margin: 0.9rem 0 0.6rem; }
@@ -246,7 +251,11 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .sleighs { max-height: 36dvh; overflow-y: auto; margin-inline: -0.4rem; padding: 0.4rem; }
 }
 
-@media (max-width: 820px) { .cards { grid-template-columns: repeat(2, 1fr); gap: 0.7rem; } }
+@media (max-width: 820px) {
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
+  .cards .wide { grid-column: 1 / -1; }
+  .daily .card img { height: 100%; }
+}
 
 @media (max-width: 640px) {
   .menus[data-open='map'] { place-items: start center; }

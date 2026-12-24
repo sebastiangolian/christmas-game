@@ -1,5 +1,6 @@
 import { ENDLESS, NIGHTS, type Night } from '../game/nights';
 import { RATING_STEPS, type Result } from '../game/rating';
+import { dailyFlight, streakOn } from '../game/daily';
 import { SLEIGHS } from '../game/sleighs';
 import { TEAMS } from '../game/teams';
 import { WISH_COUNT, wishesOf } from '../game/wishes';
@@ -104,7 +105,7 @@ export class Menus {
     if (picture) picture.textContent = PICTURE[settings.picture];
   }
 
-  map({ nights: progress, settings, distance }: Saved): void {
+  map({ nights: progress, settings, distance, daily }: Saved, today: string): void {
     const next = nextNight(progress);
     const cards = NIGHTS.map((night, i) => {
       const best = progress[night.id];
@@ -128,7 +129,20 @@ export class Menus {
         <span class="card-hint">${stars >= ENDLESS_STARS ? ENDLESS.hint : `Earn ${ENDLESS_STARS} stars on the journey to open it.`}</span>
         ${distance ? `<span class="card-best"><span>Longest flight</span><b>${number.format(distance)} m</b></span>` : ''}
       </span>`;
+    const { night: flight, twist } = dailyFlight(today);
+    const flown = daily?.day === today ? daily : null;
+    const streak = streakOn(daily, today);
+    const dailyInner = `
+      <img src="./lands/${flight.land}.jpg" alt="" width="480" height="270" />
+      <span class="card-text">
+        <span class="card-name">${flight.name}</span>
+        <span class="card-hint">${stars ? `<b>${twist.name}</b>` : `Earn a star in ${NIGHTS[0]!.name} to open it.`}</span>
+        ${flown || streak ? `<span class="card-best">${flown ? rating(flown.rating) : ''}${streak ? `<span class="streak">${icons.flame}${streak} ${streak === 1 ? 'day' : 'days'} in a row</span>` : ''}${flown ? `<b>${number.format(flown.score)}</b>` : ''}</span>` : ''}
+      </span>`;
     cards.push(
+      stars
+        ? `<li class="daily"><button type="button" class="card" data-action="fly" data-id="${flight.id}">${dailyInner}</button></li>`
+        : `<li class="daily"><div class="card is-locked">${dailyInner}<span class="lock">${icons.lock}</span></div></li>`,
       stars >= ENDLESS_STARS
         ? `<li class="wide"><button type="button" class="card" data-action="fly" data-id="${ENDLESS.id}">${wide}</button></li>`
         : `<li class="wide"><div class="card is-locked">${wide}<span class="lock">${icons.lock}</span></div></li>`,

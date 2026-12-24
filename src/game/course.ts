@@ -130,7 +130,7 @@ export class Course {
       const facing = random.sign();
       const id = targetHouses.length;
       const house: House = { kind, x: this.nextX(previous?.x ?? 0, at - (previous?.s ?? 0), ramp(night.speed, difficulty(night, at))), s: at, facing, look: random.int(0, 99) };
-      const gold = id > 3 && random.chance(0.16);
+      const gold = id > 3 && random.chance(night.golds ?? 0.16);
       targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold } });
     }
     return targetHouses;
@@ -295,10 +295,10 @@ export class Course {
       }
       s += random.range(14, 30);
     }
-    if (start > INTRO && random.chance(0.34)) {
+    if (start > INTRO && random.chance(this.night.pickupChance ?? 0.34)) {
       const s = random.range(start + 10, end - 10);
       const path = this.guide(s);
-      const kind = weighted<PickupKind>(random, { cocoa: 3, magnet: 3, comet: 2 });
+      const kind = weighted<PickupKind>(random, this.night.pickups ?? { cocoa: 3, magnet: 3, comet: 2 });
       const x = clamp(path.x + random.sign() * random.range(3, 6), -HALF_WIDTH + 1, HALF_WIDTH - 1);
       const y = clamp(path.y + random.range(-1, 3), MIN_Y + 1, MAX_Y - 1);
       chunk.stars = chunk.stars.filter((star) => Math.hypot(star.s - s, star.x - x) > 3);

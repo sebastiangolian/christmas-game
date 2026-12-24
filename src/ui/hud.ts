@@ -75,6 +75,11 @@ export class Hud {
     this.post.innerHTML = wishes.length ? `<b>${wishes.length > 1 ? 'Letters for this night' : 'A letter for this night'}</b>${wishes.map(({ from, text }) => `<span>${icons.letter}<span><i>${from}</i>${text}</span></span>`).join('')}` : '';
   }
 
+  /** What is special about this flight; shown like the letters. */
+  announce(title: string, text: string): void {
+    this.post.innerHTML = `<b>${title}</b><span class="plain">${text}</span>`;
+  }
+
   /** A child gets what the letter asked for. */
   wish({ from }: Wish): void {
     this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.24 }, `A wish came true: ${from}`, 'perfect');
