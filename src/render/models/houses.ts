@@ -52,6 +52,10 @@ const windowAt = (b: Builder, c: Colors, at: [number, number, number], turn: num
   const t: [number, number, number] = [0, turn, 0];
   b.box(w + 0.24, h + 0.24, 0.1, { paint: c.trim, at: out(0.02), turn: t, snow: 0 });
   b.box(w, h, 0.1, { paint: [c.window, '#ffe9b0'], at: out(0.05), turn: t, glow });
+  if (b.simple) {
+    b.box(w + 0.34, 0.16, 0.28, { paint: SNOW, at: out(0.12, -h / 2 - 0.1), turn: t });
+    return;
+  }
   b.box(0.07, h, 0.06, { paint: c.trim, at: out(0.11), turn: t, snow: 0 });
   b.box(w, 0.07, 0.06, { paint: c.trim, at: out(0.11), turn: t, snow: 0 });
   b.block(w + 0.34, 0.16, 0.28, 0.07, { paint: SNOW, at: out(0.12, -h / 2 - 0.1), turn: t });
@@ -76,7 +80,7 @@ const gable = (b: Builder, w: number, d: number, walls: number, ridge: number, c
     b.box(slope, 0.2, d + 0.9, { paint: c.roof, at: middle(0), turn, snow: 0 });
     b.block(slope * 0.98, 0.42, d + 1.05, 0.18, { paint: SNOW, at: middle(0.24), turn });
     // Icicles under the eaves.
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 6 && !b.simple; i++) {
       const z = -d / 2 - 0.2 + (i + 0.5) * ((d + 0.4) / 6);
       const length = 0.3 + ((i * 7) % 4) * 0.13;
       b.tube(0.07, 0, length, { paint: '#cfe6ff', at: [side * (half - 0.04), walls - 0.42 - length / 2, z], glow: 0.12 }, 5);
@@ -98,7 +102,7 @@ const chimney = (b: Builder, kind: HouseKind, from: number): void => {
   const { x, y, z } = HOUSES[kind].chimney;
   const height = y - from;
   b.box(1.35, height, 1.35, { paint: ['#7c3b34', '#a4523f'], at: [x, from + height / 2, z], snow: 0 });
-  for (let row = 0; row < Math.floor(height / 0.45); row++) {
+  for (let row = 0; row < Math.floor(height / 0.45) && !b.simple; row++) {
     b.box(1.4, 0.06, 1.4, { paint: '#d9b9a4', at: [x, from + 0.3 + row * 0.45, z], snow: 0 });
   }
   // A rim of snow around a warm opening.
@@ -146,18 +150,21 @@ const cottageLike = (b: Builder, kind: HouseKind, c: Colors): void => {
 };
 
 const LOG = new THREE.CylinderGeometry(0.24, 0.24, 1, 7);
+const BEAM = new THREE.BoxGeometry(0.36, 1, 0.4);
 
 const logs = (b: Builder, kind: HouseKind, c: Colors): void => {
   const { width: w, depth: d, walls } = HOUSES[kind];
-  for (let y = 0.15; y < walls; y += 0.44) {
+  const log = b.simple ? BEAM : LOG;
+  for (let y = 0.15; y < walls; y += b.simple ? 0.88 : 0.44) {
     for (const side of [-1, 1]) {
-      b.add(LOG, { paint: c.wall, at: [0, y, (side * d) / 2], turn: [0, 0, Math.PI / 2], scale: [1, w + 0.7, 1], snow: 0 });
-      b.add(LOG, { paint: c.wall, at: [(side * w) / 2, y + 0.2, 0], turn: [Math.PI / 2, 0, 0], scale: [1, d + 0.7, 1], snow: 0 });
+      b.add(log, { paint: c.wall, at: [0, y, (side * d) / 2], turn: [0, 0, Math.PI / 2], scale: [1, w + 0.7, 1], snow: 0 });
+      b.add(log, { paint: c.wall, at: [(side * w) / 2, y + 0.2, 0], turn: [Math.PI / 2, 0, 0], scale: [1, d + 0.7, 1], snow: 0 });
     }
   }
 };
 
 const icing = (b: Builder, kind: HouseKind): void => {
+  if (b.simple) return;
   const { width: w, depth: d, walls } = HOUSES[kind];
   const sweets = ['#ff5a7a', '#ffd34d', '#6ed6a0', '#7ab8ff', '#ffffff'];
   for (const end of [1, -1]) {
@@ -197,10 +204,10 @@ const highrise = (b: Builder, c: Colors): void => {
 
 export const houseLooks = (kind: HouseKind): number => LOOKS[kind].length;
 
-export const buildHouse = (kind: HouseKind, look: number): Model => {
+export const buildHouse = (kind: HouseKind, look: number, simple = false): Model => {
   const colors = LOOKS[kind][look % LOOKS[kind].length]!;
   const { walls, depth } = HOUSES[kind];
-  const b = new Builder();
+  const b = new Builder(simple);
   if (kind === 'highrise') highrise(b, colors);
   else cottageLike(b, kind, colors);
   if (kind === 'cabin' || kind === 'lodge') logs(b, kind, colors);

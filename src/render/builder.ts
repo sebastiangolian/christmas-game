@@ -48,6 +48,9 @@ const high = new THREE.Color();
  * house is a single draw call and all houses share one material.
  */
 export class Builder {
+  /** `simple` leaves out what nobody can see from a distance: fairy lights, round edges, fine curves. */
+  constructor(readonly simple = false) {}
+
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly colors: number[] = [];
@@ -99,6 +102,7 @@ export class Builder {
 
   /** A box with soft edges. */
   block(w: number, h: number, d: number, round: number, part: Part): this {
+    if (this.simple) return this.box(w, h, d, part);
     const shape = new THREE.Shape();
     const [x, y, r] = [w / 2 - round, h / 2 - round, round];
     shape.absarc(x, y, r, 0, Math.PI / 2, false);
@@ -119,26 +123,29 @@ export class Builder {
   }
 
   ball(radius: number, part: Part, detail = 10): this {
-    return this.add(new THREE.SphereGeometry(radius, detail, Math.max(5, Math.round(detail * 0.7))), part);
+    if (this.simple) detail = Math.max(4, Math.ceil(detail * 0.5));
+    return this.add(new THREE.SphereGeometry(radius, detail, Math.max(3, Math.round(detail * 0.7))), part);
   }
 
   /** Cylinder or cone standing on its middle. */
   tube(top: number, bottom: number, height: number, part: Part, sides = 10): this {
+    if (this.simple) sides = Math.max(4, Math.ceil(sides * 0.6));
     return this.add(new THREE.CylinderGeometry(top, bottom, height, sides), part);
   }
 
   ring(radius: number, thickness: number, part: Part, segments = 18, arc = Math.PI * 2): this {
-    return this.add(new THREE.TorusGeometry(radius, thickness, 6, segments, arc), part);
+    return this.add(new THREE.TorusGeometry(radius, thickness, this.simple ? 3 : 6, this.simple ? Math.ceil(segments / 2) : segments, arc), part);
   }
 
   /** A bent pipe through points. */
   pipe(points: readonly (readonly [number, number, number])[], radius: number, part: Part, segments = 12): this {
     const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)));
-    return this.add(new THREE.TubeGeometry(curve, segments, radius, 6), part);
+    return this.add(new THREE.TubeGeometry(curve, this.simple ? Math.ceil(segments / 2) : segments, radius, this.simple ? 3 : 6), part);
   }
 
   /** A string of fairy lights hanging between points. */
   lights(points: readonly (readonly [number, number, number])[], count: number, colors: readonly THREE.ColorRepresentation[], bulb = 0.09, sag = 0): this {
+    if (this.simple) return this;
     const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)), false, 'catmullrom', 0.01);
     const geometry = new THREE.OctahedronGeometry(bulb, 0);
     for (let i = 0; i < count; i++) {

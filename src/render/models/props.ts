@@ -420,8 +420,8 @@ const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
 
 export const propVariants = (kind: PropKind): number => MAKERS[kind].variants;
 
-export const buildProp = (kind: PropKind, variant: number, land: LandLook): Model => {
-  const b = new Builder();
+export const buildProp = (kind: PropKind, variant: number, land: LandLook, simple = false): Model => {
+  const b = new Builder(simple);
   MAKERS[kind].make(b, Random.for(17, kind.length, kind.charCodeAt(0), variant), land);
   return b.build();
 };
