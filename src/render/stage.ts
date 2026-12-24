@@ -12,7 +12,7 @@ import { pointScale, Sparks } from './points';
 import { Post } from './post';
 import { Sky } from './sky';
 import { SleighView } from './sleighView';
-import { Snowfall } from './snowfall';
+import { MOST_SNOW, Snowfall } from './snowfall';
 import { Train } from './train';
 import { World } from './world';
 
@@ -98,7 +98,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.snowfall = new Snowfall(QUALITY.high.snow);
+    this.snowfall = new Snowfall(Math.ceil(QUALITY.high.snow * MOST_SNOW));
     this.sleigh = new SleighView(look);
     const { shadow } = this.moonlight;
     shadow.mapSize.setScalar(2048);
@@ -127,7 +127,7 @@ export class Stage {
       this.post?.dispose();
       this.post = null;
     }
-    this.snowfall.points.geometry.setDrawRange(0, quality.snow);
+    this.snowfall.points.geometry.setDrawRange(0, Math.ceil(quality.snow * MOST_SNOW));
     this.resize();
   }
 
@@ -186,6 +186,13 @@ export class Stage {
     moon.set(look.moon.color).multiplyScalar(0.55 * (1 - look.storm));
     this.setWeather(look);
     return look;
+  }
+
+  private letItSnow({ snowfall }: LandLook, gust: number, dt: number): void {
+    // The storm ends with the morning, and people who asked for less motion get a calm one.
+    const calm = this.still ? Math.max(0.75, this.dawn) : this.dawn;
+    this.snowfall.update(dt, lerp(snowfall.amount, 0.25, this.dawn), lerp(snowfall.fall, 1.6, calm), gust * 2.2 + lerp(snowfall.side, 0.6, calm));
+    shared.blowing.value = clamp((snowfall.side - 1) / 14, 0, 1) * (1 - calm);
   }
 
   /** Light and fog between the storm of the land and the morning after it. */
@@ -318,7 +325,7 @@ export class Stage {
     this.playFountains(dt);
     this.sparks.update(dt);
     this.moveCamera(flight, time, dt);
-    this.snowfall.update(dt, lerp(land.snowfall.amount, 0.25, this.dawn), lerp(land.snowfall.fall, 1.6, this.dawn), flight.gust * 2.2 + 0.6);
+    this.letItSnow(land, flight.gust, dt);
     this.sky.mesh.position.copy(this.camera.position);
     this.sky.shift(this.camera.position.x);
     this.moveMoonlight(flight);
