@@ -5,6 +5,7 @@ import { ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
 import { autopilot } from './game/pilot';
 import { rate } from './game/rating';
 import { Input } from './input';
+import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { currentSleigh, isOpen, nextNight, nightAfter, newSleighs, record, totalStars } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
@@ -35,6 +36,8 @@ export class Game {
   private readonly sound = new Sound();
   private readonly saved = load();
   private pace: Pace;
+  private readonly padMenu = new PadMenu();
+  private awake: WakeLockSentinel | null = null;
   private time = 0;
   private last = 0;
   private rest = 0;
@@ -48,6 +51,8 @@ export class Game {
     this.pace = new Pace(this.startQuality());
     this.surface = document.createElement('canvas');
     this.surface.className = 'scene';
+    // The scene is a picture; everything it tells is also in the display and the panels.
+    this.surface.setAttribute('aria-hidden', 'true');
     root.replaceChildren(this.surface);
     this.stage = new Stage(this.surface, QUALITY[this.pace.quality], currentSleigh(this.saved.nights, this.saved.sleigh));
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
@@ -56,6 +61,16 @@ export class Game {
     root.append(this.hud.element, this.menus.element);
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.unlock(), { capture: true });
     this.sound.set(this.saved.settings.music, this.saved.settings.effects);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const follow = () => (this.stage.still = calm.matches);
+    calm.addEventListener('change', follow);
+    follow();
+    this.menus.element.addEventListener('keydown', (event) => {
+      const arrow = arrowOf(event.code);
+      if (!arrow) return;
+      event.preventDefault();
+      moveFocus(this.menus.element, ...arrow);
+    });
     window.addEventListener('resize', () => this.stage.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
@@ -165,6 +180,9 @@ export class Game {
     this.state = state;
     const { surface, hud, menus } = this;
     surface.dataset.active = String(state === 'flying');
+    // Behind an open panel nothing can be focused.
+    hud.element.inert = state !== 'flying';
+    void this.keepAwake(state === 'flying');
     hud.element.hidden = this.idle || state === 'result';
     this.stage.portrait = state === 'workshop';
     document.body.dataset.state = state;
@@ -188,7 +206,7 @@ export class Game {
       this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
       const news = [
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
-        ...newSleighs(starsBefore, totalStars(this.saved.nights)).map(({ name }) => `New in the workshop: ${name}.`),
+        ...newSleighs(starsBefore, totalStars(this.saved.nights)).slice(-1).map(({ name }) => `New in the workshop: ${name}.`),
       ];
       save(this.saved);
       const next = nightAfter(night);
@@ -200,7 +218,37 @@ export class Game {
     } else menus.hide();
   }
 
+  /** Keeps the screen of a phone on during a flight. */
+  private async keepAwake(on: boolean): Promise<void> {
+    try {
+      if (!on) {
+        const lock = this.awake;
+        this.awake = null;
+        await lock?.release();
+      } else if (!this.awake && 'wakeLock' in navigator) this.awake = await navigator.wakeLock.request('screen');
+    } catch {
+      // Not allowed, for example with a low battery.
+    }
+  }
+
+  private buzz(pattern: number | number[]): void {
+    if (this.input.device === 'touch' && this.saved.settings.effects) navigator.vibrate?.(pattern);
+  }
+
+  private readPadMenu(): void {
+    const { move, press, back, start } = this.padMenu.read();
+    if (this.state === 'flying') {
+      if (start) this.pause();
+      return;
+    }
+    if (move) moveFocus(this.menus.element, ...move);
+    const focused = document.activeElement;
+    if (press && focused instanceof HTMLButtonElement && this.menus.element.contains(focused)) focused.click();
+    if (back || (start && this.state === 'paused')) this.back();
+  }
+
   private frame(now: number): void {
+    this.readPadMenu();
     // A slow frame slows the game down instead of making the sleigh jump.
     const elapsed = now - this.last;
     const dt = Math.min(0.05, elapsed / 1000 || 0);
@@ -237,6 +285,8 @@ export class Game {
       for (const event of flight.drainEvents()) {
         this.stage.react(event);
         this.sound.react(event);
+        if (event.type === 'hit') this.buzz([60, 40, 90]);
+        else if (event.type === 'delivered' || event.type === 'heart') this.buzz(18);
         this.hud.react(event, (x, y, s) => this.stage.project(x, y, s));
         if (event.type === 'arrived' || event.type === 'lost') {
           this.wait = ENDING[event.type];
