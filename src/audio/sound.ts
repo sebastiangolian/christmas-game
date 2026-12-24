@@ -1,4 +1,5 @@
 import type { FlightEvent } from '../game/flight';
+import type { Volume } from '../store';
 import { Carol } from './carol';
 import { frequency, type Song } from './songs';
 
@@ -20,6 +21,8 @@ export const starPitch = (chord: Chord, streak: number): number => tonesFrom(cho
 /** Volumes of the two groups. The music leads, the game plays along. */
 const MUSIC = 0.9;
 const EFFECTS = 0.55;
+/** What the steps of the settings mean, from silence to loud. */
+const STEPS = [0, 0.22, 0.5, 1] as const;
 
 /**
  * All sound is synthesised here: a music box with bass and sleigh bells for the carols, and the
@@ -41,8 +44,8 @@ export class Sound {
   /** The carol to play. Remembered, because the first call comes before sound is allowed. */
   private wanted: Song | null = null;
   private timer = 0;
-  private musicOn = true;
-  private effectsOn = true;
+  private volume: { music: Volume; effects: Volume } = { music: 3, effects: 3 };
+  private hushed = false;
 
   /** Call from a click or key press. */
   unlock(): void {
@@ -50,13 +53,22 @@ export class Sound {
     if (this.context!.state === 'suspended' && !document.hidden) void this.context!.resume();
   }
 
-  set(music: boolean, effects: boolean): void {
-    this.musicOn = music;
-    this.effectsOn = effects;
+  set(music: Volume, effects: Volume): void {
+    this.volume = { music, effects };
+    this.applyVolume();
+  }
+
+  /** Turns the music down while the game is paused. */
+  hush(on: boolean): void {
+    this.hushed = on;
+    this.applyVolume();
+  }
+
+  private applyVolume(): void {
     if (!this.context) return;
     const now = this.context.currentTime;
-    this.music.gain.setTargetAtTime(music ? MUSIC : 0, now, 0.05);
-    this.effects.gain.setTargetAtTime(effects ? EFFECTS : 0, now, 0.05);
+    this.music.gain.setTargetAtTime(MUSIC * STEPS[this.volume.music] * (this.hushed ? 0.35 : 1), now, 0.08);
+    this.effects.gain.setTargetAtTime(EFFECTS * STEPS[this.volume.effects], now, 0.05);
   }
 
   /** Plays this carol from the start, or goes on with it when it is the one that plays already. */
@@ -218,9 +230,7 @@ export class Sound {
     // A narrow band of the same noise whistles like wind around a chimney.
     this.howl = this.blow(context, 9);
 
-    this.set(this.musicOn, this.effectsOn);
-    this.music.gain.value = this.musicOn ? MUSIC : 0;
-    this.effects.gain.value = this.effectsOn ? EFFECTS : 0;
+    this.applyVolume();
     if (this.wanted) this.play(this.wanted);
     this.timer = window.setInterval(() => this.schedule(), 60);
   }

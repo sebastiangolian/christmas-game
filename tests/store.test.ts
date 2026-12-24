@@ -10,10 +10,10 @@ const memory = (value: string | null = null) => ({
 it('remembers settings', () => {
   const storage = memory();
   const saved = load(storage);
-  saved.settings.music = false;
+  saved.settings.music = 1;
   saved.settings.picture = 'low';
   save(saved, storage);
-  expect(load(storage).settings).toEqual({ music: false, effects: true, picture: 'low', gentle: false });
+  expect(load(storage).settings).toEqual({ music: 1, effects: 3, picture: 'low', gentle: false });
 });
 
 it.each(['', 'null', '{"settings":3}', '{"settings":{"music":"loud","picture":"huge"}}', '{broken'])('starts fresh from damaged data %j', (value) => {
@@ -36,4 +36,9 @@ it('remembers the sleigh and the longest endless night', () => {
   save({ ...load(storage), sleigh: 'ice', distance: 4321 }, storage);
   expect(load(storage)).toMatchObject({ sleigh: 'ice', distance: 4321 });
   expect(load(memory('{"sleigh":7,"distance":"far"}'))).toMatchObject({ sleigh: 'classic', distance: 0 });
+});
+
+it('understands the sound switches of the first version', () => {
+  const { settings } = load({ getItem: () => '{"settings":{"music":false,"effects":true}}' });
+  expect(settings).toMatchObject({ music: 0, effects: 3 });
 });

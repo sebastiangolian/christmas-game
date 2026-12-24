@@ -28,6 +28,8 @@ ring and drop every present down its chimney before dawn.
 - 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.
 - **Gentle flight** on the map is for children: five hearts, and Santa throws by himself.
 
+Music and sounds have their own volume on the title screen and in the pause.
+
 The game can be installed from the browser and then works offline.
 
 ## How it is made
