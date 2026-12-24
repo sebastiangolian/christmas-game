@@ -77,12 +77,15 @@ const aimMaterial = (): THREE.ShaderMaterial =>
         float d = length(p);
         float angle = atan(p.y, p.x) + uTime * mix(0.7, 3.5, uLock);
         float dashes = mix(smoothstep(-0.1, 0.1, sin(angle * 6.0)), 1.0, uLock);
-        float ring = smoothstep(0.1, 0.06, abs(d - 0.84)) * dashes;
-        float dot = smoothstep(0.17, 0.12, d);
+        float ring = smoothstep(0.115, 0.075, abs(d - 0.82)) * dashes;
+        float dot = smoothstep(0.2, 0.15, d);
+        // A dark edge keeps it readable on snow.
+        float dark = max(smoothstep(0.19, 0.08, abs(d - 0.82)) * dashes, smoothstep(0.3, 0.15, d)) * 0.6;
         // On target the ring also gets a cross, so the change does not depend on colour.
         float cross = uLock * smoothstep(0.06, 0.03, min(abs(p.x), abs(p.y))) * step(0.3, d) * step(d, 0.72);
         float alpha = max(max(ring, dot), cross) + smoothstep(0.9, 0.0, d) * 0.16;
-        gl_FragColor = vec4(uColor, alpha * step(d, 1.0));
+        float cover = max(alpha, dark) * step(d, 1.0);
+        gl_FragColor = vec4(mix(vec3(0.02, 0.04, 0.16), uColor, clamp(alpha / max(cover, 0.001), 0.0, 1.0)), cover);
       }`,
     transparent: true,
     depthTest: false,

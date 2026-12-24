@@ -25,7 +25,7 @@ export const fir = (b: Builder, height: number, width: number, layers: number, g
       position.setXYZ(v, position.getX(v) * wave, position.getY(v) - (v % 2 ? tall * 0.07 : 0), position.getZ(v) * wave);
     }
     cone.computeVertexNormals();
-    b.add(cone, { paint: green, at: [0, Math.min(y, height - tall / 2), 0], turn: [0, i * 0.7, 0], sway: 0.12 * t + 0.02, snow: 0.3 });
+    b.add(cone, { paint: green, at: [0, Math.min(y, height - tall / 2), 0], turn: [0, i * 0.7, 0], sway: 0.12 * t + 0.02, snow: 0 });
     // Snow lying on the upper half of every layer.
     b.add(new THREE.ConeGeometry(radius * 0.66, tall * 0.62, 9, 1, true), {
       paint: SNOW, at: [0, Math.min(y, height - tall / 2) + tall * 0.2, 0], turn: [0, i * 0.7, 0], sway: 0.12 * t + 0.02,

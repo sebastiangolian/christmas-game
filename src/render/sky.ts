@@ -47,9 +47,30 @@ export class Sky {
           return mix(mix(hash(c), hash(c + vec2(1, 0)), f.x), mix(hash(c + vec2(0, 1)), hash(c + vec2(1, 1)), f.x), f.y);
         }
         float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 7.1; a *= 0.5; } return v; }
-        float ridge(float angle, float scale, float seed) {
-          float x = angle * scale + seed;
-          return 1.0 - abs(noise(vec2(x, seed)) * 2.0 - 1.0) * 0.7 - abs(noise(vec2(x * 2.7, seed + 3.0)) * 2.0 - 1.0) * 0.25 + noise(vec2(x * 9.0, seed)) * 0.08;
+        // Mountains are rows of triangles. Returns the height of the ridge, the height of the peak it
+        // belongs to and which side of the peak this is (-1 left, 1 right).
+        vec3 peaks(float x, float seed) {
+          vec3 best = vec3(0.0);
+          float cell = floor(x);
+          for (float i = -1.0; i <= 1.0; i++) {
+            float n = cell + i;
+            float middle = n + 0.25 + hash(vec2(n, seed)) * 0.5;
+            float top = 0.45 + hash(vec2(n, seed + 4.0)) * 0.55;
+            float wide = 0.75 + hash(vec2(n, seed + 8.0)) * 0.35;
+            float side = x - middle;
+            // Broken edges instead of straight lines.
+            float rough = (abs(fract(x * 5.0 + seed) - 0.5) - 0.25) * 0.09 + (abs(fract(x * 13.0) - 0.5) - 0.25) * 0.035;
+            float height = top - abs(side) / wide * top + rough * smoothstep(0.0, 0.12, abs(side));
+            if (height > best.x) best = vec3(height, top, side < rough * 1.5 ? -1.0 : 1.0);
+          }
+          return best;
+        }
+        // Colour of a point on a chain of mountains: a lit side, a shaded side and snow with a jagged hem.
+        vec3 rock(vec3 peak, float below, float x, vec3 tone, vec3 light) {
+          vec3 stone = tone * (peak.z < 0.0 ? 1.22 : 0.8);
+          float hem = 0.2 + 0.1 * abs(fract(x * 7.0) - 0.5) * 2.0 + 0.07 * abs(fract(x * 17.0 + 0.3) - 0.5) * 2.0;
+          float snow = step(below, hem * peak.y);
+          return mix(stone, light * (peak.z < 0.0 ? 1.0 : 0.62), snow * 0.8);
         }
         void main() {
           vec3 dir = normalize(vDirection);
@@ -115,12 +136,17 @@ export class Sky {
 
           // Two chains of mountains with snow on top.
           float a = polar.x + uShift;
-          float far = 0.015 + uPeaks * ridge(a * 0.55, 6.0, 2.0);
-          float near = -0.012 + uPeaks * 0.66 * ridge(a, 5.0, 8.0);
-          vec3 farTone = mix(mix(uFar, uHorizon, 0.35), vec3(1.0), smoothstep(-0.004, 0.004, h - far + 0.02 + (noise(vec2(a * 46.0, h * 40.0)) - 0.5) * 0.045) * 0.16);
-          vec3 nearTone = mix(uNear, vec3(0.9, 0.95, 1.0), smoothstep(-0.003, 0.003, h - near + 0.017 + (noise(vec2(a * 40.0, h * 34.0)) - 0.5) * 0.05) * 0.3);
-          color = mix(color, mix(farTone, dawnMiddle, uDawn * 0.4), smoothstep(far + 0.0015, far - 0.0015, h) * (1.0 - uStorm * 0.7));
-          color = mix(color, mix(nearTone, dawnMiddle * 0.8, uDawn * 0.35), smoothstep(near + 0.0015, near - 0.0015, h) * (1.0 - uStorm * 0.55));
+          vec3 farPeak = peaks(a * 3.4, 2.0), nearPeak = peaks(a * 4.6 + 3.0, 8.0);
+          float far = 0.01 + uPeaks * farPeak.x;
+          float near = -0.014 + uPeaks * 0.62 * nearPeak.x;
+          vec3 snowLight = mix(uHorizon, vec3(0.82, 0.88, 1.0), 0.45);
+          vec3 farTone = rock(farPeak, (far - h) / uPeaks, a * 3.4, mix(uFar, uHorizon, 0.25), mix(uHorizon, snowLight, 0.6));
+          vec3 nearTone = rock(nearPeak, (near - h) / (uPeaks * 0.62), a * 4.6 + 3.0, uNear, snowLight * 0.9);
+          float edge = fwidth(h) * 1.2;
+          color = mix(color, mix(farTone, dawnMiddle, uDawn * 0.4), smoothstep(far + edge, far - edge, h) * (1.0 - uStorm * 0.7));
+          color = mix(color, mix(nearTone, dawnMiddle * 0.8, uDawn * 0.35), smoothstep(near + edge, near - edge, h) * (1.0 - uStorm * 0.55));
+          // Haze at the foot of the mountains.
+          color = mix(color, uFar, smoothstep(0.045, -0.005, h) * 0.75);
           color = mix(color, uFar, smoothstep(0.02, -0.02, h));
           color = mix(color, uFar, uStorm * 0.6 * smoothstep(0.5, 0.0, h));
           gl_FragColor = vec4(color, 1.0);
