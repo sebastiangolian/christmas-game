@@ -75,6 +75,8 @@ export class Stage {
   private readonly treeGlow = new THREE.PointLight('#ffb45e', 0, 90, 1.3);
   private readonly heartGlow = new THREE.PointLight('#ff5a70', 0, 60, 1.4);
   private readonly lamp = new THREE.PointLight('#fff0dc', 0, 40, 1.2);
+  /** Chimneys that have just got a present. */
+  private fountains: { x: number; y: number; s: number; left: number; colors: THREE.Color[] }[] = [];
   private shake = 0;
   private readonly look = new THREE.Vector3();
   private readonly eye = new THREE.Vector3(0, 21, 12);
@@ -133,6 +135,7 @@ export class Stage {
     this.world.update(flight.s, true);
     this.setWeather(land);
     this.sparks.clear();
+    this.fountains = [];
     this.finale?.dispose();
     this.finale = null;
     if (Number.isFinite(flight.night.length)) {
@@ -237,6 +240,7 @@ export class Stage {
       const { x, y, s, gold } = event.target;
       this.burst(x, y + 0.5, s, partyColors(event.target.id * 7 + 3), event.perfect || gold ? 90 : 45, event.perfect ? 11 : 8);
       this.sleigh.celebrate();
+      this.fountains.push({ x, y, s, left: 1.6, colors: partyColors(event.target.id * 7 + 3) });
     } else if (event.type === 'star') {
       const { x, y, s } = event.star;
       this.burst(x, y, s + 0.8, [new THREE.Color('#ffe27a'), new THREE.Color('#ffffff')], 9, 4, 0.3, flight.speed);
@@ -282,6 +286,7 @@ export class Stage {
       finale?.running ? finale.sleigh(flight, flight.speed) : { x: flight.x, y: flight.y, z: -flight.s, vx: flight.vx, vy: flight.vy, speed: flight.speed },
       time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying', flight.comet > 0,
     );
+    this.playFountains(dt);
     this.sparks.update(dt);
     this.moveCamera(flight, time, dt);
     this.snowfall.update(dt, lerp(land.snowfall.amount, 0.25, this.dawn), lerp(land.snowfall.fall, 1.6, this.dawn), flight.gust * 2.2 + 0.6);
@@ -351,6 +356,21 @@ export class Stage {
     const z = Math.round((-flight.s - 30) / texel) * texel;
     this.moonlight.target.position.set(0, 0, z);
     this.moonlight.position.copy(SKY_LIGHT).multiplyScalar(100).add(this.moonlight.target.position);
+  }
+
+  /** Sparks keep rising from a chimney for a moment, so the house stays happy while it is in view. */
+  private playFountains(dt: number): void {
+    for (const { x, y, s, left, colors } of this.fountains) {
+      const count = Math.floor(dt * 70 * left + Math.random());
+      for (let i = 0; i < count; i++) {
+        this.sparks.add({
+          x: x + (Math.random() - 0.5) * 0.7, y, z: -s + (Math.random() - 0.5) * 0.7,
+          vx: (Math.random() - 0.5) * 4, vy: 7 + Math.random() * 6, vz: (Math.random() - 0.5) * 4,
+          life: 0.9 + Math.random() * 0.6, size: 0.55, grow: 0.2, color: colors[i % colors.length]!, strength: 1.4, gravity: 13, drag: 0.4,
+        });
+      }
+    }
+    this.fountains = this.fountains.filter((fountain) => (fountain.left -= dt) > 0);
   }
 
   private burst(x: number, y: number, s: number, colors: readonly THREE.Color[], count: number, force: number, size = 0.5, carry = 0): void {
