@@ -2,7 +2,24 @@ import type { FlightEvent } from '../game/flight';
 import { Carol } from './carol';
 import { frequency, type Song } from './songs';
 
-const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+type Chord = [number, number, number];
+
+/** The n-th tone of a chord, counted upwards from its root: root, third, fifth, root an octave higher... */
+export const chordTone = (chord: Chord, n: number): number => chord[((n % 3) + 3) % 3]! + 12 * Math.floor(n / 3);
+
+/** Tones of a chord from the first one that is not lower than `lowest`. Every chord starts in the same range then. */
+export const tonesFrom = (chord: Chord, lowest: number, count: number): number[] => {
+  let first = 0;
+  while (chordTone(chord, first) < lowest) first++;
+  return Array.from({ length: count }, (_, i) => chordTone(chord, first + i));
+};
+
+/** Stars in a row climb six tones, then swing between the upper ones instead of getting ever higher. */
+export const starPitch = (chord: Chord, streak: number): number => tonesFrom(chord, 67, 6)[streak < 6 ? streak : [4, 3, 4, 5][(streak - 6) % 4]!]!;
+
+/** Volumes of the two groups. The music leads, the game plays along. */
+const MUSIC = 0.9;
+const EFFECTS = 0.55;
 
 /**
  * All sound is synthesised here: a music box with bass and sleigh bells for the carols, and the
@@ -19,6 +36,8 @@ export class Sound {
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private howl!: { gain: GainNode; filter: BiquadFilterNode };
   private carol: Carol | null = null;
+  /** Chords of the next and the last moments, so that the game sounds in tune with the music. */
+  private harmony: { at: number; chord: Chord }[] = [];
   /** The carol to play. Remembered, because the first call comes before sound is allowed. */
   private wanted: Song | null = null;
   private timer = 0;
@@ -36,8 +55,8 @@ export class Sound {
     this.effectsOn = effects;
     if (!this.context) return;
     const now = this.context.currentTime;
-    this.music.gain.setTargetAtTime(music ? 0.5 : 0, now, 0.05);
-    this.effects.gain.setTargetAtTime(effects ? 0.75 : 0, now, 0.05);
+    this.music.gain.setTargetAtTime(music ? MUSIC : 0, now, 0.05);
+    this.effects.gain.setTargetAtTime(effects ? EFFECTS : 0, now, 0.05);
   }
 
   /** Plays this carol from the start, or goes on with it when it is the one that plays already. */
@@ -59,7 +78,7 @@ export class Sound {
     if (!this.context) return;
     const now = this.context.currentTime;
     const force = Math.min(1, speed / 50 + Math.abs(gust) / 8);
-    this.wind.gain.gain.setTargetAtTime(force * 0.11, now, 0.2);
+    this.wind.gain.gain.setTargetAtTime(force * 0.08, now, 0.2);
     this.wind.filter.frequency.setTargetAtTime(280 + force * 900 + Math.abs(gust) * 90, now, 0.2);
     const howl = 0.5 + 0.3 * Math.sin(now * 0.9) + 0.2 * Math.sin(now * 2.3 + 1);
     this.howl.gain.gain.setTargetAtTime(storm * (0.05 + howl * 0.13), now, 0.3);
@@ -71,47 +90,47 @@ export class Sound {
     const now = this.context.currentTime;
     switch (event.type) {
       case 'throw':
-        this.hiss(now, 0.22, 700, 2600, 0.22);
+        this.hiss(now, 0.22, 700, 2200, 0.16);
         break;
-      case 'delivered': {
-        const base = 67 + Math.min(7, event.combo);
-        const steps = event.target.gold ? [0, 4, 7, 12, 16, 19, 24] : event.perfect ? [0, 4, 7, 12, 16] : [0, 4, 7];
-        steps.forEach((step, i) => this.bell(now + i * 0.065, base + step, 0.3, 0.9, this.effects));
-        this.thump(now, 0.35, 190, 90);
+      case 'delivered':
+        // Dozens of these as well, so they stay below the highest bells of the carol.
+        this.chime(now, event.target.gold ? 67 : 71 + Math.min(4, Math.floor(event.combo / 3)), event.target.gold ? 7 : event.perfect ? 4 : 3, 0.24, 0.9);
+        this.thump(now, 0.3, 190, 90);
         break;
-      }
       case 'star':
-        this.bell(now, 79 + PENTATONIC[Math.min(event.streak, PENTATONIC.length - 1)]!, 0.13, 0.35, this.effects);
+        // Dozens of them in a minute: soft and never shrill.
+        this.ping(now, starPitch(this.chord(now), event.streak), event.streak < 6 ? 0.1 : 0.07);
         break;
       case 'pickup':
-        [0, 5, 9, 12, 17].forEach((step, i) => this.bell(now + i * 0.05, 72 + step, 0.22, 0.6, this.effects));
-        if (event.pickup.kind === 'comet') this.hiss(now, 1.4, 300, 5000, 0.3);
+        this.chime(now, 72, 5, 0.18, 0.6);
+        if (event.pickup.kind === 'comet') this.hiss(now, 1.4, 300, 4000, 0.22);
         break;
       case 'multiplier':
-        if (event.value > 1) [0, 7, 12].forEach((step, i) => this.bell(now + 0.1 + i * 0.08, 84 + step, 0.16, 0.8, this.effects));
+        if (event.value > 1) this.chime(now + 0.1, 79, 3, 0.12, 0.8);
         break;
       case 'hit':
         this.thump(now, 0.9, 160, 40);
-        this.hiss(now, 0.45, 2400, 300, 0.5);
+        this.hiss(now, 0.45, 2000, 300, 0.4);
         break;
       case 'smashed':
         this.thump(now, 0.6, 220, 60);
-        this.hiss(now, 0.5, 900, 4200, 0.4);
+        this.hiss(now, 0.5, 900, 3200, 0.3);
         break;
       case 'wasted':
         this.thump(now, 0.3, 120, 60);
         this.hiss(now, 0.16, 1200, 400, 0.12);
         break;
-      case 'passed':
-        this.tone(now, frequency(58), 0.12, 0.35, 'triangle', frequency(53));
+      case 'passed': {
+        const root = this.chord(now)[0];
+        this.tone(now, frequency(root), 0.1, 0.3, 'triangle', frequency(root - 5));
         break;
+      }
       case 'wreath':
-        [0, 4, 7, 11].forEach((step, i) => this.bell(now + i * 0.045, 72 + Math.min(12, event.streak * 2) + step, 0.2, 0.8, this.effects));
-        this.hiss(now, 0.35, 900, 3200, 0.16);
+        this.chime(now, 70 + Math.min(4, event.streak) * 2, 4, 0.16, 0.8);
+        this.hiss(now, 0.35, 900, 2600, 0.1);
         break;
       case 'close':
-        this.hiss(now, 0.3, 3000, 900, 0.25);
-        this.bell(now + 0.05, 88, 0.12, 0.4, this.effects);
+        this.hiss(now, 0.3, 2400, 900, 0.18);
         break;
       case 'snowball':
         this.tone(now, 320, 0.14, 0.18, 'sine', 620);
@@ -123,26 +142,26 @@ export class Sound {
         break;
       case 'heart':
         this.thump(now, 0.6, 110, 55);
-        [0, 4, 7, 12].forEach((step, i) => this.bell(now + i * 0.06, 62 + event.warmth + step, 0.26, 0.9, this.effects));
+        this.chime(now, 62 + event.warmth, 4, 0.22, 0.9);
         break;
       case 'warm':
-        [48, 55, 60, 64, 67, 72, 76, 79, 84, 88].forEach((pitch, i) => this.bell(now + i * 0.09, pitch, 0.3, 2.4, this.effects));
-        this.hiss(now, 2.4, 4000, 300, 0.35);
+        this.chime(now, 48, 10, 0.26, 2.4, 0.09);
+        this.hiss(now, 2.4, 3000, 300, 0.25);
         break;
       case 'arrived':
-        [60, 64, 67, 72, 76, 79, 84].forEach((pitch, i) => this.bell(now + i * 0.11, pitch, 0.3, 2, this.effects));
+        this.chime(now, 60, 7, 0.26, 2, 0.11);
         break;
-      case 'lost':
-        [67, 63, 60, 55].forEach((pitch, i) => this.tone(now + i * 0.2, frequency(pitch), 0.2, 0.4, 'triangle'));
+      case 'lost': {
+        const chord = this.chord(now);
+        [5, 4, 3, 2].forEach((n, i) => this.tone(now + i * 0.2, frequency(chordTone(chord, n)), 0.2, 0.4, 'triangle'));
         break;
+      }
     }
   }
 
   /** A star of the result, 1 to 3. */
   award(n: number): void {
-    if (!this.context) return;
-    const at = this.context.currentTime + n * 0.22;
-    [0, 7, 12].forEach((step, i) => this.bell(at + i * 0.05, 69 + n * 4 + step, 0.28, 1.2, this.effects));
+    if (this.context) this.chime(this.context.currentTime + n * 0.22, 65 + n * 5, 3, 0.22, 1.2);
   }
 
   /** The Christmas express: one short and one long call. */
@@ -156,7 +175,9 @@ export class Sound {
   }
 
   click(): void {
-    if (this.context) this.bell(this.context.currentTime, 84, 0.1, 0.25, this.effects);
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.ping(now, tonesFrom(this.chord(now), 79, 1)[0]!, 0.12);
   }
 
   private build(): void {
@@ -176,7 +197,7 @@ export class Sound {
     this.music.gain.value = this.effects.gain.value = 0;
     this.music.connect(master);
     this.effects.connect(master);
-    this.noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    this.noise = context.createBuffer(1, context.sampleRate * 7, context.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     // Reverb: two seconds of fading noise sound like a snowy valley.
@@ -198,8 +219,8 @@ export class Sound {
     this.howl = this.blow(context, 9);
 
     this.set(this.musicOn, this.effectsOn);
-    this.music.gain.value = this.musicOn ? 0.5 : 0;
-    this.effects.gain.value = this.effectsOn ? 0.75 : 0;
+    this.music.gain.value = this.musicOn ? MUSIC : 0;
+    this.effects.gain.value = this.effectsOn ? EFFECTS : 0;
     if (this.wanted) this.play(this.wanted);
     this.timer = window.setInterval(() => this.schedule(), 60);
   }
@@ -228,19 +249,37 @@ export class Sound {
   private schedule(): void {
     const { context, carol } = this;
     if (!context || !carol || context.state !== 'running') return;
-    for (const { at, beat, inBar, meter, index, chord, notes } of carol.take(context.currentTime, context.currentTime + 0.25)) {
+    const now = context.currentTime;
+    this.harmony = this.harmony.filter(({ at }) => at > now - 2);
+    for (const { at, beat, inBar, meter, index, round, chord, notes } of carol.take(now, now + 0.25)) {
+      // Every second round is played by a soft pipe, so a carol that goes round does not tire.
+      const pipe = round % 2 === 1;
       for (const note of notes) {
-        this.bell(note.at, note.pitch + 12, 0.2, Math.max(0.5, note.beats * beat * 1.6), this.music);
-        this.pluck(note.at, note.pitch, 0.1, note.beats * beat);
-        if (this.energy > 0.7) this.bell(note.at, note.pitch + 24, 0.05, 0.4, this.music);
+        const length = note.beats * beat;
+        if (pipe) this.pipe(note.at, note.pitch, 0.13, length);
+        else this.bell(note.at, note.pitch + 12, 0.13, Math.max(0.6, length * 1.6), this.music);
+        this.pluck(note.at, note.pitch, pipe ? 0.05 : 0.12, length);
       }
-      if (inBar === 0) this.bass(at, chord[0] - 12, beat * 1.1);
+      if (inBar === 0) {
+        this.harmony.push({ at, chord });
+        this.bass(at, chord[0] - 12, beat * 1.1);
+        for (const pitch of chord) this.pad(at, pitch + 12, 0.022 + this.energy * 0.014, beat * meter);
+      }
       if (inBar === 2 && meter === 4) this.bass(at, chord[2] - 12, beat);
-      if (inBar % 1 === 0 && inBar > 0) for (const pitch of chord) this.pluck(at, pitch + 12, 0.035, beat * 0.6);
-      if (inBar % 1 === 0) this.jingle(at, 0.055 + (inBar === 0 ? 0.03 : 0));
-      if (this.energy > 0.2 && inBar % 1 === 0.5) this.jingle(at, 0.03);
-      if (this.energy > 0.45) this.bell(at, chord[(index * 2) % 3]! + 24, 0.045, 0.3, this.music);
+      if (inBar % 1 === 0 && inBar > 0) for (const pitch of chord) this.pluck(at, pitch + 12, 0.03, beat * 0.6);
+      if (inBar % 1 === 0) this.jingle(at, inBar === 0 ? 0.07 : 0.045);
+      if (this.energy > 0.45) this.ping(at, tonesFrom(chord, 79, 3)[(index * 2) % 3]!, 0.03, this.music);
     }
+  }
+
+  /** The chord that sounds at this time; C major before the first one. */
+  private chord(time: number): Chord {
+    return this.harmony.filter(({ at }) => at <= time).at(-1)?.chord ?? this.harmony[0]?.chord ?? [48, 52, 55];
+  }
+
+  /** Bells running up the chord that sounds now. */
+  private chime(at: number, lowest: number, count: number, volume: number, length: number, gap = 0.06): void {
+    tonesFrom(this.chord(at), lowest, count).forEach((pitch, i) => this.bell(at + i * gap, pitch, volume, length, this.effects));
   }
 
   private envelope(at: number, volume: number, length: number, to: AudioNode, attack = 0.004): GainNode {
@@ -262,12 +301,41 @@ export class Sound {
     oscillator.stop(at + length + 0.02);
   }
 
-  /** A small bell: a clear tone with two high, short overtones. */
+  /** A small bell: a clear tone with two short overtones, which get weaker for high bells, where they would hurt. */
   private bell(at: number, pitch: number, volume: number, length: number, to: AudioNode): void {
     const hertz = frequency(pitch);
+    const bright = Math.min(1, 600 / hertz);
     this.wave(at, 'sine', hertz, length, this.envelope(at, volume, length, to));
-    this.wave(at, 'sine', hertz * 3.01, length * 0.4, this.envelope(at, volume * 0.28, length * 0.4, to));
-    this.wave(at, 'sine', hertz * 5.4, length * 0.18, this.envelope(at, volume * 0.14, length * 0.18, to));
+    this.wave(at, 'sine', hertz * 3.01, length * 0.4, this.envelope(at, volume * 0.28 * bright, length * 0.4, to));
+    this.wave(at, 'sine', hertz * 5.4, length * 0.18, this.envelope(at, volume * 0.12 * bright, length * 0.18, to));
+  }
+
+  /** One short, round tone. */
+  private ping(at: number, pitch: number, volume: number, to: AudioNode = this.effects): void {
+    this.wave(at, 'sine', frequency(pitch), 0.3, this.envelope(at, volume, 0.3, to, 0.008));
+    this.wave(at, 'triangle', frequency(pitch - 12), 0.22, this.envelope(at, volume * 0.4, 0.22, to, 0.008));
+  }
+
+  /** A wooden pipe: starts softly and holds its tone. */
+  private pipe(at: number, pitch: number, volume: number, length: number): void {
+    const hold = Math.max(0.12, length * 0.92);
+    for (const [ratio, share] of [[1, 1], [2, 0.22], [3, 0.08]] as const) this.wave(at, 'sine', frequency(pitch) * ratio, hold + 0.1, this.swell(at, volume * share, hold, 0.035));
+  }
+
+  /** Quiet strings under a whole bar. */
+  private pad(at: number, pitch: number, volume: number, length: number): void {
+    this.wave(at, 'triangle', frequency(pitch), length + 0.1, this.swell(at, volume, length, 0.22));
+  }
+
+  /** Volume that rises, stays and falls, unlike the envelope of a struck bell. */
+  private swell(at: number, volume: number, length: number, rise: number): GainNode {
+    const gain = this.context!.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(volume, at + rise);
+    gain.gain.setValueAtTime(volume, at + Math.max(rise, length - 0.08));
+    gain.gain.linearRampToValueAtTime(0, at + Math.max(rise, length - 0.08) + 0.12);
+    gain.connect(this.music);
+    return gain;
   }
 
   private pluck(at: number, pitch: number, volume: number, length: number): void {

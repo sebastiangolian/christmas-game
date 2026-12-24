@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Carol } from '../src/audio/carol';
-import { Sound } from '../src/audio/sound';
-import { readMelody, silentNight, songBeats, SONGS } from '../src/audio/songs';
+import { Sound, starPitch } from '../src/audio/sound';
+import { frequency, readChords, readMelody, silentNight, songBeats, SONGS } from '../src/audio/songs';
 
 const carols = [...Object.values(SONGS), silentNight];
 
@@ -28,6 +28,12 @@ it('goes on after a break without playing what was missed', () => {
   const steps = carol.take(60, 60.25);
   expect(steps.length).toBeLessThan(3);
   expect(steps[0]!.at).toBeGreaterThanOrEqual(60);
+});
+
+it('keeps the many stars of a flight below the pitch where they would hurt', () => {
+  for (const song of carols) for (const chord of readChords(song)) for (let streak = 0; streak < 60; streak++) {
+    expect(frequency(starPitch(chord, streak))).toBeLessThan(1700);
+  }
 });
 
 /** Just enough of the browser's sound system to see which tones are asked for. */

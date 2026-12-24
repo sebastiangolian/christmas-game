@@ -35,7 +35,7 @@ const christmasTree: Song = {
     F5:.75 F5:.25 F5:1.5 G5:.5 | A5:.75 A5:.25 A5:1.5 A5:.5 | G5:.5 A5:.5 Bb5 E5 | G5 F5 -:.5 C6:.5 |
     C6:.5 A5:.5 D6:1.5 C6:.5 | C6:.5 Bb5:.5 Bb5:1.5 Bb5:.5 | Bb5:.5 G5:.5 C6:1.5 Bb5:.5 | Bb5:.5 A5:.5 A5 C5 |
     F5:.75 F5:.25 F5:1.5 G5:.5 | A5:.75 A5:.25 A5:1.5 A5:.5 | G5:.5 A5:.5 Bb5 E5 | G5 F5:2`,
-  chords: 'F F F C F F F C F Bb Gm C F F F C F',
+  chords: 'F F F C F F F C F F Gm C F F F C F',
 };
 
 const wishYou: Song = {
@@ -60,7 +60,7 @@ const bells: Song = {
     G5 G5 G5:.5 F5:.5 | Eb5 Eb5 Eb5:.5 D5:.5 | C5 C5 C5:.5 D5:.5 | Eb5 D5:2 |
     D4:.5 E4:.5 F#4:.5 G4:.5 A4:.5 Bb4:.5 | C5:.5 D5:.5 C5 Bb4 | D4:.5 E4:.5 F#4:.5 G4:.5 A4:.5 Bb4:.5 | C5:.5 D5:.5 C5 Bb4 |
     Bb4 A4:.5 Bb4:.5 G4 | Bb4 A4:.5 Bb4:.5 G4 | Bb4 A4:.5 Bb4:.5 G4 | G4:3`,
-  chords: 'Gm Gm Gm Gm Gm F Eb D Gm F Eb D Gm Eb Cm D Gm Eb Cm D D Gm D Gm Gm Eb D Gm',
+  chords: 'Gm Gm Gm Gm Gm Bb Eb Gm Gm Bb Eb Bb Gm Eb Cm D Gm Eb Cm D D Gm D Gm Gm Eb Bb Gm',
 };
 
 const deckTheHalls: Song = {
