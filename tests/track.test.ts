@@ -3,7 +3,7 @@ import { CHUNK, Course, HALF_WIDTH } from '../src/game/course';
 import { HOUSES } from '../src/game/houses';
 import { NIGHTS } from '../src/game/nights';
 import { decorate, groundHeight } from '../src/render/scenery';
-import { hasTrack, trackEnd, trackX, trackY } from '../src/render/track';
+import { hasTrack, trackEnd, trackX, trackY } from '../src/game/track';
 
 describe.each(NIGHTS.filter((night) => hasTrack(night, 100)))('the railway in $name', (night) => {
   it('lies on level ground beside the flight', () => {

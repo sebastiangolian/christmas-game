@@ -117,6 +117,13 @@ export class Sound {
         this.chime(now, event.target.gold ? 67 : 71 + Math.min(4, Math.floor(event.combo / 3)), event.target.gold ? 7 : event.perfect ? 4 : 3, 0.24, 0.9);
         this.thump(now, 0.3, 190, 90);
         break;
+      case 'loaded':
+        this.chime(now, 67 + event.count * 2, 4, 0.22, 0.9);
+        this.thump(now, 0.3, 230, 110);
+        break;
+      case 'express':
+        this.chime(now + 0.15, 72, 7, 0.2, 1.4);
+        break;
       case 'star':
         // Dozens of them in a minute: soft and never shrill.
         this.ping(now, starPitch(this.chord(now), event.streak), event.streak < 6 ? 0.1 : 0.07);

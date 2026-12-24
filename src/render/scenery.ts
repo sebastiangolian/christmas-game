@@ -5,7 +5,7 @@ import type { HouseKind } from '../game/houses';
 import { landAt, type Land, type Night } from '../game/nights';
 import { LANDS, type PropKind } from './lands';
 import { propVariants } from './models/props';
-import { hasTrack, onTrack, trackEnd, trackX, trackY } from './track';
+import { hasTrack, onTrack, trackEnd, trackX, trackY } from '../game/track';
 
 export interface Placed {
   x: number;

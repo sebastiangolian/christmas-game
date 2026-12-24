@@ -1,3 +1,4 @@
+import { WAGONS } from '../game/express';
 import { HEART_SIZE } from '../game/giant';
 import type { Flight, FlightEvent } from '../game/flight';
 import type { Device } from '../input';
@@ -19,6 +20,8 @@ export class Hud {
   private readonly floats: HTMLElement[] = [];
   private readonly spoken: HTMLElement;
   private score = 0;
+  /** Has thrown a present into the train before. */
+  private knowsExpress = false;
 
   constructor(
     onPause: () => void,
@@ -110,6 +113,12 @@ export class Hud {
     } else if (event.type === 'warm') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.36 }, 'His heart is warm!', 'perfect');
       this.spoken.textContent = 'The heart of the Snow Giant is warm. The storm is over.';
+    } else if (event.type === 'loaded') {
+      this.knowsExpress = true;
+      this.float(project(event.x, event.y + 5, event.s), `${event.count}/${WAGONS.length} +${number.format(event.points)}`, 'good');
+      this.spoken.textContent = `${event.count} of ${WAGONS.length} cars of the express are full.`;
+    } else if (event.type === 'express') {
+      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `Full steam! +${number.format(event.points)}`, 'perfect');
     } else if (event.type === 'wreath') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, `${event.streak > 1 ? `${event.streak} wreaths! ` : ''}+${event.points}`, 'good');
     } else if (event.type === 'close') {
@@ -131,6 +140,10 @@ export class Hud {
     const { giant } = flight;
     if (giant && !giant.warm && giant.warmth < 2) {
       return giant.ready && flight.rules.autoThrow ? 'Fly in front of his heart' : 'He is only lonely. Throw presents at his heart!';
+    }
+    const { express } = flight;
+    if (express && !this.knowsExpress && flight.delivered > 1 && express.trip < 2 && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
+      return flight.rules.autoThrow ? 'The express! Fly to the right, over its open cars' : 'The express! Fly to the right and throw presents into its open cars';
     }
     // Whoever has opened Endless Night knows how to throw.
     if (flight.delivered > 1 || !Number.isFinite(flight.night.length) || flight.phase !== 'flying') return '';

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Random } from '../core/random';
 import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
 import { crossing, type Aim, type Flight } from '../game/flight';
+import { WAGONS } from '../game/express';
+import { trackEnd } from '../game/track';
 import { geeseAt, geyserHeight, hazardPosition, jackHeight, planeAt, thunderAt } from '../game/hazards';
 import { landAt, type HazardKind } from '../game/nights';
 import { Builder } from './builder';
@@ -123,6 +125,8 @@ const WARN_TIME = 1.7;
 
 const GREEN = new THREE.Color('#5dffa0');
 const GOLD = new THREE.Color('#ffc53a');
+/** Light over the open cars of the express. */
+const EXPRESS = new THREE.Color('#59c8ff');
 const WHITE = new THREE.Color('#ffffff');
 
 class Pool<T extends THREE.Object3D> {
@@ -302,7 +306,19 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
       if (target.s < flight.s - 6 || !inside(target) || flight.deliveredIds.has(target.id)) continue;
       if (target.s >= flight.s + 230) continue;
       const present = flight.presents.find((item) => item.target === target);
-      this.placeBeam(target, flight.aim, time, target.s - flight.s, present ? present.age / present.fallTime : null);
+      // A thrown present is as good as delivered. Back to red would look like a miss.
+      this.placeBeam(target, present !== undefined || flight.aim.target === target, time, target.s - flight.s, present ? present.age / present.fallTime : null, target.gold ? GOLD : this.wish);
+    }
+    const { express } = flight;
+    if (express?.inView(flight.s) && flight.phase === 'flying') {
+      for (const index of WAGONS) {
+        const { x, y, s } = express.car(index);
+        const ahead = s - flight.s;
+        if (express.loaded.has(index) || ahead < -4 || ahead > 120 || s < 4 || s > trackEnd(flight.night) - 6) continue;
+        const present = flight.presents.find((item) => item.wagon?.index === index && item.wagon.trip === express.trip);
+        // A lower light than over a chimney: a chance, not a duty.
+        this.placeBeam({ id: index, x, y, s, gold: false }, present !== undefined || flight.aim.wagon === index, time, ahead, present ? present.age / present.fallTime : null, EXPRESS, 0.55);
+      }
     }
     pools.forEach((pool) => pool.end());
     this.placeAim(flight.aim, dt, showAim && flight.phase === 'flying');
@@ -411,15 +427,14 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
   }
 
   /** `coming`: how far a present on its way to this chimney has got, 0 to 1. */
-  private placeBeam(target: Target, aim: Aim, time: number, ahead: number, coming: number | null): void {
+  private placeBeam(target: Target, good: boolean, time: number, ahead: number, coming: number | null, color: THREE.Color, tall = 1): void {
     const beam = this.beams.take();
-    // A thrown present is as good as delivered. Back to red would look like a miss.
-    const good = coming !== null || aim.target === target;
     const { material, gift } = beam.userData;
     beam.position.set(target.x, target.y, -target.s);
     const width = 1 - (coming ?? 0) * 0.75;
     beam.scale.set(width, 1, width);
-    (material.uniforms.uColor!.value as THREE.Color).copy(good ? GREEN : target.gold ? GOLD : this.wish);
+    beam.children[0]!.scale.y = tall;
+    (material.uniforms.uColor!.value as THREE.Color).copy(good ? GREEN : color);
     material.uniforms.uPower!.value = (good ? 1.5 : target.gold ? 1.05 : 0.95) * Math.min(1, (230 - ahead) / 60);
     gift.visible = coming === null;
     gift.position.y = 3.1 + Math.sin(time * 3 + target.id) * 0.3;
@@ -430,7 +445,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
   private placeAim(aim: Aim, dt: number, visible: boolean): void {
     this.ring.visible = visible;
     if (!visible) return;
-    this.lock += ((aim.target || aim.giant ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
+    this.lock += ((aim.target || aim.giant || aim.wagon !== null ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
     this.ring.position.set(aim.x, aim.y + 0.35, -aim.s);
     // In front of the giant the ring stands upright.
     this.ring.rotation.x = aim.giant === null ? 0 : Math.PI / 2;
