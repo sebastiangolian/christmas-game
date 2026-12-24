@@ -287,6 +287,10 @@ export class Menus {
       : next
         ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for the next star.`
         : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;
+    // After a lost flight most people want to try the same night again.
+    const goOn = details.canGoOn && !details.lost;
+    const nextNight = details.canGoOn ? `<button type="button" ${goOn ? 'class="main-button" data-focus' : ''} data-action="next">${goOn ? icons.play : ''} Next night</button>` : '';
+    const again = `<button type="button" ${goOn ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
     this.open('result', `
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <p class="eyebrow">${night.name}</p>
@@ -303,8 +307,7 @@ export class Menus {
         </dl>
         ${letters(night.id, details.wishes)}
         <div class="buttons">
-          ${details.canGoOn ? `<button type="button" class="main-button" data-action="next" data-focus>${icons.play} Next night</button>` : ''}
-          <button type="button" ${details.canGoOn ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>
+          ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
           <button type="button" data-action="map">Journey</button>
           ${details.postcard ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">Postcard</span></button>` : ''}
         </div>
