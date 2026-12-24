@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pointMaterial } from './materials';
+import { BEND_GLSL, pointMaterial, shared } from './materials';
 
 /** Pixels per metre at one metre distance; set when the window changes size. */
 export const pointScale = { value: 800 };
@@ -22,6 +22,50 @@ export const glowPoints = (glows: readonly Glow[]): THREE.Points => {
   geometry.setAttribute('size', new THREE.Float32BufferAttribute(glows.map(({ size }) => size), 1));
   geometry.setAttribute('tint', new THREE.Float32BufferAttribute(glows.flatMap(({ color, strength }) => [color.r, color.g, color.b, strength]), 4));
   return new THREE.Points(geometry, material);
+};
+
+const PUFFS = 9;
+
+const smokeMaterial = new THREE.ShaderMaterial({
+  uniforms: { uBend: shared.bend, uTime: shared.time, uScale: pointScale, uWind: shared.wind },
+  vertexShader: /* glsl */ `
+    attribute vec2 nature;
+    uniform float uTime, uScale, uWind;
+    varying float vAlpha;
+    ${BEND_GLSL}
+    void main() {
+      float t = fract(nature.x + uTime * 0.16);
+      vec3 place = position + vec3((0.5 + uWind * 0.8) * t * t * 4.0 + sin(uTime + nature.y * 9.0 + t * 5.0) * 0.3 * t, t * 6.5, sin(nature.y * 20.0 + t * 4.0) * 0.4 * t);
+      vec4 view = bendView(modelViewMatrix * vec4(place, 1.0));
+      gl_Position = projectionMatrix * view;
+      gl_PointSize = (0.7 + t * 2.6) * uScale / max(1.0, -view.z);
+      vAlpha = smoothstep(0.0, 0.12, t) * (1.0 - t) * 0.3 * smoothstep(4.0, 14.0, -view.z) * smoothstep(190.0, 90.0, -view.z);
+    }`,
+  fragmentShader: /* glsl */ `
+    varying float vAlpha;
+    void main() {
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      gl_FragColor = vec4(vec3(0.62, 0.68, 0.86), smoothstep(1.0, 0.0, d) * vAlpha);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true,
+  depthWrite: false,
+});
+
+/** Smoke rising from chimneys. Moves in the shader, so it costs nothing per frame. */
+export const smokePoints = (chimneys: readonly { x: number; y: number; z: number }[]): THREE.Points => {
+  const geometry = new THREE.BufferGeometry();
+  const position: number[] = [];
+  const nature: number[] = [];
+  chimneys.forEach(({ x, y, z }, i) => {
+    for (let puff = 0; puff < PUFFS; puff++) {
+      position.push(x, y, z);
+      nature.push(puff / PUFFS, i * 0.37 + puff * 0.11);
+    }
+  });
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('nature', new THREE.Float32BufferAttribute(nature, 2));
+  return new THREE.Points(geometry, smokeMaterial);
 };
 
 export interface Spark {

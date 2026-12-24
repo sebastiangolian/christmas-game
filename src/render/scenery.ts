@@ -45,7 +45,7 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
   const props: PlacedProp[] = [];
   const houses: PlacedHouse[] = [];
   const start = chunk.index * CHUNK;
-  const clear = (s: number): boolean => s < night.length - 48 || s > night.length + 40;
+  const clear = (s: number): boolean => s < night.length - 48 || s > night.length + 120;
 
   // More houses climb the slopes.
   if (night.land !== 'pines' && night.land !== 'peaks') {

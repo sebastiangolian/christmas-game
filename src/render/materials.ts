@@ -61,14 +61,17 @@ export interface SolidOptions {
   /** Strength of the moonlit edge. */
   rim?: number;
   side?: THREE.Side;
+  /** Scales the own light of all parts; keep the object to change it later. */
+  glow?: { value: number };
 }
 
 /** The one material of houses, trees, the sleigh and everything else made with Builder. */
-export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim = 0.5, side = THREE.FrontSide }: SolidOptions = {}): THREE.MeshStandardMaterial => {
+export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim = 0.5, side = THREE.FrontSide, glow = { value: 1 } }: SolidOptions = {}): THREE.MeshStandardMaterial => {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side });
   material.onBeforeCompile = (shader) => {
     bindShared(shader);
     shader.uniforms.uSnow = { value: snow };
+    shader.uniforms.uGlow = glow;
     shader.uniforms.uRimPower = { value: rim };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec4 effect;\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uWind;\n${BEND_GLSL}`)
@@ -95,7 +98,7 @@ export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim =
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uSnow;\nuniform float uRimPower;\nuniform vec3 uRim;\nuniform vec3 uSnowColor;\n${NOISE_GLSL}`,
+        `#include <common>\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uSnow;\nuniform float uGlow;\nuniform float uRimPower;\nuniform vec3 uRim;\nuniform vec3 uSnowColor;\n${NOISE_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -108,7 +111,7 @@ export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim =
         '#include <emissivemap_fragment>',
         /* glsl */ `#include <emissivemap_fragment>
         float blinking = vEffect.y > 0.0 ? 0.55 + 0.45 * sin(uTime * 3.2 + vEffect.y * 2.4) : 1.0;
-        totalEmissiveRadiance += ownColor * vEffect.x * blinking;
+        totalEmissiveRadiance += ownColor * vEffect.x * blinking * uGlow;
         float edge = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
         totalEmissiveRadiance += uRim * edge * uRimPower * (0.35 + 0.65 * max(0.0, vUp.y * 0.5 + 0.5)) * (vEffect.x > 0.0 ? 0.0 : 1.0);`,
       );
@@ -209,6 +212,7 @@ export const poolMaterial = (): THREE.ShaderMaterial =>
         float d = length(vUv - 0.5) * 2.0;
         float light = pow(max(0.0, 1.0 - d), 2.0);
         gl_FragColor = vec4(vTint * light * smoothstep(260.0, 120.0, vFar), 1.0);
+        #include <colorspace_fragment>
       }`,
     transparent: true,
     blending: THREE.AdditiveBlending,

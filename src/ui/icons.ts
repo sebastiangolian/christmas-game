@@ -11,6 +11,7 @@ export const icons = {
   play: svg('<path fill="currentColor" d="M7 3.5v17l14-8.5z"/>'),
   music: svg('<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3" fill="currentColor"/><circle cx="17.5" cy="16" r="3" fill="currentColor"/>'),
   effects: svg('<path fill="currentColor" d="M3 9v6h4l6 5V4L7 9z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/>'),
+  picture: svg('<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M3 5h18v14H3z"/><path fill="currentColor" d="m5 17 5-6 3.5 4 2.5-2.5L19 17z"/><circle cx="15.5" cy="9" r="1.6" fill="currentColor"/>'),
   magnet: svg('<path fill="none" stroke="#ff5a6e" stroke-width="4.5" d="M6 4v8a6 6 0 0 0 12 0V4"/><path fill="#fff" d="M3.7 2h4.6v4H3.7zm12 0h4.6v4h-4.6z"/>'),
   comet: svg('<circle cx="16" cy="8" r="4.5" fill="#fff3b0"/><path fill="none" stroke="#ffb13c" stroke-width="2.2" stroke-linecap="round" d="M11 9 3 17m9-5-6 9m9-8-2 8"/>'),
 };

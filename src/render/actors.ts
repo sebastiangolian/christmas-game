@@ -54,7 +54,7 @@ const beamMaterial = (): THREE.ShaderMaterial =>
       uniform vec3 uColor;
       void main() {
         float rise = 0.88 + 0.12 * sin(vUv.y * 22.0 - uTime * 5.0);
-        float light = pow(1.0 - vUv.y, 1.7) * rise * uPower;
+        float light = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.7) * rise * uPower;
         gl_FragColor = vec4(uColor * light, 1.0);
       }`,
     transparent: true,

@@ -13,6 +13,8 @@ export interface Motion {
   vx: number;
   vy: number;
   speed: number;
+  /** Direction of flight, turned from straight ahead. */
+  heading?: number;
 }
 
 interface Deer {
@@ -84,12 +86,12 @@ export class SleighView {
   }
 
   update(motion: Motion, time: number, dt: number, sparks: Sparks, blink: boolean, comet: boolean): void {
-    const { x, y, z, vx, vy, speed } = motion;
+    const { x, y, z, vx, vy, speed, heading = 0 } = motion;
     this.group.position.set(x, y + Math.sin(time * 2.1) * 0.12, z);
     this.group.visible = !blink || Math.sin(time * 34) > -0.2;
     this.lean = damp(this.lean, clamp(vx / 19, -1, 1), 8, dt);
     this.pitch = damp(this.pitch, clamp(vy / 13, -1, 1), 7, dt);
-    this.group.rotation.set(this.pitch * 0.2, -this.lean * 0.3, -this.lean * 0.42, 'YXZ');
+    this.group.rotation.set(this.pitch * 0.2, heading - this.lean * 0.3, -this.lean * 0.42, 'YXZ');
     this.cart.rotation.z = -this.lean * 0.12 + Math.sin(time * 2.6) * 0.02;
     this.cart.rotation.x = Math.sin(time * 1.9) * 0.025;
     this.cheer = Math.max(0, this.cheer - dt * 1.6);
@@ -127,15 +129,16 @@ export class SleighView {
     this.group.removeFromParent();
   }
 
-  private trail({ x, y, z, speed }: Motion, dt: number, sparks: Sparks, comet: boolean): void {
+  private trail({ x, y, z, speed, heading = 0 }: Motion, dt: number, sparks: Sparks, comet: boolean): void {
     this.owed += dt * (comet ? 260 : 95);
     for (; this.owed > 1; this.owed--) {
       const side = Math.random() < 0.5 ? -0.66 : 0.66;
       sparks.add({
         x: x + side + (Math.random() - 0.5) * 0.3,
         y: y - 0.7 + (Math.random() - 0.5) * 0.25,
-        z: z + 1.4 - Math.random() * speed * dt,
-        vx: (Math.random() - 0.5) * 1.6, vy: (Math.random() - 0.7) * 1.3, vz: -speed * (0.35 + Math.random() * 0.3),
+        z: z + (heading ? 0 : 1.4) - Math.random() * speed * dt,
+        vx: (Math.random() - 0.5) * 1.6 - Math.sin(heading) * speed * 0.4, vy: (Math.random() - 0.7) * 1.3,
+        vz: -Math.cos(heading) * speed * (0.35 + Math.random() * 0.3),
         life: 0.5 + Math.random() * 0.8, size: comet ? 0.75 : 0.42, grow: 0.2, color: this.dust, fade: this.dustEnd, strength: 0.85, drag: 0.8,
       });
     }

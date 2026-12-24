@@ -1,15 +1,14 @@
 import * as THREE from 'three';
-import { CHUNK, type Course } from '../game/course';
+import { CHUNK, chimneyOf, type Course } from '../game/course';
 import type { Model } from './builder';
 import { LANDS } from './lands';
 import { groundMaterial, poolMaterial, solidMaterial } from './materials';
 import { buildHouse, houseLooks } from './models/houses';
 import { buildProp } from './models/props';
-import { glowPoints, type Glow } from './points';
+import { glowPoints, smokePoints, type Glow } from './points';
 import { decorate, groundHeight } from './scenery';
+import type { Quality } from './stage';
 
-/** How far ahead the world exists. Beyond that the fog hides everything. */
-const AHEAD = 4;
 const GROUND_X = [-120, -96, -78, -64, -52, -43, -36, -30, -25, -21, -17, -12, -7, -3, 0, 3, 7, 12, 17, 21, 25, 30, 36, 43, 52, 64, 78, 96, 120];
 const GROUND_STEPS = 16;
 
@@ -42,7 +41,8 @@ export class World {
 
   constructor(
     private readonly course: Course,
-    private readonly detail: number,
+    /** Used for parts that are built from now on. */
+    public quality: Pick<Quality, 'detail' | 'ahead'>,
   ) {
     const land = LANDS[course.night.land];
     this.solid = solidMaterial();
@@ -58,7 +58,7 @@ export class World {
       this.release(chunk);
       this.chunks.delete(key);
     }
-    for (let key = index - 1; key <= index + AHEAD; key++) {
+    for (let key = index - 1; key <= index + this.quality.ahead; key++) {
       if (this.chunks.has(key)) continue;
       const chunk = this.build(key);
       this.chunks.set(key, chunk);
@@ -91,7 +91,8 @@ export class World {
     const group = new THREE.Group();
     group.add(this.buildGround(index));
     const chunk = course.chunk(index);
-    const { props, houses } = decorate(night, course.seed, chunk);
+    const { detail } = this.quality;
+    const { props, houses } = detail ? decorate(night, course.seed, chunk) : { props: [], houses: [] };
     const batches = new Map<string, Batch>();
     const glows: Glow[] = [];
     const light: { x: number; y: number; z: number; size: number; color: THREE.Color }[] = [];
@@ -110,13 +111,20 @@ export class World {
       const look = house.look % houseLooks(house.kind);
       put(`house ${house.kind} ${look}`, () => buildHouse(house.kind, look), house.x, house.s, house.facing > 0 ? 0 : Math.PI, 1, 0);
     }
+    const smoking = chunk.houses.filter((house) => !house.target && house.look % 3).map(chimneyOf);
+    if (smoking.length) {
+      const smoke = smokePoints(smoking.map(({ x, y, s }) => ({ x, y, z: -s })));
+      smoke.frustumCulled = false;
+      smoke.renderOrder = 4;
+      group.add(smoke);
+    }
     for (const house of houses) {
       const look = house.look % houseLooks(house.kind);
       const y = Math.min(...[-3, 3].flatMap((dx) => [-3, 3].map((ds) => groundHeight(house.x + dx, house.s + ds, land)))) + 0.5;
       put(`house ${house.kind} ${look}`, () => buildHouse(house.kind, look), house.x, house.s, house.turn, house.scale, y);
     }
     props.forEach((prop, i) => {
-      if (this.detail < 1 && i % 3 === 2 && prop.kind !== 'lamp') return;
+      if (detail < 1 && i % 3 === 2 && prop.kind !== 'lamp') return;
       const y = groundHeight(prop.x, prop.s, land) - 0.05;
       put(`prop ${land} ${prop.kind} ${prop.variant}`, () => buildProp(prop.kind, prop.variant, LANDS[land]), prop.x, prop.s, prop.turn, prop.scale, y);
     });

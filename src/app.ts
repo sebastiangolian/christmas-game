@@ -5,8 +5,9 @@ import { NIGHTS, type Night } from './game/nights';
 import { autopilot } from './game/pilot';
 import { rate } from './game/rating';
 import { Input } from './input';
-import { QUALITY, Stage } from './render/stage';
-import { load, save } from './store';
+import { Pace } from './pace';
+import { QUALITY, Stage, type QualityName } from './render/stage';
+import { load, PICTURES, save } from './store';
 import { Hud } from './ui/hud';
 import { Menus, type Action } from './ui/menus';
 
@@ -16,7 +17,7 @@ type State = 'title' | 'flying' | 'paused' | 'ending' | 'result';
 const seedOf = (night: Night): number => 1000 + NIGHTS.indexOf(night) * 37;
 
 /** Seconds between the end of a flight and the result. */
-const ENDING = 2.2;
+const ENDING = { arrived: 6.4, lost: 1.8 };
 
 /** Connects the rules, the picture and the menus, and runs the clock. */
 export class Game {
@@ -32,6 +33,7 @@ export class Game {
   private readonly surface: HTMLCanvasElement;
   private readonly sound = new Sound();
   private readonly saved = load();
+  private pace: Pace;
   private time = 0;
   private last = 0;
   private rest = 0;
@@ -39,12 +41,14 @@ export class Game {
 
   constructor(
     root: HTMLElement,
-    quality: keyof typeof QUALITY = 'high',
+    /** Overrides the saved choice. */
+    private readonly forced?: QualityName,
   ) {
+    this.pace = new Pace(this.startQuality());
     this.surface = document.createElement('canvas');
     this.surface.className = 'scene';
     root.replaceChildren(this.surface);
-    this.stage = new Stage(this.surface, QUALITY[quality]);
+    this.stage = new Stage(this.surface, QUALITY[this.pace.quality]);
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action) => this.act(action));
     this.input = new Input(this.surface, () => this.flight, () => (this.state === 'paused' ? this.resume() : this.pause()));
@@ -95,12 +99,29 @@ export class Game {
       return;
     }
     this.sound.click();
+    if (action === 'picture') {
+      const { settings } = this.saved;
+      settings.picture = PICTURES[(PICTURES.indexOf(settings.picture) + 1) % PICTURES.length]!;
+      save(this.saved);
+      this.pace = new Pace(this.startQuality());
+      this.stage.setQuality(QUALITY[this.pace.quality]);
+      this.menus.showSettings(settings);
+      return;
+    }
     if (action === 'play' || action === 'retry') this.start();
     else if (action === 'resume') this.resume();
     else {
       this.flight = this.demo();
       this.enter('title');
     }
+  }
+
+  private startQuality(): QualityName {
+    if (this.forced) return this.forced;
+    const { picture } = this.saved.settings;
+    if (picture !== 'auto') return picture;
+    // Phones have many pixels and get warm; they start in the middle.
+    return window.matchMedia('(pointer: coarse)').matches ? 'medium' : 'high';
   }
 
   /** The flight behind the title: the autopilot shows how it is done. */
@@ -132,7 +153,12 @@ export class Game {
 
   private frame(now: number): void {
     // A slow frame slows the game down instead of making the sleigh jump.
-    const dt = Math.min(0.05, (now - this.last) / 1000 || 0);
+    const elapsed = now - this.last;
+    const dt = Math.min(0.05, elapsed / 1000 || 0);
+    if (!this.forced && this.saved.settings.picture === 'auto' && this.state === 'flying') {
+      const simpler = this.pace.frame(elapsed);
+      if (simpler) this.stage.setQuality(QUALITY[simpler]);
+    }
     this.last = now;
     if (this.state !== 'paused') {
       this.time += dt;
@@ -163,7 +189,11 @@ export class Game {
         this.sound.react(event);
         this.hud.react(event, (x, y, s) => this.stage.project(x, y, s));
         if (event.type === 'arrived' || event.type === 'lost') {
-          this.wait = ENDING;
+          this.wait = ENDING[event.type];
+          if (event.type === 'arrived') {
+            const { share, rating } = rate(flight);
+            this.stage.celebrate(share, rating);
+          }
           this.enter('ending');
         }
       }
