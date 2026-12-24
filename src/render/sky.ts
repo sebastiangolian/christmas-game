@@ -48,7 +48,7 @@ export class Sky {
         }
         float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 7.1; a *= 0.5; } return v; }
         // Mountains are rows of triangles. Returns the height of the ridge, the height of the peak it
-        // belongs to and which side of the peak this is (-1 left, 1 right).
+        // belongs to and how far to the side of the peak this is.
         vec3 peaks(float x, float seed) {
           vec3 best = vec3(0.0);
           float cell = floor(x);
@@ -61,16 +61,20 @@ export class Sky {
             // Broken edges instead of straight lines.
             float rough = (abs(fract(x * 5.0 + seed) - 0.5) - 0.25) * 0.09 + (abs(fract(x * 13.0) - 0.5) - 0.25) * 0.035;
             float height = top - abs(side) / wide * top + rough * smoothstep(0.0, 0.12, abs(side));
-            if (height > best.x) best = vec3(height, top, side < rough * 1.5 ? -1.0 : 1.0);
+            if (height > best.x) best = vec3(height, top, side);
           }
           return best;
         }
         // Colour of a point on a chain of mountains: a lit side, a shaded side and snow with a jagged hem.
         vec3 rock(vec3 peak, float below, float x, vec3 tone, vec3 light) {
-          vec3 stone = tone * (peak.z < 0.0 ? 1.22 : 0.8);
+          // The edge between light and shade wanders down from the top like a real ridge.
+          float depth = peak.y - peak.x + below;
+          float crest = depth * 0.55 + (abs(fract(depth * 3.1) - 0.5) - 0.25) * 0.3 * smoothstep(0.0, 0.3, depth);
+          float shade = smoothstep(-0.012, 0.012, peak.z - crest);
+          vec3 stone = tone * mix(1.22, 0.8, shade);
           float hem = 0.2 + 0.1 * abs(fract(x * 7.0) - 0.5) * 2.0 + 0.07 * abs(fract(x * 17.0 + 0.3) - 0.5) * 2.0;
-          float snow = step(below, hem * peak.y);
-          return mix(stone, light * (peak.z < 0.0 ? 1.0 : 0.62), snow * 0.8);
+          float snow = smoothstep(0.012, -0.012, below - hem * peak.y);
+          return mix(stone, light * mix(1.0, 0.66, shade), snow * 0.85);
         }
         void main() {
           vec3 dir = normalize(vDirection);
@@ -140,8 +144,8 @@ export class Sky {
           float far = 0.01 + uPeaks * farPeak.x;
           float near = -0.014 + uPeaks * 0.62 * nearPeak.x;
           vec3 snowLight = mix(uHorizon, vec3(0.82, 0.88, 1.0), 0.45);
-          vec3 farTone = rock(farPeak, (far - h) / uPeaks, a * 3.4, mix(uFar, uHorizon, 0.25), mix(uHorizon, snowLight, 0.6));
-          vec3 nearTone = rock(nearPeak, (near - h) / (uPeaks * 0.62), a * 4.6 + 3.0, uNear, snowLight * 0.9);
+          vec3 farTone = rock(farPeak, (far - h) / uPeaks, a * 3.4, mix(uFar, uHorizon, 0.25), mix(uHorizon, snowLight, 0.75) * 1.12);
+          vec3 nearTone = rock(nearPeak, (near - h) / (uPeaks * 0.62), a * 4.6 + 3.0, uNear, snowLight);
           float edge = fwidth(h) * 1.2;
           color = mix(color, mix(farTone, dawnMiddle, uDawn * 0.4), smoothstep(far + edge, far - edge, h) * (1.0 - uStorm * 0.7));
           color = mix(color, mix(nearTone, dawnMiddle * 0.8, uDawn * 0.35), smoothstep(near + edge, near - edge, h) * (1.0 - uStorm * 0.55));

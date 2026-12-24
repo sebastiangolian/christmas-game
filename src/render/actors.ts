@@ -166,7 +166,7 @@ interface Beam extends THREE.Group {
 export class Actors {
   readonly group = new THREE.Group();
   private readonly material = solidMaterial({ snow: 0, roughness: 0.4, rim: 0.7 });
-  private readonly snowy = solidMaterial({ snow: 1 });
+  private readonly snowy = solidMaterial({ snow: 1, dissolves: true });
   private readonly stars: THREE.InstancedMesh;
   private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
   private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
