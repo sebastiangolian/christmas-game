@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Random } from '../../core/random';
 import { ARCH } from '../../game/hazards';
 import { Builder, type Model } from '../builder';
 import { fir, snowman, star } from './props';
@@ -64,29 +65,44 @@ const pine = (b: Builder): void => {
   }
 };
 
+/** Flat faces, so ice looks cut and not blown up. */
+const cut = (geometry: THREE.BufferGeometry): THREE.BufferGeometry => {
+  const flat = geometry.getIndex() ? geometry.toNonIndexed() : geometry;
+  flat.computeVertexNormals();
+  return flat;
+};
+
 const arch = (b: Builder): void => {
-  const tone: [string, string] = ['#3f8fd8', '#dff4ff'];
+  const tone: [string, string] = ['#2f7fd0', '#c9ecff'];
   const { halfGap, post, lintel } = ARCH;
+  const random = Random.for(5, 31);
+  const block = (x: number, y: number, z: number, r: number, stretch = 1.3): void => {
+    b.add(cut(new THREE.IcosahedronGeometry(r, 0)), {
+      paint: tone, at: [x, y, z], turn: [random.range(0, 3), random.range(0, 3), random.range(0, 3)], scale: [1, stretch, 1], glow: 0.16, snow: 0.7,
+    });
+  };
   for (const side of [-1, 1]) {
+    for (let y = 0.5; y < lintel; y += 1.7) {
+      const wide = post * (1.3 - (y / lintel) * 0.35);
+      block(side * halfGap + random.range(-0.3, 0.3), y, random.range(-0.4, 0.4), wide);
+    }
     for (let i = 0; i < 6; i++) {
-      b.add(new THREE.CylinderGeometry(post * (0.92 - i * 0.02), post * (1.12 - i * 0.03), lintel / 6 + 0.5, 6), {
-        paint: tone, at: [side * halfGap, (i + 0.5) * (lintel / 6), 0], turn: [0, i * 0.5, 0], glow: 0.14, snow: 0.5,
+      const tall = random.range(2.5, 6);
+      b.add(cut(new THREE.CylinderGeometry(0.02, 0.6, tall, 5)), {
+        paint: tone, at: [side * (halfGap + random.range(0.6, 2.6)), tall * 0.4, random.range(-1.6, 1.6)], turn: [0, 0, -side * random.range(0.05, 0.5)], glow: 0.3,
       });
     }
-    for (let i = 0; i < 4; i++) {
-      b.tube(0.02, 0.55, 3 + i, { paint: tone, at: [side * (halfGap + 1.5 + i * 0.35), 1 + i * 0.4, 1 - i * 0.7], turn: [0, 0, -side * (0.3 + i * 0.12)], glow: 0.25 }, 5);
-    }
   }
-  const points = Array.from({ length: 9 }, (_, i) => {
-    const angle = Math.PI - (i / 8) * Math.PI;
-    return [Math.cos(angle) * halfGap, lintel + Math.sin(angle) * 5.5, 0] as const;
+  const points = Array.from({ length: 13 }, (_, i) => {
+    const angle = Math.PI - (i / 12) * Math.PI;
+    return [Math.cos(angle) * halfGap, lintel + Math.sin(angle) * 5, 0] as const;
   });
-  b.pipe(points, post * 0.95, { paint: tone, glow: 0.14, snow: 0.8 }, 20);
-  b.lights(points.map(([x, y]) => [x * 0.86, y - 0.9, 0.7] as const), 21, ['#8fe8ff', '#ffffff', '#ff8ad8'], 0.16);
-  for (let i = 1; i < 8; i++) {
+  points.forEach(([x, y]) => block(x, y, random.range(-0.3, 0.3), post * random.range(0.95, 1.2), 1));
+  b.lights(points.map(([x, y]) => [x * 0.84, y - 1.5, 1.2] as const), 25, ['#8fe8ff', '#ffffff', '#ff8ad8'], 0.17);
+  for (let i = 1; i < 12; i++) {
     const [x, y] = points[i]!;
-    const length = 1.2 + ((i * 5) % 4) * 0.5;
-    b.tube(0.26, 0, length, { paint: SNOW, at: [x * 0.9, y - 1.6 - length / 2, 0], glow: 0.2 }, 6);
+    const length = random.range(1, 3.2);
+    b.add(cut(new THREE.CylinderGeometry(0.32, 0.01, length, 5)), { paint: SNOW, at: [x * 0.92, y - 1.4 - length / 2, 0], glow: 0.22, snow: 0 });
   }
   b.halo([-halfGap, 9, 0], '#6fc8ff', 9).halo([halfGap, 9, 0], '#6fc8ff', 9);
 };

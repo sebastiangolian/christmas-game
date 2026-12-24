@@ -1,17 +1,18 @@
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
-import { Flight, STEP, type Controls } from './game/flight';
+import { Flight, RULES, STEP, type Controls } from './game/flight';
 import { NIGHTS, type Night } from './game/nights';
 import { autopilot } from './game/pilot';
 import { rate } from './game/rating';
 import { Input } from './input';
 import { Pace } from './pace';
+import { isOpen, nextNight, nightAfter, record } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, PICTURES, save } from './store';
 import { Hud } from './ui/hud';
 import { Menus, type Action } from './ui/menus';
 
-type State = 'title' | 'flying' | 'paused' | 'ending' | 'result';
+type State = 'title' | 'map' | 'flying' | 'paused' | 'ending' | 'result';
 
 /** A night always has the same course, so a retry is a chance to learn it. */
 const seedOf = (night: Night): number => 1000 + NIGHTS.indexOf(night) * 37;
@@ -50,8 +51,8 @@ export class Game {
     root.replaceChildren(this.surface);
     this.stage = new Stage(this.surface, QUALITY[this.pace.quality]);
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
-    this.menus = new Menus((action) => this.act(action));
-    this.input = new Input(this.surface, () => this.flight, () => (this.state === 'paused' ? this.resume() : this.pause()));
+    this.menus = new Menus((action, night) => this.act(action, night));
+    this.input = new Input(this.surface, () => this.flight, () => this.back());
     root.append(this.hud.element, this.menus.element);
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.unlock(), { capture: true });
     this.sound.set(this.saved.settings.music, this.saved.settings.effects);
@@ -65,9 +66,11 @@ export class Game {
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
-  start(night: Night = this.night): void {
+  /** Starts a night; tests may name one. */
+  start(choice: Night | string = this.night): void {
+    const night = typeof choice === 'string' ? NIGHTS.find(({ id }) => id === choice)! : choice;
     this.night = night;
-    this.flight = new Flight(night, seedOf(night));
+    this.flight = new Flight(night, seedOf(night), RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
     this.stage.show(this.flight);
     this.hud.reset();
     this.input.reset();
@@ -88,8 +91,15 @@ export class Game {
     for (let t = 0; t < seconds; t += STEP) this.step(STEP);
   }
 
-  private act(action: Action): void {
-    if (action === 'music' || action === 'effects') {
+  /** Escape: one step back from wherever the player is. */
+  private back(): void {
+    if (this.state === 'flying') this.pause();
+    else if (this.state === 'paused') this.resume();
+    else if (this.state === 'map') this.act('title');
+  }
+
+  private act(action: Action, id?: string): void {
+    if (action === 'music' || action === 'effects' || action === 'gentle') {
       const { settings } = this.saved;
       settings[action] = !settings[action];
       this.sound.set(settings.music, settings.effects);
@@ -108,11 +118,16 @@ export class Game {
       this.menus.showSettings(settings);
       return;
     }
-    if (action === 'play' || action === 'retry') this.start();
+    const { nights } = this.saved;
+    if (action === 'retry') this.start();
+    else if (action === 'fly') this.start(id);
+    else if (action === 'next') this.start(nightAfter(this.night));
+    // New players go straight to the first night; the map would only be in the way.
+    else if (action === 'play' && !Object.keys(nights).length) this.start(NIGHTS[0]);
     else if (action === 'resume') this.resume();
     else {
-      this.flight = this.demo();
-      this.enter('title');
+      if (this.state !== 'title' && this.state !== 'map') this.flight = this.demo();
+      this.enter(action === 'title' ? 'title' : 'map');
     }
   }
 
@@ -126,7 +141,8 @@ export class Game {
 
   /** The flight behind the title: the autopilot shows how it is done. */
   private demo(): Flight {
-    const flight = new Flight(NIGHTS[0]!, 7);
+    const night = nextNight(this.saved.nights);
+    const flight = new Flight(night, 7);
     flight.s = 260;
     this.stage.show(flight);
     return flight;
@@ -136,18 +152,26 @@ export class Game {
     this.state = state;
     const { surface, hud, menus } = this;
     surface.dataset.active = String(state === 'flying');
-    hud.element.hidden = state === 'title' || state === 'result';
+    hud.element.hidden = state === 'title' || state === 'map' || state === 'result';
     document.body.dataset.state = state;
     if (state === 'title') {
       menus.title(this.saved.settings);
       this.sound.play(silentNight);
+    } else if (state === 'map') {
+      menus.map(this.saved.nights, this.saved.settings);
+      this.sound.play(silentNight);
     } else if (state === 'paused') menus.pause(this.saved.settings);
     else if (state === 'result') {
-      const { flight } = this;
-      menus.result(this.night, rate(flight), {
+      const { flight, night } = this;
+      const result = rate(flight);
+      const { newBest, opened } = record(this.saved.nights, night, result);
+      save(this.saved);
+      const next = nightAfter(night);
+      menus.result(night, result, {
         stars: flight.stars, bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
+        newBest, opened: opened?.name ?? null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       });
-      for (let n = 1; n <= rate(flight).rating; n++) this.sound.award(n);
+      for (let n = 1; n <= result.rating; n++) this.sound.award(n);
     } else menus.hide();
   }
 
@@ -175,7 +199,7 @@ export class Game {
 
   private step(dt: number): void {
     const { flight } = this;
-    if (this.state === 'title') {
+    if (this.state === 'title' || this.state === 'map') {
       flight.step(autopilot(flight), dt);
       for (const event of flight.drainEvents()) this.stage.react(event);
       if (flight.phase !== 'flying') this.flight = this.demo();

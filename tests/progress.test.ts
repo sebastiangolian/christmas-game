@@ -1,0 +1,31 @@
+import { expect, it } from 'vitest';
+import { NIGHTS } from '../src/game/nights';
+import type { Result } from '../src/game/rating';
+import { isOpen, nextNight, record, totalStars, type Progress } from '../src/progress';
+
+const [first, second] = NIGHTS as [(typeof NIGHTS)[number], (typeof NIGHTS)[number]];
+const result = (rating: Result['rating'], score: number): Result => ({ rating, score, delivered: 1, targets: 2, share: 0.5 });
+
+it('opens the next night with the first star', () => {
+  const progress: Progress = {};
+  expect(NIGHTS.filter((night) => isOpen(progress, night))).toEqual([first]);
+  expect(record(progress, first, result(0, 900)).opened).toBeNull();
+  expect(nextNight(progress)).toBe(first);
+  expect(record(progress, first, result(1, 500)).opened).toBe(second);
+  expect(record(progress, first, result(2, 500)).opened).toBeNull();
+  expect(nextNight(progress)).toBe(second);
+});
+
+it('never loses a better result', () => {
+  const progress: Progress = {};
+  record(progress, first, result(3, 1000));
+  expect(record(progress, first, result(1, 2000)).newBest).toBe(true);
+  expect(record(progress, first, result(0, 10)).newBest).toBe(false);
+  expect(progress[first.id]).toEqual({ rating: 3, score: 2000 });
+  expect(totalStars(progress)).toBe(3);
+});
+
+it('stays on the last night when all are done', () => {
+  const progress: Progress = Object.fromEntries(NIGHTS.map((night) => [night.id, { rating: 1, score: 1 }]));
+  expect(nextNight(progress)).toBe(NIGHTS.at(-1));
+});

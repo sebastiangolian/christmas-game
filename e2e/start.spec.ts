@@ -27,8 +27,13 @@ test('a night can be flown from the title to the result', async ({ page }) => {
   });
   await expect(page.getByRole('heading', { name: 'Every window is singing' })).toBeVisible();
   await expect(page.getByRole('img', { name: '3 of 3 stars' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to the start' }).click();
-  await expect(page.getByRole('button', { name: 'Start flying' })).toBeFocused();
+  await expect(page.getByText('Whispering Pines is open now.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next night' })).toBeFocused();
+  await page.getByRole('button', { name: 'Journey' }).click();
+  await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText('Line up the ring');
+  await expect(page.getByRole('button', { name: /Crystal Peaks/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /Whispering Pines/ }).click();
+  await expect.poll(() => page.evaluate(() => window.sleigh.flight.night.name)).toBe('Whispering Pines');
   expect(errors).toEqual([]);
 });
 
@@ -70,4 +75,17 @@ test('sound switches are remembered', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('switch', { name: 'Music' })).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Sounds' })).toBeChecked();
+});
+
+test('a gentle flight throws for the player', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":10}}}'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('switch', { name: 'Gentle flight' }).click();
+  await page.getByRole('button', { name: /Snowy Hollow/ }).click();
+  await expect(page.getByRole('img', { name: '5 of 5 hearts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
