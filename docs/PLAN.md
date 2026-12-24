@@ -43,7 +43,7 @@ snowballs. Later nights place them closer to the good line.
 |---|---|---|---|
 | 1 | Snowy Hollow | Deep blue, big moon | Steering, throwing |
 | 2 | Whispering Pines | Green aurora, forest | Trees as obstacles, snowmen |
-| 3 | Frozen Harbour | Teal fog, ice, lighthouse | Balloons, low visibility |
+| 3 | Frozen Harbour | Teal fog, a lake that mirrors the aurora, lighthouse | Balloons, low visibility |
 | 4 | Crystal Peaks | Violet, ice arches | Narrow passages, wind |
 | 5 | Lantern City | Warm towers, neon | Dense targets at different heights |
 | 6 | The Great Blizzard | Storm, then dawn | Finale: warm the heart of the lonely Snow Giant |
@@ -94,6 +94,8 @@ Each step was one pull request that left the game working.
 10. Balance with simulated players, README with pictures
 11. Polish: no stutter at the finale, smooth on every display, clearer ring, wreaths to fly through
 12. Life: people, skaters, carousels, windmills, a ferris wheel and the Christmas express
+13. Fairness: a warning where a snowball will pass, obstacles that never cover the view
+14. Nature: ridges on the horizon, a lake that mirrors the aurora, a real blizzard with its sound
 
 ## Done means
 

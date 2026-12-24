@@ -37,6 +37,18 @@ test('a night can be flown from the title to the result', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('Escape leaves the result for the map', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(page.getByRole('heading', { name: 'Every window is singing' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'The journey' })).toBeVisible();
+});
+
 test('keys steer, throw and pause', async ({ page }) => {
   const errors = await open(page);
   await page.keyboard.press('Enter');

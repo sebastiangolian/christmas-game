@@ -125,7 +125,7 @@ export class Game {
     if (this.state === 'flying') this.pause();
     else if (this.state === 'paused') this.resume();
     else if (this.state === 'map') this.act('title');
-    else if (this.state === 'workshop') this.act('map');
+    else if (this.state === 'workshop' || this.state === 'result') this.act('map');
   }
 
   private act(action: Action, id?: string): void {
