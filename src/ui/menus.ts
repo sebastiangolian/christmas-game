@@ -5,13 +5,16 @@ import { icons } from './icons';
 
 const number = new Intl.NumberFormat('en-US');
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'music' | 'effects';
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'music' | 'effects' | 'picture';
+
+const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
 const toggle = (action: 'music' | 'effects', label: string, on: boolean): string =>
   `<button type="button" class="toggle" data-action="${action}" role="switch" aria-checked="${on}">${icons[action]}<span>${label}</span><i></i></button>`;
 
-const sounds = ({ music, effects }: Settings): string =>
-  `<div class="toggles">${toggle('music', 'Music', music)}${toggle('effects', 'Sounds', effects)}</div>`;
+const switches = ({ music, effects, picture }: Settings): string =>
+  `<div class="toggles">${toggle('music', 'Music', music)}${toggle('effects', 'Sounds', effects)}
+    <button type="button" class="toggle" data-action="picture">${icons.picture}<span>Picture: <b data-picture>${PICTURE[picture]}</b></span></button></div>`;
 
 /** The panels over the scene. One is open at a time. */
 export class Menus {
@@ -35,6 +38,8 @@ export class Menus {
     for (const key of ['music', 'effects'] as const) {
       this.element.querySelector(`[data-action="${key}"]`)?.setAttribute('aria-checked', String(settings[key]));
     }
+    const picture = this.element.querySelector('[data-picture]');
+    if (picture) picture.textContent = PICTURE[settings.picture];
   }
 
   title(settings: Settings): void {
@@ -44,7 +49,7 @@ export class Menus {
         <h1><span>Starlight</span> <span>Sleigh</span></h1>
         <p class="lead">Fly low, line up the ring and drop every present down its chimney.</p>
         <button type="button" class="main-button" data-action="play" data-focus>${icons.play} Start flying</button>
-        ${sounds(settings)}
+        ${switches(settings)}
       </main>`);
   }
 
@@ -58,7 +63,7 @@ export class Menus {
           <button type="button" data-action="retry">Start again</button>
           <button type="button" data-action="title">Leave the flight</button>
         </div>
-        ${sounds(settings)}
+        ${switches(settings)}
       </section>`);
   }
 

@@ -11,11 +11,12 @@ it('remembers settings', () => {
   const storage = memory();
   const saved = load(storage);
   saved.settings.music = false;
+  saved.settings.picture = 'low';
   save(saved, storage);
-  expect(load(storage).settings).toEqual({ music: false, effects: true });
+  expect(load(storage).settings).toEqual({ music: false, effects: true, picture: 'low' });
 });
 
-it.each(['', 'null', '{"settings":3}', '{"settings":{"music":"loud"}}', '{broken'])('starts fresh from damaged data %j', (value) => {
+it.each(['', 'null', '{"settings":3}', '{"settings":{"music":"loud","picture":"huge"}}', '{broken'])('starts fresh from damaged data %j', (value) => {
   expect(load(memory(value))).toEqual(load(memory()));
 });
 

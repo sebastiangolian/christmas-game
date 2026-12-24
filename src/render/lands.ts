@@ -27,8 +27,8 @@ export const LANDS: Record<Land, LandLook> = {
   hollow: {
     sky: { zenith: '#050a26', middle: '#122a6b', horizon: '#4a68bd' },
     fog: { color: '#2c4790', near: 60, far: 290 },
-    moon: { color: '#b9ccff', intensity: 1.25, size: 1 },
-    ambient: { sky: '#6f8ff0', ground: '#2a2f5c', intensity: 0.62 },
+    moon: { color: '#b9ccff', intensity: 1.1, size: 1 },
+    ambient: { sky: '#6f8ff0', ground: '#2a2f5c', intensity: 0.5 },
     aurora: { strength: 0.12, low: '#4dffc3', high: '#7a6bff' },
     mountains: { near: '#1c3272', far: '#2c4790', height: 0.12 },
     rim: '#8fb2ff',

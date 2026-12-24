@@ -75,6 +75,14 @@ export class Sky {
           float band = exp(-pow((dir.x * 0.55 + dir.y - 0.42) * 4.5, 2.0));
           color += band * fbm(polar * 5.0) * fbm(polar * 14.0) * vec3(0.5, 0.55, 0.9) * 0.55 * clear;
 
+          // A shooting star every few seconds.
+          float turn = floor(uTime / 5.0), age = fract(uTime / 5.0) * 5.0;
+          vec2 from = vec2((hash(vec2(turn, 1.0)) - 0.5) * 1.4, 0.32 + hash(vec2(turn, 2.0)) * 0.25);
+          vec2 way = normalize(vec2(hash(vec2(turn, 3.0)) > 0.5 ? 1.0 : -1.0, -0.42));
+          vec2 rel = polar - from - way * age * 0.75;
+          float along = dot(rel, -way), aside = abs(dot(rel, vec2(-way.y, way.x)));
+          color += vec3(0.9, 0.95, 1.0) * smoothstep(0.0035, 0.0, aside) * step(0.0, along) * smoothstep(0.2, 0.0, along) * step(age, 0.75) * clear * 1.6;
+
           // Aurora: curtains with bright lower edges.
           if (uAurora > 0.0) {
             float curtain = 0.0; vec3 glow = vec3(0.0);
@@ -124,7 +132,8 @@ export class Sky {
     });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -10;
+    // After everything solid, so only the visible part of the sky is calculated.
+    this.mesh.renderOrder = 1;
   }
 
   apply(look: LandLook, storm: number): void {

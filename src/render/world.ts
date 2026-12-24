@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { CHUNK, type Course } from '../game/course';
+import { CHUNK, chimneyOf, type Course } from '../game/course';
 import type { Model } from './builder';
 import { LANDS } from './lands';
 import { groundMaterial, poolMaterial, solidMaterial } from './materials';
 import { buildHouse, houseLooks } from './models/houses';
 import { buildProp } from './models/props';
-import { glowPoints, type Glow } from './points';
+import { glowPoints, smokePoints, type Glow } from './points';
 import { decorate, groundHeight } from './scenery';
 
 /** How far ahead the world exists. Beyond that the fog hides everything. */
@@ -109,6 +109,13 @@ export class World {
     for (const house of chunk.houses) {
       const look = house.look % houseLooks(house.kind);
       put(`house ${house.kind} ${look}`, () => buildHouse(house.kind, look), house.x, house.s, house.facing > 0 ? 0 : Math.PI, 1, 0);
+    }
+    const smoking = chunk.houses.filter((house) => !house.target && house.look % 3).map(chimneyOf);
+    if (smoking.length) {
+      const smoke = smokePoints(smoking.map(({ x, y, s }) => ({ x, y, z: -s })));
+      smoke.frustumCulled = false;
+      smoke.renderOrder = 4;
+      group.add(smoke);
     }
     for (const house of houses) {
       const look = house.look % houseLooks(house.kind);
