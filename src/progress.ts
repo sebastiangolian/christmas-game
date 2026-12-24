@@ -34,16 +34,15 @@ export const totalStars = (progress: Progress): number =>
   NIGHTS.reduce((sum, night) => sum + (progress[night.id]?.rating ?? 0), 0);
 
 /** Keeps the best rating and the best score, which may come from different flights. */
-export const record = (progress: Progress, night: Night, result: Result, granted: readonly number[] = []): { newBest: boolean; opened: Night | null } => {
+export const record = (progress: Progress, night: Night, result: Result): { newBest: boolean; opened: Night | null } => {
   const before: NightRecord = progress[night.id] ?? { rating: 0, score: 0 };
   const next = nightAfter(night);
-  const wishes = [...new Set([...(before.wishes ?? []), ...granted])].sort();
   const wasOpen = next ? isOpen(progress, next) : true;
   progress[night.id] = {
     rating: Math.max(before.rating, result.rating) as NightRecord['rating'],
     score: Math.max(before.score, result.score),
     ...(before.wreaths || result.allWreaths ? { wreaths: true } : {}),
-    ...(wishes.length ? { wishes } : {}),
+    ...(before.wishes ? { wishes: before.wishes } : {}),
   };
   return {
     newBest: before.score > 0 && result.score > before.score,
@@ -68,6 +67,13 @@ export const currentSleigh = (progress: Progress, id: string): SleighLook => {
 /** Sleighs that a flight has brought into the workshop. */
 export const newSleighs = (before: Progress, now: Progress): SleighLook[] =>
   SLEIGHS.filter((sleigh) => !isUnlocked(before, sleigh) && isUnlocked(now, sleigh));
+
+/** Writes down wishes that have come true, also in the middle of a flight. */
+export const grant = (progress: Progress, night: Night, wishes: readonly number[]): void => {
+  if (!wishes.length) return;
+  const before: NightRecord = progress[night.id] ?? { rating: 0, score: 0 };
+  progress[night.id] = { ...before, wishes: [...new Set([...(before.wishes ?? []), ...wishes])].sort() };
+};
 
 export const totalWishes = (progress: Progress): number => NIGHTS.reduce((sum, night) => sum + (progress[night.id]?.wishes?.length ?? 0), 0);
 
