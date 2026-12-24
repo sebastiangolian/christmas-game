@@ -85,6 +85,8 @@ export class Game {
     window.addEventListener('resize', () => this.stage.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
+      // Whoever closes the game while the tree lights up keeps the night: the result is what saves it.
+      if (document.hidden && this.state === 'ending') this.enter('result');
       this.sound.hold(document.hidden);
     });
     this.flight = this.demo();

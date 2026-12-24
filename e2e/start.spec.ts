@@ -287,3 +287,20 @@ test('a wish that came true is kept when the player leaves the flight', async ({
   await page.reload();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights.hollow.wishes)).toContain(0);
 });
+
+test('a night is saved when the game is closed while the tree lights up', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    for (let i = 0; i < 400 && window.sleigh.state === 'flying'; i++) window.sleigh.skip(0.5);
+  });
+  expect(await page.evaluate(() => window.sleigh.state)).toBe('ending');
+  await expect(page.locator('[data-pause]')).toHaveCSS('opacity', '0');
+  // What a phone does when somebody swipes the game away.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights.hollow.rating)).toBe(3);
+});
