@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Random } from '../core/random';
 import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
-import type { Aim, Flight } from '../game/flight';
+import { crossing, type Aim, type Flight } from '../game/flight';
 import { hazardPosition } from '../game/hazards';
 import type { HazardKind } from '../game/nights';
 import { Builder } from './builder';
@@ -92,6 +92,34 @@ const aimMaterial = (): THREE.ShaderMaterial =>
     depthWrite: false,
   });
 
+/** Warns where a snowball will pass: a red ring that closes, with an exclamation mark. */
+const warnMaterial = (): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
+    uniforms: { uBend: shared.bend, uTime: shared.time, uNear: { value: 0 } },
+    vertexShader: `varying vec2 vUv;\n${BEND_GLSL}\nvoid main() { vUv = uv; gl_Position = projectionMatrix * bendView(modelViewMatrix * vec4(position, 1.0)); }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform float uTime, uNear;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float d = length(p);
+        float radius = mix(0.86, 0.5, uNear);
+        float ring = smoothstep(0.085, 0.05, abs(d - radius));
+        float mark = smoothstep(0.08, 0.05, abs(p.x)) * step(-0.08, p.y) * step(p.y, 0.32) + smoothstep(0.1, 0.07, length(p - vec2(0.0, -0.22)));
+        float shape = max(ring, min(1.0, mark));
+        float edge = max(smoothstep(0.16, 0.06, abs(d - radius)), smoothstep(0.2, 0.1, abs(p.x)) * step(-0.38, p.y) * step(p.y, 0.4));
+        float blink = 0.8 + 0.2 * sin(uTime * 22.0);
+        float cover = max(shape, edge * 0.55) * smoothstep(0.0, 0.12, uNear);
+        gl_FragColor = vec4(mix(vec3(0.16, 0.0, 0.04), vec3(1.0, 0.13, 0.2) * blink * 1.5, shape), cover);
+      }`,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+
+/** Seconds before a snowball arrives that the warning shows. */
+const WARN_TIME = 1.7;
+
 const GREEN = new THREE.Color('#5dffa0');
 const GOLD = new THREE.Color('#ffc53a');
 const WHITE = new THREE.Color('#ffffff');
@@ -137,7 +165,8 @@ export class Actors {
   private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
   private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
   private readonly presents: Pool<THREE.Mesh>[];
-  private readonly snowballs: Pool<THREE.Mesh>;
+  private readonly snowballs: Pool<THREE.Group>;
+  private readonly warnings: Pool<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>;
   private readonly wreaths: Pool<THREE.Mesh>;
   private readonly beams: Pool<Beam>;
   private readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -161,7 +190,23 @@ export class Actors {
       this.pickups.set(kind, new Pool(mesh(pickupShape(kind), this.material, false), this.group));
     }
     this.presents = PAPERS.map(([paper, ribbon]) => new Pool(mesh(buildPresent(paper, ribbon), this.material), this.group));
-    this.snowballs = new Pool(mesh(new Builder().ball(0.7, { paint: ['#b9ccff', '#ffffff'], glow: 0.25 }, 12).build().geometry, this.material), this.group);
+const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow: 0.25 }, 14).build().geometry;
+    // A dark outline, because white snow flies over white snow.
+    const outline = new THREE.MeshBasicMaterial({ color: '#0d1838', side: THREE.BackSide, fog: false });
+    this.snowballs = new Pool(() => {
+      const ball = new THREE.Group();
+      const shell = new THREE.Mesh(ballShape, outline);
+      shell.scale.setScalar(1.24);
+      ball.add(new THREE.Mesh(ballShape, this.material), shell);
+      ball.children.forEach((part) => (part.frustumCulled = false));
+      return ball;
+    }, this.group);
+    this.warnings = new Pool(() => {
+      const warning = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), warnMaterial());
+      warning.renderOrder = 11;
+      warning.frustumCulled = false;
+      return warning;
+    }, this.group);
     const ringShape = new Builder();
     wreathRing(ringShape);
     this.wreaths = new Pool(mesh(ringShape.build().geometry, this.snowy), this.group);
@@ -188,7 +233,7 @@ export class Actors {
   update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
-    const pools = [...this.hazards.values(), ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths];
+    const pools = [...this.hazards.values(), ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
     let count = 0;
     for (let index = from; index <= to; index++) {
@@ -220,6 +265,13 @@ export class Actors {
     for (const ball of flight.snowballs) {
       const mesh = this.snowballs.take();
       mesh.position.set(ball.x, ball.y, -ball.s);
+      mesh.rotation.x = -time * 9;
+      const { eta, x, y } = crossing(ball, flight);
+      if (eta <= 0 || eta > WARN_TIME || flight.phase !== 'flying') continue;
+      const warning = this.warnings.take();
+      // In front of the reindeer, on the line the snowball will take.
+      warning.position.set(x, y, -flight.s - 9);
+      warning.material.uniforms.uNear!.value = 1 - eta / WARN_TIME;
     }
     for (const house of flight.course.targetsUpTo(flight.s + 230)) {
       const target = house.target!;

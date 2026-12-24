@@ -19,6 +19,7 @@ const SAFE_TIME = 1.8;
 const COMET_TIME = 4.5;
 const MAGNET_TIME = 9;
 const BODY = 1.1;
+const SNOWBALL_GRAVITY = 9;
 /** How far from the middle of a wreath the sleigh still flies through. */
 export const WREATH_REACH = 3.1;
 const COMBO_STEP = 3;
@@ -71,6 +72,12 @@ export interface Snowball {
   vy: number;
   vs: number;
 }
+
+/** When and where a snowball will pass the sleigh, if the sleigh keeps its speed. */
+export const crossing = (ball: Snowball, flight: Pick<Flight, 's' | 'speed'>): { eta: number; x: number; y: number } => {
+  const eta = (ball.s - flight.s) / (flight.speed - ball.vs);
+  return { eta, x: ball.x + ball.vx * eta, y: ball.y + ball.vy * eta - (SNOWBALL_GRAVITY / 2) * eta * eta };
+};
 
 /** Where a present thrown now would land. */
 export interface Aim {
@@ -477,7 +484,7 @@ export class Flight {
   private moveSnowballs(dt: number): void {
     for (let i = this.snowballs.length - 1; i >= 0; i--) {
       const ball = this.snowballs[i]!;
-      ball.vy -= 9 * dt;
+      ball.vy -= SNOWBALL_GRAVITY * dt;
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
       ball.s += ball.vs * dt;

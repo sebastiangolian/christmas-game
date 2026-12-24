@@ -225,7 +225,10 @@ void main() {
   gl_Position = projectionMatrix * bendView(view);
 }`;
 
-/** Additive light painted on a surface: a pool of light on snow. */
+/**
+ * Additive light painted on a surface: a pool of light on snow. Its colour stays linear on purpose: without
+ * the glow pass it is added to finished pixels, where an encoded colour would burn the snow white.
+ */
 export const poolMaterial = (): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({
     uniforms: { uBend: shared.bend },
@@ -238,7 +241,6 @@ export const poolMaterial = (): THREE.ShaderMaterial =>
         float d = length(vUv - 0.5) * 2.0;
         float light = pow(max(0.0, 1.0 - d), 2.0);
         gl_FragColor = vec4(vTint * light * smoothstep(260.0, 120.0, vFar), 1.0);
-        #include <colorspace_fragment>
       }`,
     transparent: true,
     blending: THREE.AdditiveBlending,

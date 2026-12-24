@@ -19,6 +19,7 @@ import { World } from './world';
 const SKY_LIGHT = new THREE.Vector3(-0.55, 1, 0.5).normalize();
 const SHADOW_SIZE = 46;
 const WREATH_COLORS = ['#7dff9a', '#ffd98a'].map((color) => new THREE.Color(color));
+const DANGER = new THREE.Color('#ff2a3f');
 const HEART_COLORS = ['#ff4d6d', '#ff9ab0', '#ffd98a'].map((color) => new THREE.Color(color));
 
 export interface Quality {
@@ -304,6 +305,7 @@ export class Stage {
       time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying', flight.comet > 0,
     );
     if (this.train?.update(flight.s, flight.night.speed[0], dt, this.sparks)) this.onWhistle();
+    this.trailSnowballs(flight, dt);
     this.playFountains(dt);
     this.sparks.update(dt);
     this.moveCamera(flight, time, dt);
@@ -375,6 +377,16 @@ export class Stage {
     const z = Math.round((-flight.s - 30) / texel) * texel;
     this.moonlight.target.position.set(0, 0, z);
     this.moonlight.position.copy(SKY_LIGHT).multiplyScalar(100).add(this.moonlight.target.position);
+  }
+
+  private trailSnowballs(flight: Flight, dt: number): void {
+    for (const { x, y, s } of flight.snowballs) {
+      if (Math.random() > dt * 70) continue;
+      this.sparks.add({
+        x: x + (Math.random() - 0.5) * 0.6, y: y + (Math.random() - 0.5) * 0.6, z: -s - 0.8,
+        life: 0.55, size: 1, grow: 0.2, color: DANGER, strength: 1.1,
+      });
+    }
   }
 
   /** Sparks keep rising from a chimney for a moment, so the house stays happy while it is in view. */
