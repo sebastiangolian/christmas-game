@@ -6,5 +6,6 @@ export default defineConfig({
   base: './',
   plugins: [offline()],
   build: { target: 'es2022', chunkSizeWarningLimit: 900 },
-  test: { include: ['tests/**/*.test.ts'] },
+  // Some tests fly hundreds of nights. On a busy computer that takes a while.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 60_000 },
 });

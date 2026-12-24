@@ -98,6 +98,7 @@ export class Course {
   private readonly random: Random;
   private readonly chunks = new Map<number, Chunk>();
   private complete = false;
+  private wreathTotal: number | null = null;
 
   constructor(
     readonly night: Night,
@@ -139,10 +140,11 @@ export class Course {
 
   /** Number of wreaths in a night that ends. */
   get wreathCount(): number {
+    if (this.wreathTotal !== null) return this.wreathTotal;
     let count = 0;
     // Built on the side, so the parts in use keep their state.
     for (let index = 0; index * CHUNK < this.night.length; index++) count += (this.chunks.get(index) ?? this.build(index)).wreaths.length;
-    return count;
+    return (this.wreathTotal = count);
   }
 
   /** Number of marked chimneys in a night that ends. */
