@@ -146,3 +146,18 @@ test('nothing has to be compiled in the middle of a night', async ({ page }) => 
   await page.evaluate(() => window.sleigh.skip(38));
   expect(await programs()).toBe(before);
 });
+
+test('losing the graphics card pauses the flight', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas')!;
+    const lost = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    lost.loseContext();
+    setTimeout(() => lost.restoreContext(), 300);
+  });
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect.poll(() => page.evaluate(() => window.sleigh.flight.s)).toBeGreaterThan(3);
+});
