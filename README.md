@@ -10,7 +10,8 @@ ring and drop every present down its chimney before dawn.
 | | |
 |---|---|
 | ![A Christmas tree lit by the delivered presents](docs/pictures/tree.jpg) | ![The Snow Giant](docs/pictures/giant.jpg) |
-| ![The map of the journey](docs/pictures/map.jpg) | ![Santa's workshop](docs/pictures/workshop.jpg) |
+| ![Candy Canyon with cupcake houses](docs/pictures/candy.jpg) | ![Islands above the clouds](docs/pictures/clouds.jpg) |
+| ![The map of the journey](docs/pictures/map.jpg) | ![A postcard from the North Pole](docs/pictures/postcard.jpg) |
 
 ## How to play
 
@@ -23,9 +24,13 @@ ring and drop every present down its chimney before dawn.
 
 - The ring shows where a present thrown now would land. Over a marked chimney it closes and turns green.
 - Deliveries in a row raise the multiplier, up to x5. A miss or a hit resets it.
+- At the right edge of the valley the ring jumps to the open cars of the Christmas express. A full train is worth a lot.
 - Cocoa gives back a heart, the magnet pulls stars in, a comet makes you fast and safe and throws by itself.
 - Fly through the wreaths. Catching every one on six nights opens a sleigh that stars cannot buy.
+- Three children write to Santa from every land. Their wishes can come true on different flights, and bring new animals to pull the sleigh.
 - 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.
+- **Today's flight** is a new course with a surprise for every day, the same for everybody.
+- The result of a night offers a **postcard** with its tree, to sign and to send.
 - **Gentle flight** on the map is for children: five hearts, and Santa throws by himself.
 
 Music and sounds have their own volume on the title screen and in the pause.

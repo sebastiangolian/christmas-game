@@ -35,7 +35,8 @@ wreaths of a night earn a medal on the map.
 
 Pick-ups: star (points), cocoa (one heart), magnet (pulls stars in), comet (speed, no damage).
 Hazards: grumpy snow clouds, hot-air balloons, tall pines, church towers, ice arches, snowmen with
-snowballs. Later nights place them closer to the good line.
+snowballs, lollipops, chocolate geysers, thunderclouds, geese, toys. Obstacles that move show what
+they will do before they do it. Later nights place them closer to the good line.
 
 ## The journey
 
@@ -47,9 +48,22 @@ snowballs. Later nights place them closer to the good line.
 | 4 | Crystal Peaks | Violet, ice arches | Narrow passages, wind |
 | 5 | Lantern City | Warm towers, neon | Dense targets at different heights |
 | 6 | The Great Blizzard | Storm, then dawn | Finale: warm the heart of the lonely Snow Giant |
+| 7 | Candy Canyon | Pink dawn, slopes of cake | Geysers that come and go |
+| 8 | Cloud Kingdom | Islands above clouds at sunrise | Lightning with a warning, flocks that cross the way |
+| 9 | The North Pole | Red carpet, strong aurora | Toys: a jack-in-the-box, planes. The giant waits at Santa's home |
 
-After the journey: Endless Night (survive as long as you can) and Santa's workshop, where stars
-unlock new sleighs.
+Nights 7 to 9 are the way home after the storm. They look warm and bright, because six nights in a row were blue.
+
+## Reasons to come back
+
+| What | How it works |
+|---|---|
+| Letters | Three wishes per night, each a different way to fly it. 27 in all; they open teams of huskies, unicorns and polar bears |
+| Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A bonus that never costs a star |
+| Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row |
+| Endless Night | Survive as long as you can. Every land brings its own houses and obstacles |
+| Workshop | Twelve sleighs for stars, one for wreaths |
+| Postcard | A picture of the lit tree with a greeting and a name, to save or share |
 
 ## Look
 
@@ -100,10 +114,13 @@ Each step was one pull request that left the game working.
 13. Fairness: a warning where a snowball will pass, obstacles that never cover the view
 14. Nature: ridges on the horizon, a lake that mirrors the aurora, a real blizzard with its sound
 15. Sound and motion: carols that play on, volumes, a delivery the player can see, no flicker
+16. The way home: Candy Canyon, Cloud Kingdom, the North Pole
+17. Reasons to come back: the express, letters and teams, a flight for every day, postcards
 
 ## Done means
 
 - 60 frames per second on a laptop, 30 on a mid-range phone.
 - Playable with a keyboard, a mouse, a finger or a gamepad.
-- A child can finish night 1; night 6 takes an adult a few tries.
+- A child can finish night 1; night 9 takes an adult a few tries.
+- No light flickers fast enough to be dangerous, not even lightning.
 - Reduced-motion setting respected, no information given by colour alone.
