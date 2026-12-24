@@ -1,0 +1,275 @@
+import { clamp, smoothstep } from '../core/math';
+import { Random } from '../core/random';
+import { HOUSES, type HouseKind } from './houses';
+import { difficulty, ramp, type HazardKind, type Night } from './nights';
+
+/** Distances are in metres: x to the right, y up, s forward along the flight. */
+export const CHUNK = 80;
+/** Houses stand in rows across the valley. */
+export const ROW = 16;
+/** The sleigh can fly this far to each side of the middle. */
+export const HALF_WIDTH = 16;
+export const MIN_Y = 10;
+export const MAX_Y = 22;
+
+/** Quiet stretch before the first chimney and before the tree at the end. */
+const INTRO = 130;
+const OUTRO = 110;
+
+export interface Target {
+  id: number;
+  x: number;
+  y: number;
+  s: number;
+  gold: boolean;
+}
+
+export interface House {
+  kind: HouseKind;
+  x: number;
+  s: number;
+  /** 1 or -1: mirrored houses turn the other side to the street. */
+  facing: 1 | -1;
+  /** Picks a colour set. */
+  look: number;
+  target?: Target;
+}
+
+export interface Star {
+  id: number;
+  x: number;
+  y: number;
+  s: number;
+}
+
+export type PickupKind = 'cocoa' | 'magnet' | 'comet';
+
+export interface Pickup extends Star {
+  kind: PickupKind;
+}
+
+export interface Hazard {
+  id: number;
+  kind: HazardKind;
+  x: number;
+  y: number;
+  s: number;
+  /** Shifts the movement, so neighbours do not move together. */
+  phase: number;
+}
+
+export interface Chunk {
+  index: number;
+  houses: House[];
+  stars: Star[];
+  pickups: Pickup[];
+  hazards: Hazard[];
+}
+
+/** How far before a chimney a present has to leave the sleigh, at cruising speed and medium height. */
+const throwLead = (night: Night, s: number): number => (ramp(night.speed, difficulty(night, s)) + 14) * 0.76;
+
+const weighted = <K extends string>(random: Random, weights: Partial<Record<K, number>>): K => {
+  const entries = Object.entries(weights) as [K, number][];
+  let roll = random.next() * entries.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [key, weight] of entries) {
+    roll -= weight;
+    if (roll < 0) return key;
+  }
+  return entries[entries.length - 1]![0];
+};
+
+/** World position of a chimney mouth, on level ground. */
+export const chimneyOf = (house: Pick<House, 'kind' | 'x' | 's' | 'facing'>) => {
+  const { chimney } = HOUSES[house.kind];
+  return { x: house.x + chimney.x * house.facing, y: chimney.y, s: house.s - chimney.z * house.facing };
+};
+
+/**
+ * Everything that stands or floats along one night. The same seed gives the same course, and parts
+ * are made on demand, so an endless night costs no more than a short one.
+ */
+export class Course {
+  private readonly targetHouses: House[] = [];
+  private readonly random: Random;
+  private readonly chunks = new Map<number, Chunk>();
+  private complete = false;
+
+  constructor(
+    readonly night: Night,
+    readonly seed: number,
+  ) {
+    this.random = Random.for(seed, 101);
+  }
+
+  /** Marked houses in order, at least up to the given distance. */
+  targetsUpTo(s: number): readonly House[] {
+    const { night, random, targetHouses } = this;
+    const last = night.length - OUTRO;
+    while (!this.complete && (targetHouses.at(-1)?.s ?? 0) <= s) {
+      const previous = targetHouses.at(-1);
+      const gap = previous ? ramp(night.gap, difficulty(night, previous.s)) * random.range(0.85, 1.15) : INTRO;
+      const row = Math.max(
+        Math.round(((previous?.s ?? 0) + gap) / ROW - 0.5),
+        previous ? Math.round(previous.s / ROW - 0.5) + 2 : 0,
+      );
+      const at = (row + 0.5) * ROW;
+      if (at > last) {
+        this.complete = true;
+        break;
+      }
+      const kind = weighted(random, night.houses);
+      const facing = random.sign();
+      const id = targetHouses.length;
+      const house: House = { kind, x: this.nextX(previous?.x ?? 0, at - (previous?.s ?? 0), ramp(night.speed, difficulty(night, at))), s: at, facing, look: random.int(0, 99) };
+      const gold = id > 3 && random.chance(0.16);
+      targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold } });
+    }
+    return targetHouses;
+  }
+
+  /** Number of marked chimneys in a night that ends. */
+  get targetCount(): number {
+    return this.targetsUpTo(this.night.length).length;
+  }
+
+  /** The line a careful pilot flies: over each chimney when it is time to throw. */
+  guide(s: number): { x: number; y: number } {
+    const houses = this.targetsUpTo(s + 200);
+    let index = houses.findIndex((house) => house.s - throwLead(this.night, house.s) > s);
+    if (index < 0) index = houses.length;
+    const before = houses[index - 1]?.target;
+    const after = houses[index]?.target;
+    const from = before ? { x: before.x, s: before.s - throwLead(this.night, before.s) + 5 } : { x: 0, s: 0 };
+    const to = after ? { x: after.x, s: after.s - throwLead(this.night, after.s) - 6 } : { x: 0, s: from.s + 60 };
+    const t = smoothstep(from.s, Math.max(from.s + 1, to.s), s);
+    const wave = Math.sin(s * 0.021 + this.seed) * 2.4 + Math.sin(s * 0.047) * 1.2;
+    const lift = after && after.y > 9 ? 2 : 0;
+    return { x: from.x + (to.x - from.x) * t, y: clamp(14 + wave + lift, MIN_Y + 0.5, MAX_Y - 1) };
+  }
+
+  chunk(index: number): Chunk {
+    let chunk = this.chunks.get(index);
+    if (!chunk) {
+      chunk = this.build(index);
+      this.chunks.set(index, chunk);
+    }
+    return chunk;
+  }
+
+  /** Drops parts that are far behind the sleigh. */
+  forgetBefore(index: number): void {
+    for (const key of this.chunks.keys()) if (key < index) this.chunks.delete(key);
+  }
+
+  /** A new chimney: a clear move to the side, but never further than the sleigh can fly in time. */
+  private nextX(previous: number, distance: number, speed: number): number {
+    const reach = Math.min(20, ((distance - 11) / speed) * 11.5);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const x = this.random.sign() * this.random.range(5.5, 12.5);
+      const move = Math.abs(x - previous);
+      if (move <= reach && move > 3) return x;
+    }
+    return Math.sign(previous || 1) * (Math.abs(previous) > 9 ? 6 : 12);
+  }
+
+  private build(index: number): Chunk {
+    const { night, seed } = this;
+    const start = index * CHUNK;
+    const end = start + CHUNK;
+    const chunk: Chunk = { index, houses: [], stars: [], pickups: [], hazards: [] };
+    if (index < 0) return chunk;
+    const targets = this.targetsUpTo(end + 200).filter((house) => house.s >= start && house.s < end);
+    chunk.houses.push(...targets);
+    this.addHazards(chunk, start, end);
+    this.addHouses(chunk, start, Random.for(seed, 211, index));
+    this.addStars(chunk, start, end);
+    // Nothing to collect or to avoid around the tree at the end.
+    if (end > night.length - 40) {
+      const open = (thing: { s: number }) => thing.s < night.length - 60;
+      chunk.stars = chunk.stars.filter(open);
+      chunk.pickups = chunk.pickups.filter(open);
+      chunk.hazards = chunk.hazards.filter(open);
+      chunk.houses = chunk.houses.filter((house) => house.s < night.length - 40);
+    }
+    return chunk;
+  }
+
+  private addHouses(chunk: Chunk, start: number, random: Random): void {
+    const { night } = this;
+    const density = night.land === 'pines' || night.land === 'peaks' ? 0.3 : 0.72;
+    for (let row = 0; row < CHUNK / ROW; row++) {
+      const s = start + (row + 0.5) * ROW;
+      for (const side of [-1, 1] as const) {
+        const x = side * random.range(6.5, 12.5);
+        const facing = random.sign();
+        const kind = weighted(random, night.houses);
+        const look = random.int(0, 99);
+        const wanted = random.chance(density);
+        const width = HOUSES[kind].width / 2;
+        const free =
+          chunk.houses.every((other) => other.s !== s || Math.abs(other.x - x) > width + HOUSES[other.kind].width / 2 + 0.8) &&
+          chunk.hazards.every((hazard) => Math.abs(hazard.s - s) > 7 || Math.abs(hazard.x - x) > width + 3);
+        if (wanted && free) chunk.houses.push({ kind, x, s, facing, look });
+      }
+    }
+  }
+
+  private addHazards(chunk: Chunk, start: number, end: number): void {
+    const { night, seed } = this;
+    const random = Random.for(seed, 307, chunk.index);
+    const expected = CHUNK / ramp(night.hazardGap, difficulty(night, start));
+    const count = Math.floor(expected) + (random.chance(expected % 1) ? 1 : 0);
+    for (let n = 0; n < count; n++) {
+      // Between two rows of houses, so towers and trees do not grow through roofs.
+      const slot = start + (CHUNK / count) * (n + random.next());
+      const s = Math.floor(slot / ROW) * ROW;
+      if (s < INTRO + 20 || s >= end || chunk.hazards.some((other) => Math.abs(other.s - s) < ROW)) continue;
+      const kind = weighted(random, night.hazards);
+      const path = this.guide(s);
+      const hazard: Hazard = { id: chunk.index * 100 + n, kind, x: 0, y: 0, s, phase: random.range(0, Math.PI * 2) };
+      if (kind === 'arch') {
+        hazard.x = clamp(path.x, -11, 11);
+      } else {
+        // Close to the good line, never on it.
+        const clearance = kind === 'snowman' ? 0 : kind === 'pine' ? 4.6 : 6.6;
+        let side = random.sign();
+        if (Math.abs(path.x + side * clearance) > HALF_WIDTH) side = -side as 1 | -1;
+        hazard.x = clamp(path.x + side * (clearance + random.range(0, 5)), -HALF_WIDTH, HALF_WIDTH);
+        if (kind === 'snowman') hazard.x = random.sign() * random.range(2, 4);
+      }
+      if (kind === 'cloud' || kind === 'balloon') hazard.y = clamp(path.y + random.range(-2, 2), 12, 20);
+      if (kind === 'pine') hazard.y = random.range(15, 19);
+      if (kind === 'tower') hazard.y = 20;
+      // A trunk or a tower must not stand in a marked house or in front of its chimney.
+      const nearTarget = chunk.houses.some(
+        (house) => Math.abs(house.s - s) <= ROW && Math.abs(house.x - hazard.x) < HOUSES[house.kind].width / 2 + 2.2,
+      );
+      if (nearTarget && kind !== 'cloud' && kind !== 'balloon' && kind !== 'arch') continue;
+      chunk.hazards.push(hazard);
+    }
+  }
+
+  private addStars(chunk: Chunk, start: number, end: number): void {
+    const random = Random.for(this.seed, 401, chunk.index);
+    let id = chunk.index * 100;
+    // Two or three trails along the good line in every chunk.
+    for (let s = start + random.range(0, 12); s < end; ) {
+      const count = random.int(5, 8);
+      for (let n = 0; n < count && s < end; n++, s += 4.2) {
+        if (s > 45) chunk.stars.push({ id: id++, ...this.guide(s), s });
+      }
+      s += random.range(14, 30);
+    }
+    if (start > INTRO && random.chance(0.34)) {
+      const s = random.range(start + 10, end - 10);
+      const path = this.guide(s);
+      const kind = weighted<PickupKind>(random, { cocoa: 3, magnet: 3, comet: 2 });
+      const x = clamp(path.x + random.sign() * random.range(3, 6), -HALF_WIDTH + 1, HALF_WIDTH - 1);
+      const y = clamp(path.y + random.range(-1, 3), MIN_Y + 1, MAX_Y - 1);
+      chunk.stars = chunk.stars.filter((star) => Math.hypot(star.s - s, star.x - x) > 3);
+      const blocked = chunk.hazards.some((hazard) => Math.abs(hazard.s - s) < 9 && Math.abs(hazard.x - x) < 7);
+      if (!blocked) chunk.pickups.push({ id: chunk.index, kind, x, y, s });
+    }
+  }
+}

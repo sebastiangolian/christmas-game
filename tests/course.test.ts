@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, ROW, type Chunk } from '../src/game/course';
+import { HOUSES } from '../src/game/houses';
+import { ENDLESS, NIGHTS } from '../src/game/nights';
+
+const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+const chunksOf = (course: Course, length = course.night.length): Chunk[] =>
+  Array.from({ length: Math.ceil(length / CHUNK) }, (_, index) => course.chunk(index));
+
+describe.each([...NIGHTS, ENDLESS])('course of $name', (night) => {
+  const length = Number.isFinite(night.length) ? night.length : 8000;
+
+  it('is the same for the same seed, in any order of building', () => {
+    const a = new Course(night, 42);
+    const b = new Course(night, 42);
+    const forwards = chunksOf(a, 1200);
+    const backwards = Array.from({ length: 15 }, (_, i) => b.chunk(14 - i)).reverse();
+    expect(backwards).toEqual(forwards);
+  });
+
+  it('keeps every marked chimney reachable and visible', () => {
+    for (const seed of seeds) {
+      const targets = new Course(night, seed).targetsUpTo(length).filter((house) => house.s < length);
+      expect(targets.length).toBeGreaterThan(15);
+      targets.forEach((house, i) => {
+        expect(Math.abs(house.target!.x)).toBeLessThan(HALF_WIDTH);
+        expect(house.target!.y).toBeLessThan(MIN_Y + 3);
+        const previous = targets[i - 1];
+        if (previous) {
+          expect(house.s - previous.s).toBeGreaterThanOrEqual(2 * ROW);
+          expect(Math.abs(house.x - previous.x)).toBeLessThanOrEqual(
+            Math.max(8.5, ((house.s - previous.s) / night.speed[0]) * 12),
+          );
+        }
+      });
+    }
+  });
+
+  it('has no houses inside each other', () => {
+    for (const seed of seeds) {
+      for (const { houses } of chunksOf(new Course(night, seed), length)) {
+        for (const a of houses) {
+          for (const b of houses) {
+            if (a === b || a.s !== b.s) continue;
+            const room = Math.abs(a.x - b.x) - (HOUSES[a.kind].width + HOUSES[b.kind].width) / 2;
+            expect(room, `${a.kind} and ${b.kind} at ${a.s}`).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+  });
+
+  it('puts stars and pick-ups where the sleigh can fly', () => {
+    for (const chunk of chunksOf(new Course(night, 9), length)) {
+      for (const thing of [...chunk.stars, ...chunk.pickups]) {
+        expect(Math.abs(thing.x)).toBeLessThanOrEqual(HALF_WIDTH);
+        expect(thing.y).toBeGreaterThanOrEqual(MIN_Y);
+        expect(thing.y).toBeLessThanOrEqual(MAX_Y);
+      }
+    }
+  });
+});
+
+it('gives ids that do not repeat', () => {
+  const chunks = chunksOf(new Course(ENDLESS, 3), 8000);
+  for (const kind of ['stars', 'hazards', 'pickups'] as const) {
+    const ids = chunks.flatMap((chunk) => chunk[kind].map((thing) => thing.id));
+    expect(new Set(ids).size).toBe(ids.length);
+  }
+});

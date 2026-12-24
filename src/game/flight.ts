@@ -1,0 +1,450 @@
+import { clamp, damp, noise1 } from '../core/math';
+import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target } from './course';
+import { distanceTo, hazardShapes } from './hazards';
+import { difficulty, ramp, type Night } from './nights';
+
+export const STEP = 1 / 60;
+
+const SIDE_SPEED = 19;
+const CLIMB_SPEED = 13;
+const GRAVITY = 24;
+/** A present flies this much faster than the sleigh, so it lands ahead, where the player looks. */
+const THROW_SPEED = 14;
+const RELOAD = 0.28;
+const SAFE_TIME = 1.8;
+const COMET_TIME = 4.5;
+const MAGNET_TIME = 9;
+const BODY = 1.1;
+const COMBO_STEP = 3;
+const MAX_MULTIPLIER = 5;
+
+export interface Controls {
+  /** -1..1, or a point to fly to when `goal` is set. */
+  x: number;
+  y: number;
+  goal: { x: number; y: number } | null;
+  throwing: boolean;
+}
+
+export interface Rules {
+  hearts: number;
+  /** How far from the middle of the chimney a present may land: to the side and along the flight. */
+  reach: { x: number; s: number };
+  /** Presents are thrown for the player when the ring is over a chimney. */
+  autoThrow: boolean;
+}
+
+export const RULES: Record<'gentle' | 'classic', Rules> = {
+  gentle: { hearts: 5, reach: { x: 3.4, s: 6 }, autoThrow: true },
+  classic: { hearts: 3, reach: { x: 2.6, s: 4.8 }, autoThrow: false },
+};
+
+const PERFECT = { x: 1, s: 1.8 };
+
+export interface Present {
+  id: number;
+  x: number;
+  y: number;
+  s: number;
+  age: number;
+  fallTime: number;
+  from: { x: number; y: number; s: number };
+  to: { x: number; y: number; s: number };
+  target: Target | null;
+  perfect: boolean;
+}
+
+export interface Snowball {
+  id: number;
+  x: number;
+  y: number;
+  s: number;
+  vx: number;
+  vy: number;
+  vs: number;
+}
+
+/** Where a present thrown now would land. */
+export interface Aim {
+  x: number;
+  y: number;
+  s: number;
+  target: Target | null;
+  perfect: boolean;
+}
+
+export type FlightEvent =
+  | { type: 'throw'; present: Present }
+  | { type: 'delivered'; target: Target; points: number; perfect: boolean; combo: number }
+  | { type: 'wasted'; x: number; y: number; s: number }
+  | { type: 'passed'; target: Target }
+  | { type: 'star'; star: Star; streak: number }
+  | { type: 'pickup'; pickup: Pickup; healed: boolean }
+  | { type: 'hit'; hearts: number; x: number; y: number; s: number }
+  | { type: 'smashed'; hazard: Hazard }
+  | { type: 'close'; points: number }
+  | { type: 'snowball'; ball: Snowball; hazard: Hazard }
+  | { type: 'multiplier'; value: number }
+  | { type: 'arrived' }
+  | { type: 'lost' };
+
+export type Phase = 'flying' | 'arrived' | 'lost';
+
+/** One flight over one night. Advances in fixed steps and reports what happened as events. */
+export class Flight {
+  readonly course: Course;
+  phase: Phase = 'flying';
+  time = 0;
+  x = 0;
+  y = 14;
+  s = 0;
+  vx = 0;
+  vy = 0;
+  speed: number;
+  hearts: number;
+  score = 0;
+  stars = 0;
+  delivered = 0;
+  perfects = 0;
+  /** Marked chimneys already behind the sleigh. */
+  passed = 0;
+  combo = 0;
+  bestCombo = 0;
+  hits = 0;
+  safe = 0;
+  comet = 0;
+  magnet = 0;
+  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false };
+  readonly presents: Present[] = [];
+  readonly snowballs: Snowball[] = [];
+  readonly deliveredIds = new Set<number>();
+  readonly takenStars = new Set<number>();
+  readonly takenPickups = new Set<number>();
+  readonly smashedHazards = new Set<number>();
+  events: FlightEvent[] = [];
+
+  private reload = 0;
+  private nextId = 1;
+  private starStreak = 0;
+  private lastStarAt = -10;
+  private nextTarget = 0;
+  /** Chimneys with a present on the way. */
+  private readonly promised = new Set<number>();
+  private readonly closest = new Map<number, number>();
+  private readonly thrown = new Set<number>();
+
+  constructor(
+    readonly night: Night,
+    seed: number,
+    readonly rules: Rules = RULES.classic,
+  ) {
+    this.course = new Course(night, seed);
+    this.speed = night.speed[0];
+    this.hearts = rules.hearts;
+    this.updateAim();
+  }
+
+  get multiplier(): number {
+    return Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.combo / COMBO_STEP));
+  }
+
+  /** 0..1 along the night; endless nights stay at 0. */
+  get progress(): number {
+    return Number.isFinite(this.night.length) ? clamp(this.s / this.night.length, 0, 1) : 0;
+  }
+
+  drainEvents(): FlightEvent[] {
+    const { events } = this;
+    this.events = [];
+    return events;
+  }
+
+  step(controls: Controls, dt = STEP): void {
+    if (this.phase !== 'flying') return;
+    this.time += dt;
+    this.reload -= dt;
+    this.safe = Math.max(0, this.safe - dt);
+    this.comet = Math.max(0, this.comet - dt);
+    this.magnet = Math.max(0, this.magnet - dt);
+    this.fly(controls, dt);
+    this.updateAim();
+    if (controls.throwing || ((this.rules.autoThrow || this.comet > 0) && this.wellAimed())) this.throwPresent();
+    this.movePresents(dt);
+    this.passTargets();
+    this.collect(dt);
+    this.moveSnowballs(dt);
+    this.checkHazards();
+    this.course.forgetBefore(Math.floor(this.s / CHUNK) - 2);
+    if (this.phase === 'flying' && this.s >= this.night.length) {
+      this.phase = 'arrived';
+      this.events.push({ type: 'arrived' });
+    }
+  }
+
+  private fly(controls: Controls, dt: number): void {
+    const { night } = this;
+    const cruise = ramp(night.speed, difficulty(night, this.s));
+    // Right after a hit the sleigh loses pace, a comet makes it fly.
+    const pace = this.comet > 0 ? 1.7 : this.safe > 1 ? 0.7 : 1;
+    this.speed = damp(this.speed, cruise * pace, 3, dt);
+    this.s += this.speed * dt;
+    const { goal } = controls;
+    const wantX = goal ? clamp((goal.x - this.x) * 5.5, -SIDE_SPEED, SIDE_SPEED) : clamp(controls.x, -1, 1) * SIDE_SPEED;
+    const wantY = goal ? clamp((goal.y - this.y) * 5.5, -CLIMB_SPEED, CLIMB_SPEED) : clamp(controls.y, -1, 1) * CLIMB_SPEED;
+    this.vx = damp(this.vx, wantX, 9, dt);
+    this.vy = damp(this.vy, wantY, 9, dt);
+    this.x += (this.vx + this.gust) * dt;
+    this.y += this.vy * dt;
+    if (Math.abs(this.x) > HALF_WIDTH) {
+      this.x = clamp(this.x, -HALF_WIDTH, HALF_WIDTH);
+      this.vx = 0;
+    }
+    if (this.y < MIN_Y || this.y > MAX_Y) {
+      this.y = clamp(this.y, MIN_Y, MAX_Y);
+      this.vy = 0;
+    }
+  }
+
+  /** Side wind right now, metres per second. */
+  get gust(): number {
+    return this.night.wind * noise1(this.time * 0.35, 3);
+  }
+
+  private upcoming(): Target | null {
+    const houses = this.course.targetsUpTo(this.s + 250);
+    for (let i = this.nextTarget; i < houses.length; i++) {
+      const target = houses[i]!.target!;
+      if (!this.promised.has(target.id) && target.s > this.s + 6) return target;
+    }
+    return null;
+  }
+
+  private updateAim(): void {
+    const target = this.upcoming();
+    const y = target && target.s - this.s < 130 ? target.y : 7;
+    const fall = Math.sqrt((2 * Math.max(0.5, this.y - 0.6 - y)) / GRAVITY);
+    const s = this.s + (this.speed + THROW_SPEED) * fall;
+    const dx = target ? Math.abs(target.x - this.x) : Infinity;
+    const ds = target ? Math.abs(target.s - s) : Infinity;
+    // A comet is a gift: it throws by itself and is generous about the line.
+    const reach = this.comet > 0 ? { x: this.rules.reach.x * 2, s: this.rules.reach.s * 2 } : this.rules.reach;
+    const inside = (dx / reach.x) ** 2 + (ds / reach.s) ** 2 <= 1;
+    this.aim = {
+      x: this.x,
+      y,
+      s,
+      target: inside ? target : null,
+      perfect: inside && dx <= PERFECT.x && ds <= PERFECT.s,
+    };
+  }
+
+  /** For automatic throws: wait for the best moment, but do not let the chimney get away. */
+  private wellAimed(): boolean {
+    const { target, perfect, s } = this.aim;
+    return target !== null && (perfect || s >= target.s);
+  }
+
+  private throwPresent(): void {
+    if (this.reload > 0) return;
+    this.reload = RELOAD;
+    const { aim } = this;
+    const fallTime = (aim.s - this.s) / (this.speed + THROW_SPEED);
+    const present: Present = {
+      id: this.nextId++,
+      x: this.x,
+      y: this.y - 0.6,
+      s: this.s,
+      age: 0,
+      fallTime,
+      from: { x: this.x, y: this.y - 0.6, s: this.s },
+      // A good throw is guided the last bit into the chimney. A bad one falls to the ground.
+      to: aim.target ? { x: aim.target.x, y: aim.target.y, s: aim.target.s } : { x: aim.x, y: aim.y, s: aim.s },
+      target: aim.target,
+      perfect: aim.perfect,
+    };
+    if (aim.target) this.promised.add(aim.target.id);
+    this.presents.push(present);
+    this.events.push({ type: 'throw', present });
+  }
+
+  private movePresents(dt: number): void {
+    for (let i = this.presents.length - 1; i >= 0; i--) {
+      const present = this.presents[i]!;
+      const { from, to, fallTime } = present;
+      present.age += dt;
+      const t = present.age / fallTime;
+      present.x = from.x + (to.x - from.x) * t;
+      present.s = from.s + (to.s - from.s) * t;
+      present.y = from.y + (to.y - from.y) * t * t;
+      if (present.target ? t >= 1 : present.y <= 0.3) {
+        this.presents.splice(i, 1);
+        if (present.target) this.deliver(present.target, present.perfect);
+        else {
+          this.breakCombo();
+          this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s });
+        }
+      }
+    }
+  }
+
+  private deliver(target: Target, perfect: boolean): void {
+    const before = this.multiplier;
+    this.combo++;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.delivered++;
+    if (perfect) this.perfects++;
+    this.deliveredIds.add(target.id);
+    const points = (100 + (perfect ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
+    this.score += points;
+    this.events.push({ type: 'delivered', target, points, perfect, combo: this.combo });
+    if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier });
+  }
+
+  private breakCombo(): void {
+    if (this.multiplier > 1) this.events.push({ type: 'multiplier', value: 1 });
+    this.combo = 0;
+  }
+
+  private passTargets(): void {
+    const houses = this.course.targetsUpTo(this.s + 250);
+    for (let house = houses[this.nextTarget]; house && house.s < this.s; house = houses[this.nextTarget]) {
+      const target = house.target!;
+      this.nextTarget++;
+      this.passed++;
+      if (!this.promised.has(target.id)) {
+        this.breakCombo();
+        this.events.push({ type: 'passed', target });
+      }
+    }
+  }
+
+  private *nearby(): Generator<ReturnType<Course['chunk']>> {
+    const index = Math.floor(this.s / CHUNK);
+    yield this.course.chunk(Math.max(0, index - 1));
+    if (index > 0) yield this.course.chunk(index);
+    yield this.course.chunk(index + 1);
+  }
+
+  private collect(dt: number): void {
+    const pull = this.magnet > 0 || this.comet > 0;
+    for (const chunk of this.nearby()) {
+      for (const star of chunk.stars) {
+        if (this.takenStars.has(star.id) || Math.abs(star.s - this.s) > 20) continue;
+        const distance = Math.hypot(star.x - this.x, star.y - this.y, star.s - this.s);
+        if (pull && distance < 15) {
+          const rate = 1 - Math.exp(-9 * dt);
+          star.x += (this.x - star.x) * rate;
+          star.y += (this.y - star.y) * rate;
+          star.s += (this.s + 1 - star.s) * rate;
+        }
+        if (distance > 2.2) continue;
+        this.takenStars.add(star.id);
+        this.stars++;
+        this.score += 10;
+        this.starStreak = this.time - this.lastStarAt < 0.6 ? this.starStreak + 1 : 0;
+        this.lastStarAt = this.time;
+        this.events.push({ type: 'star', star, streak: this.starStreak });
+      }
+      for (const pickup of chunk.pickups) {
+        if (this.takenPickups.has(pickup.id)) continue;
+        if (Math.hypot(pickup.x - this.x, pickup.y - this.y, pickup.s - this.s) > 2.8) continue;
+        this.takenPickups.add(pickup.id);
+        this.events.push({ type: 'pickup', pickup, healed: this.use(pickup.kind) });
+      }
+    }
+  }
+
+  /** Returns true when cocoa gave a heart back. With full hearts it is worth points instead. */
+  private use(kind: PickupKind): boolean {
+    if (kind === 'magnet') this.magnet = MAGNET_TIME;
+    if (kind === 'comet') this.comet = COMET_TIME;
+    if (kind !== 'cocoa') return false;
+    if (this.hearts < this.rules.hearts) {
+      this.hearts++;
+      return true;
+    }
+    this.score += 150;
+    return false;
+  }
+
+  private moveSnowballs(dt: number): void {
+    for (let i = this.snowballs.length - 1; i >= 0; i--) {
+      const ball = this.snowballs[i]!;
+      ball.vy -= 9 * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.s += ball.vs * dt;
+      if (Math.hypot(ball.x - this.x, ball.y - this.y, ball.s - this.s) < BODY + 0.7) {
+        this.snowballs.splice(i, 1);
+        this.hit(ball);
+      } else if (ball.y < 0 || ball.s < this.s - 15) {
+        this.snowballs.splice(i, 1);
+      }
+    }
+  }
+
+  private checkHazards(): void {
+    for (const chunk of this.nearby()) {
+      for (const hazard of chunk.hazards) {
+        if (this.smashedHazards.has(hazard.id)) continue;
+        const ahead = hazard.s - this.s;
+        if (hazard.kind === 'snowman') this.maybeThrowSnowball(hazard, ahead);
+        if (Math.abs(ahead) > 6) {
+          if (ahead < -6 && this.closest.has(hazard.id)) this.rewardClose(hazard.id);
+          continue;
+        }
+        const distance = Math.min(...hazardShapes(hazard, this.time).map((shape) => distanceTo(shape, this.x, this.y, this.s))) - BODY;
+        if (distance > 0) {
+          this.closest.set(hazard.id, Math.min(distance, this.closest.get(hazard.id) ?? Infinity));
+        } else if (this.comet > 0) {
+          this.smashedHazards.add(hazard.id);
+          this.closest.delete(hazard.id);
+          this.score += 50;
+          this.events.push({ type: 'smashed', hazard });
+        } else {
+          this.closest.set(hazard.id, Infinity);
+          this.hit({ x: this.x, y: this.y, s: this.s });
+        }
+      }
+    }
+  }
+
+  private rewardClose(id: number): void {
+    const distance = this.closest.get(id)!;
+    this.closest.delete(id);
+    if (distance < 1.1 && this.safe === 0) {
+      this.score += 25;
+      this.events.push({ type: 'close', points: 25 });
+    }
+  }
+
+  private maybeThrowSnowball(hazard: Hazard, ahead: number): void {
+    if (ahead > 62 || ahead < 40 || this.thrown.has(hazard.id)) return;
+    this.thrown.add(hazard.id);
+    // Aims at where the sleigh will be if it does not turn.
+    const from = { x: hazard.x, y: 3.4, s: hazard.s };
+    const time = ahead / (this.speed + 16);
+    const ball: Snowball = {
+      id: this.nextId++,
+      ...from,
+      vx: (clamp(this.x + this.vx * 0.3, -HALF_WIDTH, HALF_WIDTH) - from.x) / time,
+      vy: (this.y - from.y) / time + 4.5 * time,
+      vs: -16,
+    };
+    this.snowballs.push(ball);
+    this.events.push({ type: 'snowball', ball, hazard });
+  }
+
+  private hit(at: { x: number; y: number; s: number }): void {
+    if (this.safe > 0 || this.comet > 0 || this.phase !== 'flying') return;
+    this.hits++;
+    this.hearts--;
+    this.safe = SAFE_TIME;
+    this.breakCombo();
+    this.events.push({ type: 'hit', hearts: this.hearts, x: at.x, y: at.y, s: at.s });
+    if (this.hearts <= 0) {
+      this.phase = 'lost';
+      this.events.push({ type: 'lost' });
+    }
+  }
+}
