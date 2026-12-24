@@ -5,7 +5,7 @@ import { crossing, type Aim, type Flight } from '../game/flight';
 import { WAGONS } from '../game/express';
 import { trackEnd } from '../game/track';
 import { geeseAt, geyserHeight, hazardPosition, jackHeight, planeAt, thunderAt } from '../game/hazards';
-import { landAt, type HazardKind } from '../game/nights';
+import { landAt, type HazardKind, type Land } from '../game/nights';
 import { Builder } from './builder';
 import { LANDS } from './lands';
 import { BEND_GLSL, shared, solidMaterial, plainMaterial } from './materials';
@@ -69,12 +69,12 @@ const beamMaterial = (): THREE.ShaderMaterial =>
 /** Ring that shows where a present would land. Drawn over everything, so the reindeer never hide it. */
 const aimMaterial = (): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({
-    uniforms: { uBend: shared.bend, uTime: shared.time, uColor: { value: new THREE.Color() }, uLock: { value: 0 } },
+    uniforms: { uBend: shared.bend, uTime: shared.time, uColor: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() }, uLock: { value: 0 } },
     vertexShader: `varying vec2 vUv;\n${BEND_GLSL}\nvoid main() { vUv = uv; gl_Position = projectionMatrix * bendView(modelViewMatrix * vec4(position, 1.0)); }`,
     fragmentShader: /* glsl */ `
       varying vec2 vUv;
       uniform float uTime, uLock;
-      uniform vec3 uColor;
+      uniform vec3 uColor, uEdge;
       void main() {
         vec2 p = vUv * 2.0 - 1.0;
         float d = length(p);
@@ -82,13 +82,14 @@ const aimMaterial = (): THREE.ShaderMaterial =>
         float dashes = mix(smoothstep(-0.1, 0.1, sin(angle * 6.0)), 1.0, uLock);
         float ring = smoothstep(0.115, 0.075, abs(d - 0.82)) * dashes;
         float dot = smoothstep(0.2, 0.15, d);
-        // A dark edge keeps it readable on snow.
-        float dark = max(smoothstep(0.19, 0.08, abs(d - 0.82)) * dashes, smoothstep(0.3, 0.15, d)) * 0.6;
+        // An edge all around keeps it readable on every ground.
+        float around = mix(smoothstep(-0.55, -0.2, sin(angle * 6.0)), 1.0, uLock);
+        float edge = max(smoothstep(0.18, 0.11, abs(d - 0.82)) * around, smoothstep(0.34, 0.22, d)) * 0.8;
         // On target the ring also gets a cross, so the change does not depend on colour.
         float cross = uLock * smoothstep(0.06, 0.03, min(abs(p.x), abs(p.y))) * step(0.3, d) * step(d, 0.72);
         float alpha = max(max(ring, dot), cross) + smoothstep(0.9, 0.0, d) * 0.16;
-        float cover = max(alpha, dark) * step(d, 1.0);
-        gl_FragColor = vec4(mix(vec3(0.02, 0.04, 0.16), uColor, clamp(alpha / max(cover, 0.001), 0.0, 1.0)), cover);
+        float cover = max(alpha, edge) * step(d, 1.0);
+        gl_FragColor = vec4(mix(uEdge, uColor, clamp(alpha / max(cover, 0.001), 0.0, 1.0)), cover);
       }`,
     transparent: true,
     depthTest: false,
@@ -128,6 +129,9 @@ const GOLD = new THREE.Color('#ffc53a');
 /** Light over the open cars of the express. */
 const EXPRESS = new THREE.Color('#59c8ff');
 const WHITE = new THREE.Color('#ffffff');
+const INK = new THREE.Color(0.02, 0.04, 0.16);
+/** Lands with a ground as bright as the ring. */
+const BRIGHT: ReadonlySet<Land> = new Set(['clouds', 'candy', 'pole']);
 
 class Pool<T extends THREE.Object3D> {
   private readonly items: T[] = [];
@@ -279,7 +283,10 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
         mesh.rotation.z = Math.sin(time * 1.4 + wreath.id) * 0.08;
         mesh.scale.setScalar(ahead < 0 ? 1 - ahead * 0.08 : 1);
       }
-      for (const pickup of chunk.pickups.filter(inside)) if (!flight.takenPickups.has(pickup.id)) this.placePickup(pickup, time);
+      for (const pickup of chunk.pickups.filter(inside)) {
+        // A comet right in front of the camera of the workshop would turn the whole picture white.
+        if (!flight.takenPickups.has(pickup.id) && !(closeUp && pickup.s - flight.s < 40)) this.placePickup(pickup, time);
+      }
     }
     this.stars.count = count;
     this.stars.instanceMatrix.needsUpdate = true;
@@ -321,7 +328,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
       }
     }
     pools.forEach((pool) => pool.end());
-    this.placeAim(flight.aim, dt, showAim && flight.phase === 'flying');
+    this.placeAim(flight.aim, dt, showAim && flight.phase === 'flying', BRIGHT.has(landAt(flight.night, flight.s).land));
   }
 
   dispose(): void {
@@ -442,7 +449,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     gift.scale.setScalar((target.gold ? 1.5 : 1.15) * (good ? 1.2 : 1));
   }
 
-  private placeAim(aim: Aim, dt: number, visible: boolean): void {
+  private placeAim(aim: Aim, dt: number, visible: boolean, bright: boolean): void {
     this.ring.visible = visible;
     if (!visible) return;
     this.lock += ((aim.target || aim.giant || aim.wagon !== null ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
@@ -452,7 +459,10 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     this.ring.scale.setScalar(1.05 - this.lock * 0.22 + (aim.perfect ? Math.sin(shared.time.value * 20) * 0.05 : 0));
     const { uniforms } = this.ring.material;
     uniforms.uLock!.value = this.lock;
-    (uniforms.uColor!.value as THREE.Color).lerpColors(WHITE, GREEN, this.lock);
+    // On clouds and cream in the sun nobody sees white: there the ring is dark and its edge is white.
+    const [ring, edge] = bright ? [INK, WHITE] : [WHITE, INK];
+    (uniforms.uColor!.value as THREE.Color).lerpColors(ring, GREEN, this.lock);
+    (uniforms.uEdge!.value as THREE.Color).lerpColors(edge, INK, this.lock);
   }
 }
 

@@ -156,16 +156,19 @@ export class Train {
   }
 }
 
-/** A snowy hill with a stone gate. */
+/** A snowy hill with a stone gate. The hill begins behind the gate, otherwise its snow would fill the opening. */
 const tunnel = (b: Builder, s: number): void => {
   const x = trackX(s);
   const y = trackY(s);
-  b.ball(8, { paint: SNOW, at: [x + 0.5, y - 0.6, -s - 8], scale: [1.25, 0.95, 1.1] }, 24);
-  b.ball(5, { paint: SNOW, at: [x + 8, y - 0.8, -s - 9], scale: [1.2, 0.8, 1.2] }, 18);
-  for (const side of [-1, 1]) b.box(0.9, 3.4, 3, { paint: '#7a7f9c', at: [x + side * 2.3, y + 1.6, -s - 1.2], snow: 0 });
+  const dark = { paint: '#070b1c', snow: 0, glow: 0.01 } as const;
+  b.ball(8, { paint: SNOW, at: [x + 3.2, y - 0.6, -s - 11.4], scale: [1.15, 0.98, 1.1] }, 24);
+  b.ball(5, { paint: SNOW, at: [x + 10, y - 0.8, -s - 11], scale: [1.2, 0.8, 1.2] }, 18);
+  // The tube between the gate and the hill, with snow on its back.
+  b.add(new THREE.CylinderGeometry(2.6, 2.6, 7, 18), { paint: '#8d93b2', at: [x, y + 3.1, -s - 4], turn: [Math.PI / 2, 0, 0], snow: 0.9 });
+  for (const side of [-1, 1]) b.box(0.9, 3.4, 7, { paint: '#7a7f9c', at: [x + side * 2.3, y + 1.6, -s - 3.2], snow: 0 });
   b.add(new THREE.TorusGeometry(2.3, 0.5, 6, 16, Math.PI), { paint: '#8d93b2', at: [x, y + 3.2, -s + 0.2], snow: 0.9 });
-  b.add(new THREE.CylinderGeometry(2.25, 2.25, 0.2, 18), { paint: '#070b1c', at: [x, y + 3.1, -s - 0.6], turn: [Math.PI / 2, 0, 0], snow: 0, glow: 0.01 });
-  b.box(4.2, 3.4, 0.2, { paint: '#070b1c', at: [x, y + 1.5, -s - 0.6], snow: 0, glow: 0.01 });
+  b.add(new THREE.CylinderGeometry(2.25, 2.25, 0.2, 18), { ...dark, at: [x, y + 3.1, -s - 0.35], turn: [Math.PI / 2, 0, 0] });
+  b.box(4.2, 3.4, 0.2, { ...dark, at: [x, y + 1.5, -s - 0.35] });
   b.lights(Array.from({ length: 9 }, (_, i) => [x + Math.cos((i / 8) * Math.PI) * 2.9, y + 3.2 + Math.sin((i / 8) * Math.PI) * 2.9, -s + 0.6] as const), 15, FAIRY, 0.15);
   star(b, [x, y + 6.9, -s + 0.3], 0.6);
 };
