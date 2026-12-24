@@ -22,11 +22,11 @@ const scale = ([start, end]: Night['gap'], by: number): Night['gap'] => [start *
 export const TWISTS: readonly Twist[] = [
   { name: 'Golden night', text: 'Every chimney is a golden one.', change: () => ({ golds: 1 }) },
   { name: 'Comet rain', text: 'Comets are falling all over the valley.', change: () => ({ pickupChance: 0.85, pickups: { comet: 1 } }) },
-  { name: 'Snowball fight', text: 'Every snowman is up and has good aim.', change: ({ hazardGap }) => ({ hazards: { snowman: 1 }, hazardGap: scale(hazardGap, 0.85) }) },
+  { name: 'Snowball fight', text: 'Every snowman is up and has good aim.', change: ({ hazardGap }) => ({ hazards: { snowman: 3, cloud: 1 }, hazardGap: scale(hazardGap, 1.6) }) },
   { name: 'Flying start', text: 'The reindeer have had too much sugar.', change: ({ speed, gap, hazardGap }) => ({ speed: scale(speed, 1.18), gap: scale(gap, 1.12), hazardGap: scale(hazardGap, 1.25) }) },
   { name: 'Strong wind', text: 'Hold on to your hat and steer against it.', change: () => ({ wind: 6 }) },
   { name: 'Busy night', text: 'Everybody has written a letter: more chimneys, close together.', change: ({ gap, hazardGap }) => ({ gap: scale(gap, 0.8), hazardGap: scale(hazardGap, 1.5) }) },
-  { name: 'Hot cocoa for all', text: 'Cocoa everywhere, and you will need it.', change: ({ hazardGap }) => ({ pickupChance: 0.8, pickups: { cocoa: 1 }, hazardGap: scale(hazardGap, 0.75) }) },
+  { name: 'Hot cocoa for all', text: 'Cocoa everywhere, and you will need it.', change: ({ hazardGap }) => ({ pickupChance: 0.8, pickups: { cocoa: 1 }, hazardGap: scale(hazardGap, 0.85) }) },
 ];
 
 const number = (day: string): number => Math.round(Date.UTC(...(day.split('-').map((part, i) => Number(part) - (i === 1 ? 1 : 0)) as [number, number, number])) / 86_400_000);
@@ -53,11 +53,15 @@ export interface DailyRecord {
   streak: number;
 }
 
+/** Flown on the other side of the date line, before a journey to the west. Further ahead only a wrong clock can be. */
+const isTomorrow = ({ day }: DailyRecord, today: string): boolean => dayBefore(day) === today;
+
 /** Days in a row up to today, or up to yesterday while today is still open. */
 export const streakOn = (record: DailyRecord | null, today: string): number =>
-  record && (record.day === today || record.day === dayBefore(today)) ? record.streak : 0;
+  record && (record.day === today || record.day === dayBefore(today) || isTomorrow(record, today)) ? record.streak : 0;
 
 export const recordDaily = (before: DailyRecord | null, today: string, { score, rating }: Pick<DailyRecord, 'score' | 'rating'>): DailyRecord => {
+  if (before && isTomorrow(before, today)) return before;
   if (before?.day === today) return { ...before, score: Math.max(before.score, score), rating: Math.max(before.rating, rating) as DailyRecord['rating'] };
   return { day: today, score, rating, streak: streakOn(before, today) + 1 };
 };

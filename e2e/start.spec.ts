@@ -247,6 +247,17 @@ test("today's flight counts the days in a row", async ({ page }) => {
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).daily.day)).toBe('2026-12-24');
   await page.getByRole('button', { name: 'Journey' }).click();
   await expect(page.getByText('5 days in a row')).toBeVisible();
+  // A better one on the same day.
+  await page.evaluate(() =>
+    localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"daily":{"day":"2026-12-25","score":5,"rating":1,"streak":6}}'),
+  );
+  await page.reload();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('daily');
+    window.sleigh.skip(120);
+  });
+  await expect(page.getByText('Your best flight today!')).toBeVisible();
 });
 
 test('a postcard can be signed and saved', async ({ page }) => {
