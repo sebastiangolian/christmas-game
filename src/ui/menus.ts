@@ -99,7 +99,7 @@ export class Menus {
         <header>
           <button type="button" class="round" data-action="title" aria-label="Back to the title">${icons.back}</button>
           <h2 id="map-title">The journey</h2>
-          <button type="button" data-action="workshop">${icons.sleigh} Workshop</button>
+          <button type="button" data-action="workshop">${icons.sleigh}<span class="label">Workshop</span></button>
           <p class="stars-total">${icons.star}<b>${stars}</b>/${NIGHTS.length * 3}<span class="sr">stars</span></p>
         </header>
         <ol class="cards">${cards.join('')}</ol>
@@ -123,7 +123,7 @@ export class Menus {
           <button type="button" class="round" data-action="map" aria-label="Back to the journey">${icons.back}</button>
           <h2 id="panel-title">Santa's workshop</h2>
         </header>
-        <p>You have ${totalStars(progress)} of ${NIGHTS.length * 3} stars. New sleighs come with every few.</p>
+        <p>You have ${totalStars(progress)} of ${NIGHTS.length * 3} stars. More stars bring more sleighs.</p>
         <ul class="sleighs">${items.join('')}</ul>
       </section>`);
   }

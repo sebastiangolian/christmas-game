@@ -18,3 +18,8 @@ try {
       <p>This game needs WebGL 2, and this browser could not start it. Try a current version of Chrome, Firefox, Safari or Edge with hardware acceleration switched on.</p>
     </main>`;
 }
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // Offline play is a bonus; without it the game works all the same.
+  navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+}

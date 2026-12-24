@@ -68,6 +68,8 @@ export class Stage {
   private hurry = 0;
   /** In the workshop the camera looks at the sleigh from the side. */
   portrait = false;
+  /** No shaking, leaning or speed blur. */
+  still = false;
   private closeness = 0;
   private readonly lamp = new THREE.PointLight('#fff0dc', 0, 40, 1.2);
   private shake = 0;
@@ -279,7 +281,7 @@ export class Stage {
     this.sky.shift(this.camera.position.x);
     this.moveMoonlight(flight);
     this.hurry = damp(this.hurry, flight.comet > 0 && flight.phase === 'flying' ? 1 : 0, 5, dt);
-    if (this.post) this.post.render(this.hurry);
+    if (this.post) this.post.render(this.still ? 0 : this.hurry);
     else this.renderer.render(this.scene, this.camera);
   }
 
@@ -301,14 +303,14 @@ export class Stage {
     const back = 12.5 + upright * 5 - boost * 1.5;
     this.eye.z = -flight.s + back;
     this.shake = Math.max(0, this.shake - dt * 2.4);
-    const rattle = this.shake * this.shake * 0.8;
+    const rattle = this.still ? 0 : this.shake * this.shake * 0.8;
     this.camera.position.set(
       this.eye.x + Math.sin(time * 61) * rattle,
       this.eye.y + Math.sin(time * 73) * rattle,
       this.eye.z,
     );
     this.look.set(flight.x * 0.62, this.eye.y - 13, -flight.s - 26);
-    this.camera.up.set(Math.sin(-clamp(flight.vx / 19, -1, 1) * 0.045), 1, 0);
+    this.camera.up.set(this.still ? 0 : Math.sin(-clamp(flight.vx / 19, -1, 1) * 0.045), 1, 0);
     if (this.finale?.running) {
       // Glide to a place from where the whole tree is visible.
       this.farewell = Math.min(1, this.farewell + dt / 3.2);

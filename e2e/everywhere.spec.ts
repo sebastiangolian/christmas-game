@@ -1,0 +1,135 @@
+import AxeBuilder from '@axe-core/playwright';
+import { devices, expect, test, type Page } from '@playwright/test';
+
+const SAVED = '{"nights":{"hollow":{"rating":3,"score":900},"pines":{"rating":3,"score":900}},"distance":1200}';
+
+const open = async (page: Page, saved = ''): Promise<void> => {
+  await page.addInitScript((value) => value && localStorage.setItem('starlight-sleigh', value), saved);
+  await page.goto('/?test&quality=minimal');
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+};
+
+const problems = async (page: Page) => {
+  // The scene behind the text changes all the time, so contrast is checked by eye on screenshots.
+  const { violations } = await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze();
+  return violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(' ')}`);
+};
+
+test('no accessibility problems on any panel', async ({ page }) => {
+  await open(page, SAVED);
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  expect(await problems(page)).toEqual([]);
+  await page.evaluate(() => window.sleigh.start('hollow'));
+  expect(await problems(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  expect(await problems(page)).toEqual([]);
+});
+
+test('arrow keys move through the map', async ({ page }) => {
+  await open(page, SAVED);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /Frozen Harbour/ })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('button', { name: /Whispering Pines/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button', { name: /Endless Night/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeFocused();
+});
+
+test('a gamepad starts, steers, throws and pauses', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+    Object.assign(window, { pad });
+    navigator.getGamepads = () => [pad as unknown as Gamepad];
+  });
+  const hold = (button: number, on: boolean) =>
+    page.evaluate(([index, pressed]) => {
+      (window as unknown as { pad: { buttons: { pressed: boolean }[] } }).pad.buttons[index as number]!.pressed = pressed as boolean;
+      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, [button, on] as const);
+  const press = async (button: number) => {
+    await hold(button, true);
+    await hold(button, false);
+  };
+  await press(0);
+  await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
+  await hold(14, true);
+  await expect.poll(() => page.evaluate(() => window.sleigh.flight.x)).toBeLessThan(-3);
+  await hold(14, false);
+  await press(0);
+  await expect.poll(() => page.evaluate(() => window.sleigh.flight.presents.length)).toBe(1);
+  await press(9);
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  await press(9);
+  await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
+});
+
+test('plays without a network after the first visit', async ({ page, context }) => {
+  await open(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // The worker takes over open pages when it is ready.
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect.poll(() => page.evaluate(() => window.sleigh.flight.s)).toBeGreaterThan(1);
+});
+
+for (const [name, viewport] of [
+  ['upright', { width: 360, height: 640 }],
+  ['on its side', { width: 740, height: 360 }],
+] as const) {
+  test.describe(`a phone ${name}`, () => {
+    const { defaultBrowserType: _, ...phone } = devices['Pixel 7'];
+    test.use({ ...phone, viewport });
+
+    test('steers with a drag and throws with a tap', async ({ page }) => {
+      await open(page);
+      await page.getByRole('button', { name: 'Start flying' }).tap();
+      const touch = await page.context().newCDPSession(page);
+      const at = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await at('touchStart', 150, 250);
+      for (let x = 150; x <= 250; x += 10) await at('touchMove', x, 250);
+      await expect.poll(() => page.evaluate(() => window.sleigh.flight.x)).toBeGreaterThan(6);
+      await at('touchEnd', 250, 250);
+      expect(await page.evaluate(() => window.sleigh.flight.presents.length)).toBe(0);
+      await page.getByRole('button', { name: 'Throw a present' }).tap();
+      await expect.poll(() => page.evaluate(() => window.sleigh.flight.presents.length)).toBe(1);
+    });
+
+    test('shows every panel without cutting anything off', async ({ page }) => {
+      await open(page, SAVED);
+      const cut = () =>
+        page.evaluate(() => {
+          const menus = document.querySelector('.menus')!;
+          return {
+            wide: menus.scrollWidth - menus.clientWidth,
+            // Content above the start of a scroll area can never be reached.
+            above: Math.min(0, ...[...menus.children].map((child) => child.getBoundingClientRect().top + menus.scrollTop)),
+          };
+        });
+      await page.getByRole('button', { name: 'Start flying' }).tap();
+      expect(await cut()).toEqual({ wide: 0, above: 0 });
+      await page.getByRole('button', { name: 'Workshop' }).tap();
+      expect(await cut()).toEqual({ wide: 0, above: 0 });
+      await page.evaluate(() => {
+        window.sleigh.auto = true;
+        window.sleigh.start('harbour');
+        window.sleigh.pause();
+      });
+      expect(await cut()).toEqual({ wide: 0, above: 0 });
+      await page.evaluate(() => {
+        window.sleigh.resume();
+        window.sleigh.skip(120);
+      });
+      await expect(page.getByRole('button', { name: 'Next night' })).toBeInViewport();
+      expect(await cut()).toEqual({ wide: 0, above: 0 });
+    });
+  });
+}

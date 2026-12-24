@@ -6,7 +6,7 @@ import { icons } from './icons';
 const HINTS: Record<Device, { steer: string; throw: string }> = {
   keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present' },
   mouse: { steer: 'Move the mouse to steer', throw: 'Click to throw a present' },
-  touch: { steer: 'Drag anywhere to steer', throw: 'Tap or press the button to throw' },
+  touch: { steer: 'Drag anywhere to steer', throw: 'Tap to throw' },
   pad: { steer: 'The left stick steers', throw: 'Press A to throw a present' },
 };
 
@@ -25,6 +25,8 @@ export class Hud {
     onThrow: () => void,
   ) {
     this.element.className = 'hud';
+    this.element.setAttribute('role', 'region');
+    this.element.setAttribute('aria-label', 'Flight');
     this.element.innerHTML = `
       <div class="hud-left">
         <div class="hearts" data-slot="hearts" role="img"></div>

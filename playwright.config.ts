@@ -14,6 +14,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     viewport: { width: 960, height: 540 },
+    actionTimeout: process.env.CI ? 25_000 : 5_000,
     screenshot: 'only-on-failure',
     launchOptions: {
       // CI has no GPU: WebGL runs on the software renderer there.

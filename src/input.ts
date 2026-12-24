@@ -44,6 +44,8 @@ export class Input {
     this.goal = null;
     this.drag = null;
     this.wantsThrow = false;
+    // The press that started the flight is not a throw.
+    this.padThrow = true;
   }
 
   throwNow(): void {
