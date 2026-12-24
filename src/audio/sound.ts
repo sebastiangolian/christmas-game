@@ -159,6 +159,16 @@ export class Sound {
     [0, 7, 12].forEach((step, i) => this.bell(at + i * 0.05, 69 + n * 4 + step, 0.28, 1.2, this.effects));
   }
 
+  /** The Christmas express: one short and one long call. */
+  whistle(): void {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    for (const [at, length] of [[0, 0.28], [0.42, 0.95]] as const) {
+      for (const pitch of [70, 74, 77]) this.tone(now + at, frequency(pitch) * 0.985, 0.055, length, 'triangle', frequency(pitch));
+      this.hiss(now + at, length, 2600, 2100, 0.07);
+    }
+  }
+
   click(): void {
     if (this.context) this.bell(this.context.currentTime, 84, 0.1, 0.25, this.effects);
   }

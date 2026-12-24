@@ -8,6 +8,7 @@ import { buildHouse, houseLooks } from './models/houses';
 import { buildProp } from './models/props';
 import { glowPoints, smokePoints, type Glow } from './points';
 import { decorate, groundHeight } from './scenery';
+import { trackShape } from './train';
 import type { Quality } from './stage';
 
 const GROUND_X = [-120, -96, -78, -64, -52, -43, -36, -30, -25, -21, -17, -12, -7, -3, 0, 3, 7, 12, 17, 21, 25, 30, 36, 43, 52, 64, 78, 96, 120];
@@ -106,6 +107,13 @@ export class World {
     const { land } = landAt(night, index * CHUNK);
     const group = new THREE.Group();
     group.add(this.buildGround(index));
+    const rails = index < 0 ? null : trackShape(night, index * CHUNK, CHUNK);
+    if (rails) {
+      const mesh = new THREE.Mesh(rails, this.solid);
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      group.add(mesh);
+    }
     const chunk = course.chunk(index);
     const { detail } = this.quality;
     const { props, houses } = detail ? decorate(night, course.seed, chunk) : { props: [], houses: [] };

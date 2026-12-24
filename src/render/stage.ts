@@ -13,6 +13,7 @@ import { Post } from './post';
 import { Sky } from './sky';
 import { SleighView } from './sleighView';
 import { Snowfall } from './snowfall';
+import { Train } from './train';
 import { World } from './world';
 
 const SKY_LIGHT = new THREE.Vector3(-0.55, 1, 0.5).normalize();
@@ -58,6 +59,7 @@ export class Stage {
   private flight: Flight | null = null;
   private finale: Finale | null = null;
   private giant: GiantView | null = null;
+  private train: Train | null = null;
   private landKey = '';
   private landLook: LandLook | null = null;
   /** 0 the weather of the land, 1 a clear morning. */
@@ -69,6 +71,8 @@ export class Stage {
   private hurry = 0;
   /** In the workshop the camera looks at the sleigh from the side. */
   portrait = false;
+  /** Called when the train greets the sleigh. */
+  onWhistle: () => void = () => undefined;
   /** No shaking, leaning or speed blur. */
   still = false;
   private closeness = 0;
@@ -143,6 +147,9 @@ export class Stage {
       this.finale = new Finale(this.treeGlow);
       this.scene.add(this.finale.group);
     }
+    this.train?.dispose();
+    this.train = this.quality.detail && !flight.night.lands ? new Train(flight.night) : null;
+    if (this.train) this.scene.add(this.train.group);
     this.giant?.dispose();
     this.giant = null;
     if (flight.night.giantAt) {
@@ -296,6 +303,7 @@ export class Stage {
       finale?.running ? finale.sleigh(flight, flight.speed) : { x: flight.x, y: flight.y, z: -flight.s, vx: flight.vx, vy: flight.vy, speed: flight.speed },
       time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying', flight.comet > 0,
     );
+    if (this.train?.update(flight.s, flight.night.speed[0], dt, this.sparks)) this.onWhistle();
     this.playFountains(dt);
     this.sparks.update(dt);
     this.moveCamera(flight, time, dt);
@@ -312,6 +320,7 @@ export class Stage {
     this.world?.dispose();
     this.finale?.dispose();
     this.giant?.dispose();
+    this.train?.dispose();
     this.post?.dispose();
     this.actors.dispose();
     this.sleigh.dispose();

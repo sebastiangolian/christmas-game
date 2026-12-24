@@ -93,6 +93,7 @@ Each step was one pull request that left the game working.
 9. Phones, gamepads, offline play, accessibility
 10. Balance with simulated players, README with pictures
 11. Polish: no stutter at the finale, smooth on every display, clearer ring, wreaths to fly through
+12. Life: people, skaters, carousels, windmills, a ferris wheel and the Christmas express
 
 ## Done means
 
