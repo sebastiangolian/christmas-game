@@ -27,6 +27,7 @@ export class Hud {
   private readonly floats: HTMLElement[] = [];
   private readonly spoken: HTMLElement;
   private readonly words: string[] = [];
+  private knowsHow = false;
   private readonly post: HTMLElement;
   private score = 0;
   /** Has thrown a present into the train before. */
@@ -76,7 +77,8 @@ export class Hud {
   }
 
   /** `wishes`: letters to show for the first moments. */
-  reset(wishes: readonly Wish[] = []): void {
+  reset(wishes: readonly Wish[] = [], knowsHow = false): void {
+    this.knowsHow = knowsHow;
     this.shown.clear();
     this.expressHint = 0;
     this.score = 0;
@@ -124,7 +126,7 @@ export class Hud {
       this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m`);
     }
     this.element.classList.toggle('is-endless', !Number.isFinite(flight.night.length));
-    this.set('combo', flight.combo > 1 ? `<b>x${flight.multiplier}</b><span>${flight.combo} in a row</span>` : '');
+    this.set('combo', flight.combo > 1 ? `${flight.multiplier > 1 ? `<b>x${flight.multiplier}</b>` : ''}<span>${flight.combo} in a row</span>` : '');
     const { giant } = flight;
     this.set('giant', giant && !giant.warm ? `<span class="giant-name">Snow Giant</span><span class="warmth" role="img" aria-label="His heart: ${giant.warmth} of ${HEART_SIZE}">${Array.from({ length: HEART_SIZE }, (_, i) => `<i class="${i < giant.warmth ? 'on' : ''}"></i>`).join('')}</span>` : '');
     this.element.classList.toggle('is-giant', giant !== null && !giant.warm);
@@ -188,8 +190,8 @@ export class Hud {
       this.expressHint += dt;
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
-    // Whoever has opened Endless Night knows how to throw.
-    if (flight.delivered > 1 || !Number.isFinite(flight.night.length) || flight.phase !== 'flying') return '';
+    // Whoever has finished the first night knows how to throw.
+    if (this.knowsHow || flight.delivered > 1 || flight.phase !== 'flying') return '';
     const hints = HINTS[device];
     if (flight.s < 75) return hints.steer;
     if (flight.rules.autoThrow) return 'Fly over the glowing chimneys';

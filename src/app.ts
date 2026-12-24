@@ -83,7 +83,10 @@ export class Game {
     // Another window took the keyboard, so nobody steers the sleigh.
     window.addEventListener('blur', () => this.pause());
     window.addEventListener('gamepaddisconnected', () => this.input.device === 'pad' && this.pause());
-    window.addEventListener('resize', () => this.stage.resize());
+    window.addEventListener('resize', () => {
+      this.stage.resize();
+      this.frameSleigh();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
       // Whoever closes the game while the tree lights up keeps the night: the result is what saves it.
@@ -122,7 +125,7 @@ export class Game {
     this.stage.show(this.flight);
     this.before = structuredClone(this.saved.nights);
     // New players have enough to read on their first night.
-    this.hud.reset(this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : []);
+    this.hud.reset(this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0);
     if (night.id === 'daily') this.hud.announce(today.twist.name, today.twist.text);
     this.input.reset();
     this.enter('flying');
@@ -291,7 +294,6 @@ export class Game {
     void this.keepAwake(state === 'flying');
     this.sound.hush(state === 'paused');
     hud.element.hidden = this.idle || state === 'result';
-    this.stage.portrait = state === 'workshop' || state === 'stable';
     document.body.dataset.state = state;
     if (state === 'title') {
       menus.title(this.saved.settings);
@@ -338,6 +340,13 @@ export class Game {
       });
       for (let n = 1; n <= result.rating; n++) this.sound.award(n);
     } else menus.hide();
+    this.frameSleigh();
+  }
+
+  /** In the workshop the camera looks closely at the sleigh, in the part of the window that is free. */
+  private frameSleigh(): void {
+    const { state, menus, stage } = this;
+    stage.portrait = state === 'workshop' || state === 'stable' ? { ...menus.freeArea(), team: state === 'stable' } : null;
   }
 
   /** Only flights that reach the tree count for the day. */
@@ -391,6 +400,7 @@ export class Game {
   private readPadMenu(): void {
     const { move, press, back, start } = this.padMenu.read();
     if (press || back || start) this.sound.unlock();
+    if (press) this.menus.pressed();
     if (this.state === 'flying') {
       if (start) this.pause();
       return;

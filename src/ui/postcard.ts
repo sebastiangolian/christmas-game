@@ -144,11 +144,11 @@ export const drawCard = (photo: CanvasImageSource, card: Card): HTMLCanvasElemen
   paint.textBaseline = 'alphabetic';
   paint.fillStyle = '#b3202f';
   fit(paint, card.greeting, (size) => `700 ${size}px ${DISPLAY}`, 96, 960);
-  paint.fillText(card.greeting, MARGIN + 6, below + 100);
+  paint.fillText(card.greeting, MARGIN + 6, below + 90);
   paint.fillStyle = '#3a3040';
   const presents = `${card.delivered} ${card.delivered === 1 ? 'present' : 'presents'} delivered ${card.place}`;
   fit(paint, presents, (size) => `500 ${size}px ${TEXT}`, 32, 960);
-  paint.fillText(presents, MARGIN + 8, below + (card.from ? 148 : 160));
+  paint.fillText(presents, MARGIN + 8, below + (card.from ? 152 : 160));
   if (card.from) {
     fit(paint, `From ${card.from}`, (size) => `italic 600 ${size}px ${DISPLAY}`, 38, 960);
     paint.fillText(`From ${card.from}`, MARGIN + 8, below + 194);

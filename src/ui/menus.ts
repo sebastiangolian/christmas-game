@@ -78,20 +78,53 @@ const tabs = (open: 'workshop' | 'stable'): string => `
     .map(([action, label]) => `<button type="button" data-action="${action}" ${action === open ? 'aria-current="true"' : ''}>${label}</button>`)
     .join('')}</div>`;
 
+/** Milliseconds without a press until the result listens, and the longest it waits for them. */
+const QUIET = 700;
+const PATIENCE = 3000;
+
 /** The panels over the scene. One is open at a time. */
 export class Menus {
   readonly element = document.createElement('div');
+  private quiet: { since: number; last: number } | null = null;
 
   constructor(onAction: (action: Action, id?: string) => void, onName: (name: string) => void) {
     this.element.className = 'menus';
     this.element.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
-      if (button) onAction(button.dataset.action as Action, button.dataset.id);
+      if (button && !this.quiet) onAction(button.dataset.action as Action, button.dataset.id);
     });
     this.element.addEventListener('input', (event) => onName((event.target as HTMLInputElement).value));
+    for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.pressed(), { capture: true });
+  }
+
+  /** Something was pressed, on a gamepad too. */
+  pressed(): void {
+    if (this.quiet) this.quiet.last = performance.now();
+  }
+
+  /**
+   * The result comes while many players are still throwing. Its buttons wait until the hands are quiet,
+   * otherwise a throw would start the next night before anybody has seen the result.
+   */
+  private waitForQuiet(): void {
+    const now = performance.now();
+    const quiet = { since: now, last: now };
+    this.quiet = quiet;
+    const buttons = [...this.element.querySelectorAll('button')];
+    for (const button of buttons) button.setAttribute('aria-disabled', 'true');
+    const look = () => {
+      if (this.quiet !== quiet) return;
+      const time = performance.now();
+      if (time - quiet.last < QUIET && time - quiet.since < PATIENCE) return void setTimeout(look, 60);
+      this.quiet = null;
+      for (const button of buttons) button.removeAttribute('aria-disabled');
+      this.focusFirst();
+    };
+    look();
   }
 
   hide(): void {
+    this.quiet = null;
     this.element.innerHTML = '';
     this.element.dataset.open = '';
   }
@@ -180,7 +213,7 @@ export class Menus {
           <h2 id="panel-title">Santa's workshop</h2>
         </header>
         ${tabs('workshop')}
-        <p>You have ${totalStars(progress)} of ${NIGHTS.length * 3} stars. More stars bring more sleighs.</p>
+        <p>${totalStars(progress) === NIGHTS.length * 3 ? `You have all ${NIGHTS.length * 3} stars. Santa is proud of you!` : `You have ${totalStars(progress)} of ${NIGHTS.length * 3} stars. More stars bring more sleighs.`}</p>
         <ul class="sleighs">${items.join('')}</ul>
       </section>`);
   }
@@ -201,7 +234,7 @@ export class Menus {
           <h2 id="panel-title">Santa's workshop</h2>
         </header>
         ${tabs('stable')}
-        <p>You have granted ${totalWishes(progress)} of ${WISH_COUNT} wishes. Every night has letters from three children.</p>
+        <p>${totalWishes(progress) === WISH_COUNT ? `You have granted all ${WISH_COUNT} wishes. No child was forgotten!` : `You have granted ${totalWishes(progress)} of ${WISH_COUNT} wishes. Every night has letters from three children.`}</p>
         <ul class="sleighs">${items.join('')}</ul>
       </section>`);
   }
@@ -276,11 +309,21 @@ export class Menus {
           ${details.postcard ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">Postcard</span></button>` : ''}
         </div>
       </section>`);
+    this.waitForQuiet();
+  }
+
+  /** Where the scene can be seen beside or above the panel, in shares of the window. */
+  freeArea(): { x: number; y: number; width: number; height: number } {
+    const box = this.element.querySelector('.panel')?.getBoundingClientRect();
+    const { innerWidth: width, innerHeight: height } = window;
+    if (!box) return { x: 0, y: 0, width: 1, height: 1 };
+    return box.left > width * 0.3 ? { x: 0, y: 0, width: box.left / width, height: 1 } : { x: 0, y: 0, width: 1, height: Math.max(0.2, box.top / height) };
   }
 
   /** Back from the postcard; nothing has changed in the meantime. */
   resultAgain(): void {
     this.open('result', this.lastResult);
+    this.focusFirst();
   }
 
   postcard(canShare: boolean, from: string): void {
@@ -311,11 +354,18 @@ export class Menus {
 
   private open(name: string, html: string): void {
     if (name === 'result') this.lastResult = html;
+    this.quiet = null;
     this.element.dataset.open = name;
     this.element.innerHTML = html;
-    const first = this.element.querySelector<HTMLElement>('[data-focus]');
-    first?.focus({ preventScroll: true });
+    // The result gets the focus when the hands are quiet.
+    const first = name === 'result' ? null : this.focusFirst();
     // On a phone the next night may be further down the list.
     if (name === 'map') first?.scrollIntoView({ block: 'nearest' });
+  }
+
+  private focusFirst(): HTMLElement | null {
+    const first = this.element.querySelector<HTMLElement>('[data-focus]');
+    first?.focus({ preventScroll: true });
+    return first;
   }
 }
