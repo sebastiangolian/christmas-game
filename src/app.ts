@@ -7,7 +7,7 @@ import { rate } from './game/rating';
 import { Input } from './input';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
-import { currentSleigh, isOpen, nextNight, nightAfter, newSleighs, record, totalStars } from './progress';
+import { currentSleigh, isOpen, nextNight, nightAfter, newSleighs, record } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, PICTURES, save } from './store';
 import { Hud } from './ui/hud';
@@ -200,19 +200,21 @@ export class Game {
       const { flight, night } = this;
       const result = rate(flight);
       const endless = night === ENDLESS;
-      const starsBefore = totalStars(this.saved.nights);
+      const before = structuredClone(this.saved.nights);
+      const firstWreaths = result.allWreaths && !endless && !before[night.id]?.wreaths;
       const best = record(this.saved.nights, night, result);
       const distance = endless ? Math.floor(flight.s) : null;
       const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
       this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
       const news = [
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
-        ...newSleighs(starsBefore, totalStars(this.saved.nights)).slice(-1).map(({ name }) => `New in the workshop: ${name}.`),
+        ...(firstWreaths ? ['Every wreath of this night is yours!'] : []),
+        ...newSleighs(before, this.saved.nights).slice(-1).map(({ name }) => `New in the workshop: ${name}.`),
       ];
       save(this.saved);
       const next = nightAfter(night);
       menus.result(night, result, {
-        stars: flight.stars, bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
+        wreaths: [flight.wreaths, endless ? null : flight.course.wreathCount], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
         newBest, news, distance, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       });
       for (let n = 1; n <= result.rating; n++) this.sound.award(n);

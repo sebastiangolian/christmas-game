@@ -30,6 +30,9 @@ lights up depends on how many presents you delivered.
 | Rating | 1, 2 or 3 stars for 50, 75 and 90 percent of the marked chimneys |
 | Progress | One star opens the next night |
 
+Wreaths hang on the good line, one in every 160 metres. Points grow with every wreath in a row, and all
+wreaths of a night earn a medal on the map.
+
 Pick-ups: star (points), cocoa (one heart), magnet (pulls stars in), comet (speed, no damage).
 Hazards: grumpy snow clouds, hot-air balloons, tall pines, church towers, ice arches, snowmen with
 snowballs. Later nights place them closer to the good line.
@@ -89,6 +92,7 @@ Each step was one pull request that left the game working.
 8. Endless Night and the workshop
 9. Phones, gamepads, offline play, accessibility
 10. Balance with simulated players, README with pictures
+11. Polish: no stutter at the finale, smooth on every display, clearer ring, wreaths to fly through
 
 ## Done means
 

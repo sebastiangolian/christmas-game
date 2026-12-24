@@ -38,6 +38,11 @@ const ornaments = (b: Builder, look: SleighLook, side: number): void => {
         b.pipe(Array.from({ length: 7 }, (_, i) => [x, y + Math.sin(i * 1.5) * 0.09, -1.1 + i * 0.36] as const), 0.045, { paint: color, glow: 1.3, snow: 0 }, 18);
       }
       break;
+    case 'wreath':
+      b.ring(0.3, 0.12, { paint: ['#1f6a3c', '#4fc07a'], at: [x, 0.12, 0], turn: [0, Math.PI / 2, 0], snow: 0, glow: 0.12 }, 14);
+      for (let i = 0; i < 6; i++) b.ball(0.06, { paint: i % 2 ? '#ff3b4b' : '#ffd34d', at: [x + side * 0.1, 0.12 + Math.sin(i * 1.05) * 0.3, Math.cos(i * 1.05) * 0.3], glow: 1, snow: 0 }, 6);
+      b.ball(0.12, { paint: '#d8323c', at: [x + side * 0.08, -0.2, 0], scale: [0.6, 0.8, 2.2], snow: 0 }, 8);
+      break;
     case 'crown':
       b.box(0.06, 0.14, 0.7, { ...gold, at: [x, 0, 0.05] });
       for (const z of [-0.22, 0.05, 0.32]) {

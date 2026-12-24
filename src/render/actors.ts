@@ -7,7 +7,7 @@ import type { HazardKind } from '../game/nights';
 import { Builder } from './builder';
 import { BEND_GLSL, shared, solidMaterial } from './materials';
 import { buildHazard } from './models/hazards';
-import { star } from './models/props';
+import { star, wreathRing } from './models/props';
 import { buildPresent } from './models/sleigh';
 
 const MAX_STARS = 140;
@@ -138,6 +138,7 @@ export class Actors {
   private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
   private readonly presents: Pool<THREE.Mesh>[];
   private readonly snowballs: Pool<THREE.Mesh>;
+  private readonly wreaths: Pool<THREE.Mesh>;
   private readonly beams: Pool<Beam>;
   private readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly dummy = new THREE.Object3D();
@@ -161,6 +162,9 @@ export class Actors {
     }
     this.presents = PAPERS.map(([paper, ribbon]) => new Pool(mesh(buildPresent(paper, ribbon), this.material), this.group));
     this.snowballs = new Pool(mesh(new Builder().ball(0.7, { paint: ['#b9ccff', '#ffffff'], glow: 0.25 }, 12).build().geometry, this.material), this.group);
+    const ringShape = new Builder();
+    wreathRing(ringShape);
+    this.wreaths = new Pool(mesh(ringShape.build().geometry, this.snowy), this.group);
     const column = new THREE.CylinderGeometry(1.25, 0.7, 11, 18, 1, true).translate(0, 5.5, 0);
     const gift = buildPresent('#e2304a', '#ffe27a');
     this.beams = new Pool<Beam>(() => {
@@ -180,10 +184,11 @@ export class Actors {
     this.group.add(this.ring);
   }
 
-  update(flight: Flight, time: number, dt: number, showAim: boolean): void {
+  /** `closeUp`: the camera is next to the sleigh, where a wreath would hide it. */
+  update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
-    const pools = [...this.hazards.values(), ...this.pickups.values(), ...this.presents, this.snowballs, this.beams];
+    const pools = [...this.hazards.values(), ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths];
     pools.forEach((pool) => pool.begin());
     let count = 0;
     for (let index = from; index <= to; index++) {
@@ -193,6 +198,16 @@ export class Actors {
         this.placeStar(count++, item, time);
       }
       for (const hazard of chunk.hazards) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
+      for (const wreath of chunk.wreaths) {
+        const ahead = wreath.s - flight.s;
+        if (ahead < -14 || ahead > 230 || (closeUp && ahead < 40)) continue;
+        const mesh = this.wreaths.take();
+        // A caught wreath opens and lets the sleigh go.
+        const caught = flight.pastWreaths.get(wreath.id) ? Math.min(1, -ahead / 12) : 0;
+        mesh.position.set(wreath.x, wreath.y, -wreath.s);
+        mesh.rotation.z = Math.sin(time * 1.4 + wreath.id) * 0.08;
+        mesh.scale.setScalar(1 + caught * 0.7);
+      }
       for (const pickup of chunk.pickups) if (!flight.takenPickups.has(pickup.id)) this.placePickup(pickup, time);
     }
     this.stars.count = count;

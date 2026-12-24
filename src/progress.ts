@@ -5,6 +5,8 @@ import type { Result } from './game/rating';
 export interface NightRecord {
   rating: 0 | 1 | 2 | 3;
   score: number;
+  /** Every wreath was caught in one flight. */
+  wreaths?: boolean;
 }
 
 /** Best results by the id of the night. */
@@ -30,12 +32,13 @@ export const totalStars = (progress: Progress): number =>
 
 /** Keeps the best rating and the best score, which may come from different flights. */
 export const record = (progress: Progress, night: Night, result: Result): { newBest: boolean; opened: Night | null } => {
-  const before = progress[night.id] ?? { rating: 0, score: 0 };
+  const before: NightRecord = progress[night.id] ?? { rating: 0, score: 0 };
   const next = nightAfter(night);
   const wasOpen = next ? isOpen(progress, next) : true;
   progress[night.id] = {
     rating: Math.max(before.rating, result.rating) as NightRecord['rating'],
     score: Math.max(before.score, result.score),
+    ...(before.wreaths || result.allWreaths ? { wreaths: true } : {}),
   };
   return {
     newBest: before.score > 0 && result.score > before.score,
@@ -46,7 +49,10 @@ export const record = (progress: Progress, night: Night, result: Result): { newB
 /** Stars of the journey that open Endless Night. */
 export const ENDLESS_STARS = 4;
 
-export const isUnlocked = (progress: Progress, sleigh: SleighLook): boolean => totalStars(progress) >= sleigh.stars;
+export const totalWreaths = (progress: Progress): number => NIGHTS.filter((night) => progress[night.id]?.wreaths).length;
+
+export const isUnlocked = (progress: Progress, sleigh: SleighLook): boolean =>
+  totalStars(progress) >= sleigh.stars && totalWreaths(progress) >= (sleigh.wreaths ?? 0);
 
 /** The chosen sleigh, or the classic one when the choice is not available. */
 export const currentSleigh = (progress: Progress, id: string): SleighLook => {
@@ -55,5 +61,5 @@ export const currentSleigh = (progress: Progress, id: string): SleighLook => {
 };
 
 /** Sleighs that a flight has brought into the workshop. */
-export const newSleighs = (starsBefore: number, starsNow: number): SleighLook[] =>
-  SLEIGHS.filter(({ stars }) => stars > starsBefore && stars <= starsNow);
+export const newSleighs = (before: Progress, now: Progress): SleighLook[] =>
+  SLEIGHS.filter((sleigh) => !isUnlocked(before, sleigh) && isUnlocked(now, sleigh));

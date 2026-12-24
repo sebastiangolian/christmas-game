@@ -66,6 +66,29 @@ describe('presents', () => {
   });
 });
 
+describe('wreaths', () => {
+  it('hang where a careful pilot flies anyway', () => {
+    for (const night of NIGHTS) {
+      const flight = new Flight(night, night.seed);
+      expect(flight.course.wreathCount, night.name).toBeGreaterThanOrEqual(6);
+      fly(flight, autopilot);
+      expect(flight.wreaths, night.name).toBe(flight.course.wreathCount);
+      expect(rate(flight).allWreaths, night.name).toBe(true);
+    }
+  });
+
+  it('are worth more in a row, and a missed one starts again', () => {
+    const flight = new Flight(calm, 1);
+    const points: number[] = [];
+    fly(flight, (f) => ({ ...autopilot(f), goal: { ...autopilot(f).goal!, ...(f.pastWreaths.size === 3 ? { y: 22, x: -16 } : {}) } })).forEach((event) => {
+      if (event.type === 'wreath') points.push(event.points);
+      if (event.type === 'wreath-missed') points.push(0);
+    });
+    expect(points.slice(0, 5)).toEqual([50, 100, 150, 0, 50]);
+    expect(rate(flight).allWreaths).toBe(false);
+  });
+});
+
 describe('damage', () => {
   const stormy: Night = { ...NIGHTS[0]!, length: 1e5, hazards: { cloud: 1 }, hazardGap: [20, 20] };
   const intoClouds = (flight: Flight) => {
