@@ -40,8 +40,8 @@ export const groundHeight = (x: number, s: number, night: Night): number => {
 };
 
 /** Low things may stand under the flight path, between the rows of houses. */
-const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch']);
-const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse']);
+const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch', 'carousel']);
+const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel']);
 
 /** Decorations of one part of the valley. They never influence the rules. */
 export const decorate = (night: Night, seed: number, chunk: Chunk): { props: PlacedProp[]; houses: PlacedHouse[] } => {
@@ -90,6 +90,20 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       } else if (kind === 'skyscraper') {
         x = side * random.range(42, 74);
         turn = 0;
+      } else if (kind === 'ferrisWheel') {
+        x = side * random.range(36, 56);
+        turn = -side * 0.35;
+        scale = 1;
+      } else if (kind === 'windmill') {
+        x = side * random.range(24, 52);
+        turn = -side * 0.3;
+      } else if (kind === 'people' || kind === 'skaters') {
+        // On the road or on the ice, between two rows of houses.
+        x = kind === 'skaters' ? random.range(-2, 2) : side * random.range(3, 6.5);
+        s = start + random.int(0, CHUNK / ROW - 1) * ROW + random.range(-2, 2);
+        turn = random.range(-0.8, 0.8);
+        scale = 1;
+        if (chunk.hazards.some((hazard) => Math.abs(hazard.s - s) < 5 && Math.abs(hazard.x - x) < 5)) continue;
       } else if (kind === 'lighthouse') {
         x = side * random.range(21, 30);
       } else if (LOW.has(kind) && random.chance(kind === 'pine' ? 0.22 : 0.55)) {
@@ -104,7 +118,7 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       }
       if (kind === 'fence' || kind === 'banner') turn = 0;
       if (!clear(s) && Math.abs(x) < 34) continue;
-      const near = BIG.has(kind) ? 7 : 4.6;
+      const near = BIG.has(kind) ? (kind === 'ferrisWheel' ? 12 : 7) : 4.6;
       if (houses.some((house) => Math.abs(house.s - s) < near && Math.abs(house.x - x) < near + 0.6)) continue;
       props.push({ kind, variant, x, s, turn, scale });
     }

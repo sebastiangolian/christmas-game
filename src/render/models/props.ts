@@ -100,6 +100,30 @@ const candyCane = (b: Builder): void => {
   }
 };
 
+const COATS = [['#c23b3b', '#2f6b4f'], ['#2f6b9f', '#d8a23c'], ['#2f7a55', '#c23b3b'], ['#8a4fb0', '#fff1de'], ['#d0803a', '#3a5fa0']] as const;
+
+/** Somebody in a winter coat with a candle, looking along +z. `wave` lifts an arm. */
+export const villager = (
+  b: Builder, look: number, [x, y, z]: readonly [number, number, number] = [0, 0, 0], turn = 0, size = 1, wave = false, spin?: readonly [number, number, number],
+): void => {
+  const [coat, hat] = COATS[look % COATS.length]!;
+  const at = (dx: number, dy: number, dz: number): [number, number, number] => [
+    x + (dx * Math.cos(turn) + dz * Math.sin(turn)) * size, y + dy * size, z + (dz * Math.cos(turn) - dx * Math.sin(turn)) * size,
+  ];
+  const part = { scale: size, ...(spin ? { spin } : {}) };
+  b.tube(0.24, 0.5, 1.2, { paint: coat, at: at(0, 0.7, 0), snow: 0.3, ...part }, 9);
+  b.ball(0.27, { paint: '#f0b790', at: at(0, 1.5, 0), snow: 0, ...part }, 9);
+  b.ring(0.24, 0.09, { paint: hat, at: at(0, 1.3, 0), turn: [Math.PI / 2, 0, 0], snow: 0, ...part }, 9);
+  b.add(new THREE.ConeGeometry(0.28, 0.45, 9), { paint: hat, at: at(0, 1.82, 0), snow: 0.3, ...part });
+  b.ball(0.1, { paint: '#ffffff', at: at(0, 2.06, 0), ...part }, 6);
+  b.tube(0.05, 0.05, 0.3, { paint: '#fff6e0', at: at(0.34, 1.05, 0.28), snow: 0, ...part }, 5);
+  b.ball(0.09, { paint: '#ffc04a', at: at(0.34, 1.28, 0.28), glow: 4, ...part }, 6);
+  if (wave) {
+    b.tube(0.08, 0.1, 0.75, { paint: coat, at: at(-0.42, 1.55, 0), turn: [0, 0, 0.45], sway: 0.16, snow: 0, ...part }, 6);
+    b.ball(0.11, { paint: hat, at: at(-0.6, 1.98, 0), sway: 0.24, snow: 0, ...part }, 7);
+  }
+};
+
 type Make = (b: Builder, random: Random, land: LandLook) => void;
 
 const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
@@ -276,6 +300,109 @@ const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
       b.tube(0.72, 0.72, 1.7, { paint: '#ffb04a', at: [0, 0.35, 2.42], turn: [Math.PI / 2, 0, 0], glow: 1.2 }, 12);
       b.lights([[-1.1, 0.4, 3.24], [0, 1.45, 3.24], [1.1, 0.4, 3.24]], 9, FAIRY);
       b.halo([0, 0.8, 3.2], '#ffab4a', 5);
+    },
+  },
+  people: {
+    variants: 5,
+    make: (b, r) => {
+      const count = r.int(2, 4);
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 1.4 - 0.7;
+        villager(b, r.int(0, 4), [Math.sin(angle) * 1.1, 0, Math.cos(angle) * 0.9], angle * 0.5, i === count - 1 ? 0.68 : r.range(0.9, 1.05), r.chance(0.6));
+      }
+      b.halo([0, 1.2, 0.6], '#ffb04a', 3);
+    },
+  },
+  skaters: {
+    variants: 2,
+    make: (b, r) => {
+      // Traces on the ice, and people going round on them.
+      for (const radius of [2.2, 3.1]) b.ring(radius, 0.05, { paint: '#d8f4ff', at: [0, 0.12, 0], turn: [Math.PI / 2, 0, 0], glow: 0.2, snow: 0 }, 32);
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2 + r.range(-0.2, 0.2);
+        const radius = i % 2 ? 2.2 : 3.1;
+        const speed = i % 2 ? 0.85 : -0.6;
+        villager(b, i, [Math.cos(angle) * radius, 0.1, Math.sin(angle) * radius], (speed > 0 ? 0 : Math.PI) - angle, 0.85, i % 3 === 0, [speed, 0, 0]);
+      }
+    },
+  },
+  carousel: {
+    variants: 1,
+    make: (b) => {
+      const spin = [0.55, 0, 0] as const;
+      b.tube(3.4, 3.6, 0.5, { paint: '#a83248', at: [0, 0.25, 0], snow: 0 }, 20);
+      b.tube(3.42, 3.42, 0.14, { paint: '#ffd34d', at: [0, 0.5, 0], glow: 0.4 }, 20);
+      b.tube(0.7, 0.7, 4, { paint: '#fff1de', at: [0, 2.4, 0], glow: 0.35, spin }, 12);
+      for (let i = 0; i < 12; i++) {
+        b.add(new THREE.CylinderGeometry(0.15, 3.7, 1.7, 3, 1, true, (i / 12) * Math.PI * 2, Math.PI / 6), { paint: i % 2 ? '#fff6ec' : '#e2304a', at: [0, 5.1, 0], glow: 0.15, snow: 0, spin });
+        const angle = (i / 12) * Math.PI * 2;
+        b.ball(0.13, { paint: i % 2 ? '#ffd34d' : '#ffffff', at: [Math.cos(angle) * 3.7, 4.2, Math.sin(angle) * 3.7], glow: 3, blink: 1 + (i % 3), spin }, 6);
+      }
+      star(b, [0, 6.5, 0], 0.5);
+      const coats = ['#ffffff', '#ffb0c0', '#b8dcff', '#ffe2a0', '#c8f0c8', '#e0c8ff'];
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const [x, z, y] = [Math.cos(angle) * 2.6, Math.sin(angle) * 2.6, 1.6 + (i % 2) * 0.4];
+        const horse = { paint: coats[i]!, turn: [0, -angle, 0] as [number, number, number], snow: 0, glow: 0.12, spin };
+        b.tube(0.05, 0.05, 3.7, { paint: '#ffd34d', at: [x, 2.35, z], glow: 0.3, spin }, 6);
+        b.ball(0.38, { ...horse, at: [x, y, z], scale: [0.7, 0.8, 1.5] }, 9);
+        const [fx, fz] = [-Math.sin(angle) * 0.62, Math.cos(angle) * 0.62];
+        b.ball(0.22, { ...horse, at: [x + fx, y + 0.5, z + fz], scale: [0.7, 1.4, 0.9] }, 8);
+        b.box(0.4, 0.14, 0.42, { paint: '#d8323c', at: [x, y + 0.32, z], turn: [0, -angle, 0], snow: 0, spin });
+        for (const end of [-1, 1]) b.tube(0.06, 0.06, 0.7, { ...horse, at: [x + fx * end * 0.6, y - 0.5, z + fz * end * 0.6] }, 5);
+      }
+      b.halo([0, 3, 0], '#ffc46b', 11);
+    },
+  },
+  ferrisWheel: {
+    variants: 1,
+    make: (b) => {
+      const height = 13.5;
+      const radius = 11;
+      const spin = [0, 0.16, height] as const;
+      for (const z of [-0.9, 0.9]) {
+        b.ring(radius, 0.16, { paint: '#cfd8f4', at: [0, height, z], snow: 0, spin }, 48);
+        for (let i = 0; i < 12; i++) {
+          const angle = (i / 12) * Math.PI * 2;
+          b.box(0.12, radius, 0.12, { paint: '#aab8e0', at: [Math.cos(angle) * radius * 0.5, height + Math.sin(angle) * radius * 0.5, z], turn: [0, 0, angle - Math.PI / 2], snow: 0, spin });
+        }
+        for (const side of [-1, 1]) b.pipe([[side * 6, 0, z * 1.8], [0, height, z * 1.4]], 0.24, { paint: '#5b6698', snow: 0 }, 1);
+      }
+      const cabins = ['#e2304a', '#ffd34d', '#2f9f62', '#3f7fe8', '#a650dc', '#ff8a3c'];
+      for (let i = 0; i < 12; i++) {
+        const angle = (i / 12) * Math.PI * 2;
+        const at = [Math.cos(angle) * radius, height + Math.sin(angle) * radius, 0] as const;
+        b.ball(1.05, { paint: cabins[i % 6]!, at, scale: [0.9, 1, 0.9], snow: 0, spin }, 12);
+        b.tube(0.97, 0.97, 0.5, { paint: '#ffe0a0', at, turn: [Math.PI / 2, 0, 0], glow: 1.1, spin }, 12);
+      }
+      for (let i = 0; i < 48; i++) {
+        const angle = (i / 48) * Math.PI * 2;
+        b.ball(0.2, { paint: ['#ff5a6e', '#ffe08a', '#6fd0ff'][i % 3]!, at: [Math.cos(angle) * radius, height + Math.sin(angle) * radius, 1.1], glow: 2.8, blink: 1 + (i % 6) * 1.1, spin }, 5);
+      }
+      star(b, [0, height, 1.5], 1.3);
+      b.box(6, 0.5, 5, { paint: '#5b6698', at: [0, 0.25, 0] });
+      b.halo([0, height, 0], '#ffb8d0', 16);
+    },
+  },
+  windmill: {
+    variants: 2,
+    make: (b, r) => {
+      const wall = r.pick(['#e8dccb', '#c9604f']);
+      b.tube(1.7, 2.9, 8, { paint: [wall, wall], at: [0, 4, 0], snow: 0 }, 12);
+      for (const y of [2.6, 5.4]) b.tube(2.9 - y * 0.15 + 0.1, 2.9 - y * 0.15 + 0.12, 0.2, { paint: '#fff6ec', at: [0, y, 0] }, 12);
+      b.add(new THREE.SphereGeometry(1.95, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), { paint: '#5b3440', at: [0, 8, 0], scale: [1, 1.1, 1] });
+      for (const [x, y] of [[-0.8, 1.9], [0.8, 1.9], [0, 4.6]] as const) b.box(0.7, 0.9, 0.2, { paint: '#ffc561', at: [x, y, 2.72 - y * 0.145], turn: [-0.15, 0, 0], glow: 1.2 });
+      const spin = [0, 0.7, 8.2] as const;
+      b.tube(0.3, 0.3, 1, { paint: '#6d4630', at: [0, 8.2, 2.3], turn: [Math.PI / 2, 0, 0], snow: 0, spin }, 8);
+      for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2 + 0.4;
+        const out = (d: number, aside = 0): [number, number, number] => [Math.cos(angle) * d - Math.sin(angle) * aside, 8.2 + Math.sin(angle) * d + Math.cos(angle) * aside, 2.7];
+        const turn: [number, number, number] = [0, 0, angle];
+        b.box(5.8, 0.18, 0.14, { paint: '#6d4630', at: out(2.9), turn, snow: 0, spin });
+        b.box(4.4, 1.1, 0.06, { paint: '#fff6ec', at: out(3.5, 0.62), turn, glow: 0.08, snow: 0, spin });
+        for (let n = 0; n < 5; n++) b.ball(0.12, { paint: ['#ff5a6e', '#ffe08a', '#7dff9a'][n % 3]!, at: out(1.4 + n, 0), glow: 2.6, blink: 1 + n, spin }, 5);
+      }
+      b.halo([0, 2, 3], '#ffb04a', 6);
     },
   },
   banner: {

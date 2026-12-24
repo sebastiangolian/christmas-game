@@ -3,7 +3,7 @@ import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { Builder } from './builder';
 import { shared, solidMaterial, BEND_GLSL } from './materials';
-import { fir, present, star } from './models/props';
+import { fir, present, star, villager } from './models/props';
 import { pointScale, type Sparks } from './points';
 
 const HEIGHT = 36;
@@ -24,18 +24,6 @@ const treeShape = (): THREE.BufferGeometry => {
     const far = 8.5 + (i % 3) * 1.3;
     present(b, [Math.cos(angle) * far, 0.1, Math.sin(angle) * far], 1.2 + (i % 4) * 0.35, paper, ribbon, angle);
   }
-  return b.build().geometry;
-};
-
-const villager = (coat: string, hat: string): THREE.BufferGeometry => {
-  const b = new Builder();
-  b.tube(0.24, 0.5, 1.2, { paint: coat, at: [0, 0.7, 0], snow: 0.3 }, 9);
-  b.ball(0.27, { paint: '#f0b790', at: [0, 1.5, 0], snow: 0 }, 9);
-  b.ring(0.24, 0.09, { paint: hat, at: [0, 1.3, 0], turn: [Math.PI / 2, 0, 0], snow: 0 }, 9);
-  b.add(new THREE.ConeGeometry(0.28, 0.45, 9), { paint: hat, at: [0, 1.82, 0], snow: 0.3 });
-  b.ball(0.1, { paint: '#ffffff', at: [0, 2.06, 0] }, 6);
-  b.tube(0.05, 0.05, 0.3, { paint: '#fff6e0', at: [0.34, 1.05, -0.28], snow: 0 }, 5);
-  b.ball(0.09, { paint: '#ffc04a', at: [0.34, 1.28, -0.28], glow: 4 }, 6);
   return b.build().geometry;
 };
 
@@ -216,11 +204,14 @@ export class Finale {
 
   private addCrowd(): void {
     const random = Random.for(77);
-    const looks = [['#c23b3b', '#2f6b4f'], ['#2f6b9f', '#d8a23c'], ['#2f7a55', '#c23b3b'], ['#8a4fb0', '#fff1de'], ['#d0803a', '#3a5fa0']] as const;
+    const looks = [0, 1, 2, 3, 4];
     const count = 90;
     const perLook = count / looks.length;
-    looks.forEach(([coat, hat]) => {
-      const mesh = new THREE.InstancedMesh(villager(coat, hat), this.people, perLook);
+    looks.forEach((look) => {
+      const shape = new Builder();
+      // The crowd looks at the tree.
+      villager(shape, look, [0, 0, 0], Math.PI, 1, look % 2 === 0);
+      const mesh = new THREE.InstancedMesh(shape.build().geometry, this.people, perLook);
       mesh.frustumCulled = false;
       mesh.castShadow = true;
       this.crowd.push(mesh);

@@ -130,8 +130,9 @@ export class World {
     for (const { model, matrices } of batches.values()) {
       const mesh = new THREE.InstancedMesh(model.geometry, this.solid, matrices.length);
       matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      // Shadows are drawn without the turning, so moving things have none.
+      mesh.castShadow = !model.moving;
+      mesh.receiveShadow = !model.moving;
       mesh.computeBoundingSphere();
       // The bend moves things down, out of the sphere three.js tests against.
       mesh.boundingSphere!.radius += 45;

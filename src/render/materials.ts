@@ -74,10 +74,22 @@ export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim =
     shader.uniforms.uGlow = glow;
     shader.uniforms.uRimPower = { value: rim };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 effect;\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uWind;\n${BEND_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute vec4 effect;\nattribute vec3 spin;\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uWind;\n${BEND_GLSL}`)
+      .replace(
+        '#include <beginnormal_vertex>',
+        /* glsl */ `#include <beginnormal_vertex>
+        // Geometry without the attribute gets zeros, which means: does not turn.
+        vec2 turnY = vec2(cos(spin.x * uTime), sin(spin.x * uTime)), turnZ = vec2(cos(spin.y * uTime), sin(spin.y * uTime));
+        objectNormal.xy = mat2(turnZ.x, turnZ.y, -turnZ.y, turnZ.x) * objectNormal.xy;
+        objectNormal.xz = mat2(turnY.x, turnY.y, -turnY.y, turnY.x) * objectNormal.xz;`,
+      )
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `#include <begin_vertex>
+        transformed.y -= spin.z;
+        transformed.xy = mat2(turnZ.x, turnZ.y, -turnZ.y, turnZ.x) * transformed.xy;
+        transformed.y += spin.z;
+        transformed.xz = mat2(turnY.x, turnY.y, -turnY.y, turnY.x) * transformed.xz;
         vEffect = effect;
         vec3 root = vec3(0.0);
         #ifdef USE_INSTANCING
