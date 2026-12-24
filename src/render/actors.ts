@@ -171,7 +171,7 @@ export class Actors {
   readonly group = new THREE.Group();
   private readonly material = solidMaterial({ snow: 0, roughness: 0.4, rim: 0.7 });
   private readonly snowy = solidMaterial({ snow: 1, dissolves: true });
-  private readonly wet = solidMaterial({ snow: 0, roughness: 0.22, dissolves: true });
+  private readonly wet = solidMaterial({ snow: 0, roughness: 0.22, dissolves: true, fade: [10, 15] });
   private readonly stars: THREE.InstancedMesh;
   private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
   /** The pools geysers rise from. */

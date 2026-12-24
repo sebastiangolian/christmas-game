@@ -80,16 +80,19 @@ export interface SolidOptions {
   glow?: { value: number };
   /** Dissolves right in front of the camera, so an arch never covers the view on its way past. */
   dissolves?: boolean;
+  /** Metres from the camera at which it is gone, and at which all of it is there. */
+  fade?: readonly [gone: number, whole: number];
 }
 
 /** The one material of houses, trees, the sleigh and everything else made with Builder. */
-export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim = 0.5, side = THREE.FrontSide, glow = { value: 1 }, dissolves = false }: SolidOptions = {}): THREE.MeshStandardMaterial => {
+export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim = 0.5, side = THREE.FrontSide, glow = { value: 1 }, dissolves = false, fade = [5, 12] }: SolidOptions = {}): THREE.MeshStandardMaterial => {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side });
   material.onBeforeCompile = (shader) => {
     bindShared(shader);
     shader.uniforms.uSnow = { value: snow };
     shader.uniforms.uGlow = glow;
     shader.uniforms.uRimPower = { value: rim };
+    shader.uniforms.uFade = { value: new THREE.Vector2(...fade) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec4 effect;\nattribute vec3 spin;\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uWind;\n${BEND_GLSL}`)
       .replace(
@@ -127,12 +130,12 @@ export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim =
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uSnow;\nuniform float uGlow;\nuniform float uRimPower;\nuniform vec3 uRim;\nuniform vec3 uSnowColor;\n${NOISE_GLSL}`,
+        `#include <common>\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uSnow;\nuniform float uGlow;\nuniform float uRimPower;\nuniform vec2 uFade;\nuniform vec3 uRim;\nuniform vec3 uSnowColor;\n${NOISE_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
-        ${dissolves ? 'if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(5.0, 12.0, length(vViewPosition))) discard;' : ''}
+        ${dissolves ? 'if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(uFade.x, uFade.y, length(vViewPosition))) discard;' : ''}
         vec3 ownColor = diffuseColor.rgb;
         float settled = smoothstep(0.42, 0.72, normalize(vUp).y + (noise2(vPlace.xz * 2.2) - 0.5) * 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor, settled * uSnow * vEffect.w);`,

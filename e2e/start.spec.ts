@@ -237,11 +237,14 @@ test("today's flight counts the days in a row", async ({ page }) => {
   await page.getByRole('button', { name: 'Start flying' }).click();
   await expect(page.getByText('4 days in a row')).toBeVisible();
   await page.getByRole('button', { name: /Today's flight/ }).click();
+  // The flight ends on the next day, but it is still the one of the 24th.
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 0, 1));
   await page.evaluate(() => {
     window.sleigh.auto = true;
     window.sleigh.skip(120);
   });
   await expect(page.getByText('5 days in a row!')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).daily.day)).toBe('2026-12-24');
   await page.getByRole('button', { name: 'Journey' }).click();
   await expect(page.getByText('5 days in a row')).toBeVisible();
 });
