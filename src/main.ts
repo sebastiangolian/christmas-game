@@ -1,12 +1,15 @@
 import './style.css';
 import { Game } from './app';
+import { QUALITY } from './render/stage';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
 try {
-  const game = new Game(app);
+  const options = new URLSearchParams(location.search);
+  const quality = options.get('quality') as keyof typeof QUALITY;
+  const game = new Game(app, quality in QUALITY ? quality : undefined);
   // Lets the browser tests start at a chosen place. Not used by the game itself.
-  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { sleigh: game });
+  if (options.has('test')) Object.assign(window, { sleigh: game });
 } catch (error) {
   console.error(error);
   app.innerHTML = `

@@ -21,7 +21,9 @@ export interface Quality {
   detail: number;
 }
 
-export const QUALITY: Record<'low' | 'medium' | 'high', Quality> = {
+export const QUALITY: Record<'minimal' | 'low' | 'medium' | 'high', Quality> = {
+  /** For computers without a graphics card, such as the one that runs the browser tests. */
+  minimal: { pixels: 0.3, shadows: false, snow: 120, detail: 0.4 },
   low: { pixels: 1, shadows: false, snow: 700, detail: 0.6 },
   medium: { pixels: 1.5, shadows: true, snow: 1600, detail: 1 },
   high: { pixels: 2, shadows: true, snow: 2600, detail: 1 },

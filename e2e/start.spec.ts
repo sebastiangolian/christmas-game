@@ -12,7 +12,7 @@ const open = async (page: Page): Promise<string[]> => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-  await page.goto('/?test');
+  await page.goto('/?test&quality=minimal');
   await expect(page.getByRole('heading', { name: 'Starlight Sleigh' })).toBeVisible();
   return errors;
 };

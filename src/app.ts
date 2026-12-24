@@ -32,11 +32,14 @@ export class Game {
   private rest = 0;
   private wait = 0;
 
-  constructor(root: HTMLElement) {
+  constructor(
+    root: HTMLElement,
+    quality: keyof typeof QUALITY = 'high',
+  ) {
     this.surface = document.createElement('canvas');
     this.surface.className = 'scene';
     root.replaceChildren(this.surface);
-    this.stage = new Stage(this.surface, QUALITY.high);
+    this.stage = new Stage(this.surface, QUALITY[quality]);
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action) => this.act(action));
     this.input = new Input(this.surface, () => this.flight, () => (this.state === 'paused' ? this.resume() : this.pause()));
