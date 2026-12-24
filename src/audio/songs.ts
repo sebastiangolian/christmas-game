@@ -111,6 +111,20 @@ const sugarPlum: Song = {
   chords: 'Em Em G Am Em Em Em B B Em G Am Em Am Em D Em Am B Em Em',
 };
 
+const angels: Song = {
+  title: 'Angels We Have Heard on High (French carol)',
+  tempo: 176,
+  meter: 4,
+  melody: `
+    A4 A4 A4 C5 | C5:1.5 Bb4:.5 A4:2 | A4 G4 A4 C5 | A4:1.5 G4:.5 F4:2 |
+    A4 A4 A4 C5 | C5:1.5 Bb4:.5 A4:2 | A4 G4 A4 C5 | A4:1.5 G4:.5 F4:2 |
+    C5:2 D5:.5 C5:.5 Bb4:.5 A4:.5 | Bb4:2 C5:.5 Bb4:.5 A4:.5 G4:.5 | A4:2 Bb4:.5 A4:.5 G4:.5 F4:.5 | G4:1.5 C4:.5 C4:2 |
+    F4 G4 A4 Bb4 | A4:2 G4:2 |
+    C5:2 D5:.5 C5:.5 Bb4:.5 A4:.5 | Bb4:2 C5:.5 Bb4:.5 A4:.5 G4:.5 | A4:2 Bb4:.5 A4:.5 G4:.5 F4:.5 | G4:1.5 C4:.5 C4:2 |
+    F4 G4 A4 Bb4 | A4:2 G4:2 | F4:4`,
+  chords: 'F F C F F F C F F Gm F C F C F Gm F C F C F',
+};
+
 export const SONGS: Record<Land, Song> = {
   hollow: jingleBells,
   pines: christmasTree,
@@ -119,6 +133,7 @@ export const SONGS: Record<Land, Song> = {
   city: deckTheHalls,
   blizzard: godRestYe,
   candy: sugarPlum,
+  clouds: angels,
 };
 
 export interface Note {

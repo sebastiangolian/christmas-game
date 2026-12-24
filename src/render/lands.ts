@@ -2,11 +2,12 @@ import { Color } from 'three';
 import { lerp } from '../core/math';
 import type { Land } from '../game/nights';
 import type { GroundLook } from './materials';
+import type { CloudKind } from './models/clouds';
 import type { SweetKind } from './models/sweets';
 
 /** Decorations next to the flight path and how many of them stand in 80 metres. */
 export type PropKind =
-  | SweetKind
+  | SweetKind | CloudKind
   | 'pine' | 'pineTall' | 'pineLit' | 'birch' | 'lamp' | 'snowmanCute' | 'fence' | 'gifts' | 'candyCane'
   | 'rock' | 'crystal' | 'boat' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner'
   | 'people' | 'skaters' | 'carousel' | 'ferrisWheel' | 'windmill';
@@ -15,7 +16,8 @@ export interface LandLook {
   sky: { zenith: string; middle: string; horizon: string };
   /** Also the colour of the far distance. */
   fog: { color: string; near: number; far: number };
-  moon: { color: string; intensity: number; size: number };
+  /** `sun`: 0 the moon with its craters, 1 the rising sun. */
+  moon: { color: string; intensity: number; size: number; sun: number };
   ambient: { sky: string; ground: string; intensity: number };
   aurora: { strength: number; low: string; high: string };
   mountains: { near: string; far: string; height: number };
@@ -37,7 +39,7 @@ export const LANDS: Record<Land, LandLook> = {
   hollow: {
     sky: { zenith: '#050a26', middle: '#122a6b', horizon: '#4a68bd' },
     fog: { color: '#2c4790', near: 60, far: 290 },
-    moon: { color: '#b9ccff', intensity: 1.1, size: 1 },
+    moon: { color: '#b9ccff', intensity: 1.1, size: 1, sun: 0 },
     ambient: { sky: '#6f8ff0', ground: '#2a2f5c', intensity: 0.5 },
     aurora: { strength: 0.12, low: '#4dffc3', high: '#7a6bff' },
     mountains: { near: '#1c3272', far: '#2c4790', height: 0.12 },
@@ -53,7 +55,7 @@ export const LANDS: Record<Land, LandLook> = {
   pines: {
     sky: { zenith: '#020c13', middle: '#08242d', horizon: '#30605b' },
     fog: { color: '#1d4549', near: 60, far: 270 },
-    moon: { color: '#c9f2e8', intensity: 1.22, size: 0.8 },
+    moon: { color: '#c9f2e8', intensity: 1.22, size: 0.8, sun: 0 },
     ambient: { sky: '#9ccfd6', ground: '#1d3a45', intensity: 0.60 },
     aurora: { strength: 1, low: '#3dffa0', high: '#8a5bff' },
     mountains: { near: '#0c2a30', far: '#1d4549', height: 0.16 },
@@ -69,7 +71,7 @@ export const LANDS: Record<Land, LandLook> = {
   harbour: {
     sky: { zenith: '#07141f', middle: '#1c3b47', horizon: '#509192' },
     fog: { color: '#46747a', near: 35, far: 215 },
-    moon: { color: '#e4fbff', intensity: 1.33, size: 1.3 },
+    moon: { color: '#e4fbff', intensity: 1.33, size: 1.3, sun: 0 },
     ambient: { sky: '#a5d6de', ground: '#3c5a66', intensity: 0.63 },
     aurora: { strength: 0.65, low: '#5fffe0', high: '#5aa0ff' },
     mountains: { near: '#38555b', far: '#46747a', height: 0.07 },
@@ -85,7 +87,7 @@ export const LANDS: Record<Land, LandLook> = {
   peaks: {
     sky: { zenith: '#0c061f', middle: '#2c1c50', horizon: '#ac306f' },
     fog: { color: '#5e3c73', near: 60, far: 280 },
-    moon: { color: '#ffe0f2', intensity: 1.23, size: 1.1 },
+    moon: { color: '#ffe0f2', intensity: 1.23, size: 1.1, sun: 0 },
     ambient: { sky: '#a99af0', ground: '#40386e', intensity: 0.55 },
     aurora: { strength: 0.55, low: '#ff7ad9', high: '#6d7bff' },
     mountains: { near: '#402c5a', far: '#5e3c73', height: 0.26 },
@@ -101,7 +103,7 @@ export const LANDS: Record<Land, LandLook> = {
   city: {
     sky: { zenith: '#0b061b', middle: '#261637', horizon: '#bc5714' },
     fog: { color: '#673d4b', near: 60, far: 290 },
-    moon: { color: '#ffdcd0', intensity: 1.05, size: 0.9 },
+    moon: { color: '#ffdcd0', intensity: 1.05, size: 0.9, sun: 0 },
     ambient: { sky: '#a79ae6', ground: '#5c3a50', intensity: 0.53 },
     aurora: { strength: 0.1, low: '#ffb45e', high: '#ff5bb0' },
     mountains: { near: '#39243f', far: '#673d4b', height: 0.05 },
@@ -117,7 +119,7 @@ export const LANDS: Record<Land, LandLook> = {
   blizzard: {
     sky: { zenith: '#0c111e', middle: '#263244', horizon: '#557199' },
     fog: { color: '#4e627e', near: 22, far: 175 },
-    moon: { color: '#dfe9ff', intensity: 1.02, size: 1.5 },
+    moon: { color: '#dfe9ff', intensity: 1.02, size: 1.5, sun: 0 },
     ambient: { sky: '#aebfe0', ground: '#4d5872', intensity: 0.69 },
     aurora: { strength: 0, low: '#ffffff', high: '#ffffff' },
     mountains: { near: '#445062', far: '#4e627e', height: 0.14 },
@@ -133,7 +135,7 @@ export const LANDS: Record<Land, LandLook> = {
   candy: {
     sky: { zenith: '#241a52', middle: '#8a4a96', horizon: '#ff9d8c' },
     fog: { color: '#b9628e', near: 70, far: 300 },
-    moon: { color: '#ffd9d2', intensity: 1.2, size: 1.2 },
+    moon: { color: '#ffd9d2', intensity: 1.2, size: 1.2, sun: 0 },
     ambient: { sky: '#ffb3dc', ground: '#7a3f6a', intensity: 0.52 },
     aurora: { strength: 0.3, low: '#ffd36b', high: '#ff6fc0' },
     mountains: { near: '#6b2f52', far: '#b9628e', height: 0.15 },
@@ -145,6 +147,22 @@ export const LANDS: Record<Land, LandLook> = {
     lamps: '#ff9ac0',
     beam: '#5a9dff',
     props: { cottonTree: 17, lollipop: 7, gumdrop: 6, donut: 2.4, iceCream: 1.5, cookie: 2, gingerMan: 2.6, candyCane: 7, lamp: 4, gifts: 0.6, carousel: 0.2 },
+  },
+  clouds: {
+    sky: { zenith: '#16285e', middle: '#5f79cf', horizon: '#ffb36b' },
+    fog: { color: '#d99a94', near: 80, far: 310 },
+    moon: { color: '#ffd9a0', intensity: 2.15, size: 1.1, sun: 1 },
+    ambient: { sky: '#bcc8ff', ground: '#d08a96', intensity: 0.72 },
+    aurora: { strength: 0.12, low: '#ffd36b', high: '#ff8fc0' },
+    mountains: { near: '#a8708c', far: '#d99a94', height: 0.1 },
+    rim: '#ffd9a8',
+    ground: { snow: '#fff3ea', shade: '#f1bfc6', road: '#ffffff', roadWidth: 0, ice: 0, cake: 0 },
+    hills: 11,
+    snowfall: { amount: 0.3, fall: 1.2, side: 1.2, sugar: 0 },
+    storm: 0,
+    lamps: '#ffc46b',
+    beam: '#ff5a78',
+    props: { cloudPuff: 15, isle: 4, castle: 0.6, rainbow: 0.55, airship: 0.7 },
   },
 };
 

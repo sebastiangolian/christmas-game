@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { CHUNK, chimneyOf, type Course } from '../game/course';
+import { HOUSES, type HouseKind } from '../game/houses';
 import type { Model } from './builder';
 import { landAt, type Land } from '../game/nights';
 import { LANDS } from './lands';
 import { groundMaterial, poolMaterial, solidMaterial } from './materials';
+import { buildIsland } from './models/clouds';
 import { buildHouse, houseLooks } from './models/houses';
 import { buildProp } from './models/props';
 import { glowPoints, smokePoints, type Glow } from './points';
@@ -131,7 +133,15 @@ export class World {
         if (halo.at.y * scale < 6) light.push({ x: at.x, y, z: at.z, size: halo.size * scale * 2.1, color: halo.color });
       }
     };
+    /** In Cloud Kingdom every house has its own piece of ground. */
+    const island = (kind: HouseKind, x: number, s: number, scale: number, y: number): void => {
+      if (land !== 'clouds') return;
+      const variant = Math.abs(Math.round(s + x)) % 3;
+      const wide = HOUSES[kind].width > 6.8 ? 1.14 : 1;
+      put(`island ${variant}`, (simple) => buildIsland(5.1, variant, simple), x, s, variant * 2.1, scale * wide, y);
+    };
     for (const house of chunk.houses) {
+      island(house.kind, house.x, house.s, 1, 0);
       const look = house.look % houseLooks(house.kind);
       put(`house ${house.kind} ${look}`, (simple) => buildHouse(house.kind, look, simple), house.x, house.s, house.facing > 0 ? 0 : Math.PI, 1, 0);
     }
@@ -144,7 +154,8 @@ export class World {
     }
     for (const house of houses) {
       const look = house.look % houseLooks(house.kind);
-      const y = Math.min(...[-3, 3].flatMap((dx) => [-3, 3].map((ds) => groundHeight(house.x + dx, house.s + ds, night)))) + 0.5;
+      const y = house.y ?? Math.min(...[-3, 3].flatMap((dx) => [-3, 3].map((ds) => groundHeight(house.x + dx, house.s + ds, night)))) + 0.5;
+      island(house.kind, house.x, house.s, house.scale, y);
       put(`house ${house.kind} ${look}`, (simple) => buildHouse(house.kind, look, simple), house.x, house.s, house.turn, house.scale, y);
     }
     props.forEach((prop, i) => {

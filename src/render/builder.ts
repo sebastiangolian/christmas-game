@@ -161,6 +161,17 @@ export class Builder {
     return this;
   }
 
+  /** Puts everything from another builder into this one, moved by `by`. */
+  merge(other: Builder, by: readonly [number, number, number]): this {
+    const offset = this.positions.length / 3;
+    other.positions.forEach((value, i) => this.positions.push(value + by[i % 3]!));
+    for (const list of ['normals', 'colors', 'effects', 'spins'] as const) for (const value of other[list]) this[list].push(value);
+    for (const index of other.indices) this.indices.push(index + offset);
+    for (const { at, color, size: wide } of other.halos) this.halos.push({ at: at.clone().add(place.set(...by)), color, size: wide });
+    this.moving ||= other.moving;
+    return this;
+  }
+
   halo(at: readonly [number, number, number], color: THREE.ColorRepresentation, haloSize: number): this {
     this.halos.push({ at: new THREE.Vector3(...at), color: new THREE.Color(color), size: haloSize });
     return this;

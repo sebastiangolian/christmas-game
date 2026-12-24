@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Random } from '../core/random';
 import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
 import { crossing, type Aim, type Flight } from '../game/flight';
-import { geyserHeight, hazardPosition } from '../game/hazards';
+import { geeseAt, geyserHeight, hazardPosition, thunderAt } from '../game/hazards';
 import { landAt, type HazardKind } from '../game/nights';
 import { Builder } from './builder';
 import { LANDS } from './lands';
@@ -172,6 +172,8 @@ export class Actors {
   private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
   /** The pools geysers rise from. */
   private readonly puddles: Pool<THREE.Mesh>;
+  private readonly bolts: Pool<THREE.Mesh>;
+  private readonly wings: Pool<THREE.Mesh>;
   private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
   private readonly presents: Pool<THREE.Mesh>[];
   private readonly snowballs: Pool<THREE.Group>;
@@ -193,10 +195,12 @@ export class Actors {
       result.frustumCulled = false;
       return result;
     };
-    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser'] as const) {
-      this.hazards.set(kind, new Pool(mesh(buildHazard(kind).geometry, kind === 'geyser' ? this.wet : this.snowy), this.group));
+    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser', 'thunder', 'geese'] as const) {
+      this.hazards.set(kind, new Pool(mesh(buildHazard(kind === 'geese' ? 'goose' : kind).geometry, kind === 'geyser' ? this.wet : this.snowy), this.group));
     }
     this.puddles = new Pool(mesh(buildHazard('puddle').geometry, this.snowy), this.group);
+    this.bolts = new Pool(mesh(buildHazard('bolt').geometry, this.material, false), this.group);
+    this.wings = new Pool(mesh(buildHazard('wing').geometry, this.material), this.group);
     for (const kind of ['cocoa', 'magnet', 'comet'] as const) {
       this.pickups.set(kind, new Pool(mesh(pickupShape(kind), this.material, false), this.group));
     }
@@ -245,7 +249,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
   update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
-    const pools = [...this.hazards.values(), this.puddles, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
+    const pools = [...this.hazards.values(), this.puddles, this.bolts, this.wings, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
     this.wish.set(LANDS[landAt(flight.night, flight.s).land].beam);
     let count = 0;
@@ -323,11 +327,25 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
   private placeHazard(hazard: Hazard, flight: Flight): void {
     // Behind the sleigh it could only hide the view.
     if (hazard.s < flight.s - (hazard.kind === 'arch' ? 14 : 8)) return;
+    if (hazard.kind === 'geese') return this.placeGeese(hazard, flight.time);
     const mesh = this.hazards.get(hazard.kind)!.take();
     const at = hazardPosition(hazard, flight.time);
-    const floats = hazard.kind === 'cloud' || hazard.kind === 'balloon' || hazard.kind === 'lollipop';
+    const floats = hazard.kind === 'cloud' || hazard.kind === 'balloon' || hazard.kind === 'lollipop' || hazard.kind === 'thunder';
     mesh.position.set(at.x, floats ? at.y : -0.2, -hazard.s);
     mesh.scale.setScalar(hazard.kind === 'pine' ? hazard.y / 17 : 1);
+    if (hazard.kind === 'thunder') {
+      const { warn, strike } = thunderAt(hazard, flight.time);
+      // It trembles, and a thin line shows where the lightning will be.
+      mesh.position.x += Math.sin(flight.time * 70) * warn * 0.14;
+      mesh.scale.setScalar(1 + warn * 0.1);
+      if (strike || warn > 0.15) {
+        const bolt = this.bolts.take();
+        bolt.position.set(at.x, at.y, -hazard.s);
+        // Steady on purpose: flickering light is dangerous for some people.
+        const wide = strike ? 1.1 : 0.08 + warn * 0.12;
+        bolt.scale.set(wide, 1, wide);
+      }
+    }
     if (hazard.kind === 'geyser') {
       const height = geyserHeight(hazard, flight.time);
       mesh.position.y = height - 2.4;
@@ -340,6 +358,25 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
       const ahead = hazard.s - flight.s;
       mesh.rotation.set(ahead < 80 && ahead > 60 ? -0.25 : 0, Math.atan2(flight.x - hazard.x, ahead), 0);
     }
+  }
+
+  private placeGeese(hazard: Hazard, time: number): void {
+    const { turn, birds } = geeseAt(hazard, time);
+    birds.forEach((bird, i) => {
+      const goose = this.hazards.get('geese')!.take();
+      goose.position.set(bird.x, bird.y, -bird.s);
+      // Turns towards the camera on its way back, never upside down.
+      goose.rotation.set(0, Math.acos(Math.max(-1, Math.min(1, turn * 3))), 0);
+      goose.scale.setScalar(1.35);
+      goose.updateMatrix();
+      const beat = Math.sin(time * 11 + i * 1.3) * 0.75 + 0.1;
+      for (const side of [-1, 1]) {
+        const wing = this.wings.take();
+        wing.position.set(0, 0.25, side * 0.3).applyMatrix4(goose.matrix);
+        wing.rotation.set(-beat, goose.rotation.y + (side < 0 ? Math.PI : 0), 0, 'YXZ');
+        wing.scale.set(side * 1.35, 1.35, 1.35);
+      }
+    });
   }
 
   private placePickup(pickup: Pickup, time: number): void {

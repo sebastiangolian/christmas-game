@@ -1,7 +1,7 @@
 import type { HouseKind } from './houses';
 
-export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy';
-export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser';
+export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy' | 'clouds';
+export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese';
 
 /** A value that changes from the start of a night to its end. */
 export type Ramp = readonly [start: number, end: number];
@@ -141,6 +141,21 @@ export const NIGHTS: readonly Night[] = [
     hazards: { geyser: 4, lollipop: 4, cloud: 1 },
     houses: { gingerbread: 3, cupcake: 4 },
     wind: 1.5,
+  },
+  {
+    id: 'clouds',
+    name: 'Cloud Kingdom',
+    seed: 4,
+    land: 'clouds',
+    hint: 'Islands in the sunrise. Mind the lightning.',
+    length: 2450,
+    speed: [26, 30],
+    gap: [60, 44],
+    hazardGap: [66, 36],
+    daring: 2,
+    hazards: { thunder: 4, geese: 2, balloon: 3, cloud: 1 },
+    houses: { cottage: 3, townhouse: 2, lodge: 1, cabin: 1 },
+    wind: 2,
   },
 ];
 
