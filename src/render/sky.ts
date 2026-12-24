@@ -52,7 +52,7 @@ export class Sky {
         vec3 peaks(float x, float seed) {
           vec3 best = vec3(0.0);
           float cell = floor(x);
-          for (float i = -1.0; i <= 1.0; i++) {
+          for (float i = -2.0; i <= 2.0; i++) {
             float n = cell + i;
             float middle = n + 0.25 + hash(vec2(n, seed)) * 0.5;
             float top = 0.45 + hash(vec2(n, seed + 4.0)) * 0.55;

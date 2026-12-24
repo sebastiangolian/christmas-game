@@ -19,8 +19,19 @@ const up = new THREE.Vector3(0, 1, 0);
 const place = new THREE.Vector3();
 const size = new THREE.Vector3();
 
+/** From this many parts ahead on, things are drawn with less detail. */
+const FAR = 2;
+
+interface Part {
+  group: THREE.Group;
+  near: THREE.Mesh[];
+  far: THREE.Mesh[];
+}
+
 interface Batch {
   model: Model;
+  /** The same thing for the distance. */
+  far: Model;
   matrices: THREE.Matrix4[];
 }
 
@@ -34,7 +45,7 @@ const modelFor = (key: string, build: () => Model): Model => {
 /** Builds the valley part by part in front of the sleigh and removes it behind. */
 export class World {
   readonly group = new THREE.Group();
-  private readonly chunks = new Map<number, THREE.Group>();
+  private readonly chunks = new Map<number, Part>();
   private readonly solid: THREE.Material;
   private readonly grounds = new Map<string, THREE.Material>();
   private readonly pools = poolMaterial();
@@ -53,21 +64,27 @@ export class World {
     const index = Math.floor(s / CHUNK);
     for (const [key, chunk] of this.chunks) {
       if (key >= index - 1) continue;
-      this.group.remove(chunk);
-      this.release(chunk);
+      this.group.remove(chunk.group);
+      this.release(chunk.group);
       this.chunks.delete(key);
     }
     for (let key = index - 1; key <= index + this.quality.ahead; key++) {
       if (this.chunks.has(key)) continue;
       const chunk = this.build(key);
       this.chunks.set(key, chunk);
-      this.group.add(chunk);
+      this.group.add(chunk.group);
       if (!all) break;
+    }
+    const far = this.quality.detail < 1 ? FAR - 1 : FAR;
+    for (const [key, chunk] of this.chunks) {
+      const near = key - index < far;
+      for (const mesh of chunk.near) mesh.visible = near;
+      for (const mesh of chunk.far) mesh.visible = !near;
     }
   }
 
   dispose(): void {
-    for (const chunk of this.chunks.values()) this.release(chunk);
+    for (const chunk of this.chunks.values()) this.release(chunk.group);
     this.chunks.clear();
     this.solid.dispose();
     this.grounds.forEach((ground) => ground.dispose());
@@ -83,7 +100,7 @@ export class World {
     });
   }
 
-  private build(index: number): THREE.Group {
+  private build(index: number): Part {
     const { course } = this;
     const { night } = course;
     const { land } = landAt(night, index * CHUNK);
@@ -95,9 +112,9 @@ export class World {
     const batches = new Map<string, Batch>();
     const glows: Glow[] = [];
     const light: { x: number; y: number; z: number; size: number; color: THREE.Color }[] = [];
-    const put = (key: string, build: () => Model, x: number, s: number, turn: number, scale: number, y: number): void => {
+    const put = (key: string, build: (simple: boolean) => Model, x: number, s: number, turn: number, scale: number, y: number): void => {
       let batch = batches.get(key);
-      if (!batch) batches.set(key, (batch = { model: modelFor(key, build), matrices: [] }));
+      if (!batch) batches.set(key, (batch = { model: modelFor(key, () => build(false)), far: modelFor(`${key} far`, () => build(true)), matrices: [] }));
       matrix.compose(place.set(x, y, -s), quaternion.setFromAxisAngle(up, turn), size.setScalar(scale));
       batch.matrices.push(matrix.clone());
       for (const halo of batch.model.halos) {
@@ -108,7 +125,7 @@ export class World {
     };
     for (const house of chunk.houses) {
       const look = house.look % houseLooks(house.kind);
-      put(`house ${house.kind} ${look}`, () => buildHouse(house.kind, look), house.x, house.s, house.facing > 0 ? 0 : Math.PI, 1, 0);
+      put(`house ${house.kind} ${look}`, (simple) => buildHouse(house.kind, look, simple), house.x, house.s, house.facing > 0 ? 0 : Math.PI, 1, 0);
     }
     const smoking = chunk.houses.filter((house) => !house.target && house.look % 3).map(chimneyOf);
     if (smoking.length) {
@@ -120,23 +137,28 @@ export class World {
     for (const house of houses) {
       const look = house.look % houseLooks(house.kind);
       const y = Math.min(...[-3, 3].flatMap((dx) => [-3, 3].map((ds) => groundHeight(house.x + dx, house.s + ds, night)))) + 0.5;
-      put(`house ${house.kind} ${look}`, () => buildHouse(house.kind, look), house.x, house.s, house.turn, house.scale, y);
+      put(`house ${house.kind} ${look}`, (simple) => buildHouse(house.kind, look, simple), house.x, house.s, house.turn, house.scale, y);
     }
     props.forEach((prop, i) => {
       if (detail < 1 && i % 3 === 2 && prop.kind !== 'lamp') return;
       const y = groundHeight(prop.x, prop.s, night) - 0.05;
-      put(`prop ${land} ${prop.kind} ${prop.variant}`, () => buildProp(prop.kind, prop.variant, LANDS[land]), prop.x, prop.s, prop.turn, prop.scale, y);
+      put(`prop ${land} ${prop.kind} ${prop.variant}`, (simple) => buildProp(prop.kind, prop.variant, LANDS[land], simple), prop.x, prop.s, prop.turn, prop.scale, y);
     });
-    for (const { model, matrices } of batches.values()) {
-      const mesh = new THREE.InstancedMesh(model.geometry, this.solid, matrices.length);
-      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-      // Shadows are drawn without the turning, so moving things have none.
-      mesh.castShadow = !model.moving;
-      mesh.receiveShadow = !model.moving;
-      mesh.computeBoundingSphere();
-      // The bend moves things down, out of the sphere three.js tests against.
-      mesh.boundingSphere!.radius += 45;
-      group.add(mesh);
+    const near: THREE.Mesh[] = [];
+    const far: THREE.Mesh[] = [];
+    for (const batch of batches.values()) {
+      for (const [model, list] of [[batch.model, near], [batch.far, far]] as const) {
+        const mesh = new THREE.InstancedMesh(model.geometry, this.solid, batch.matrices.length);
+        batch.matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+        // Shadows are drawn without the turning, so moving things have none.
+        mesh.castShadow = list === near && !model.moving;
+        mesh.receiveShadow = !model.moving;
+        mesh.computeBoundingSphere();
+        // The bend moves things down, out of the sphere three.js tests against.
+        mesh.boundingSphere!.radius += 45;
+        list.push(mesh);
+        group.add(mesh);
+      }
     }
     if (light.length) {
       const mesh = new THREE.InstancedMesh(this.poolShape, this.pools, light.length);
@@ -154,7 +176,7 @@ export class World {
       points.renderOrder = 2;
       group.add(points);
     }
-    return group;
+    return { group, near, far };
   }
 
   /** One material per land, and one for every change from a land to the next. */
