@@ -1,7 +1,69 @@
 # Starlight Sleigh
 
-A 3D Christmas game that runs in the browser: fly Santa's sleigh over snowy villages at night and
-drop presents down the chimneys before dawn.
+A 3D Christmas game for the browser. Fly Santa's sleigh over snowy villages at night, line up the
+ring and drop every present down its chimney before dawn.
 
-Built with TypeScript, Three.js and the Web Audio API. Every model, texture and sound is generated
-in code, so the repository contains no downloaded art.
+**Play: https://sebastiangolian.github.io/christmas-game/**
+
+![The sleigh over Snowy Hollow](docs/pictures/flight.jpg)
+
+| | |
+|---|---|
+| ![A Christmas tree lit by the delivered presents](docs/pictures/tree.jpg) | ![The Snow Giant](docs/pictures/giant.jpg) |
+| ![The map of the journey](docs/pictures/map.jpg) | ![Santa's workshop](docs/pictures/workshop.jpg) |
+
+## How to play
+
+| | Steer | Throw | Pause |
+|---|---|---|---|
+| Keyboard | Arrow keys or WASD | Space | Esc |
+| Mouse | Move | Click | Esc |
+| Phone | Drag anywhere | Tap, or the button | The button at the top |
+| Gamepad | Left stick or D-pad | A | Start |
+
+- The ring shows where a present thrown now would land. Over a marked chimney it closes and turns green.
+- Deliveries in a row raise the multiplier, up to x5. A miss or a hit resets it.
+- Cocoa gives back a heart, the magnet pulls stars in, a comet makes you fast and safe and throws by itself.
+- 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.
+- **Gentle flight** on the map is for children: five hearts, and Santa throws by himself.
+
+The game can be installed from the browser and then works offline.
+
+## How it is made
+
+TypeScript and [Three.js](https://threejs.org/), without a game engine and without downloaded art.
+Houses, trees, reindeer and giants are built from simple shapes in code, sky and snow are shaders,
+and the carols, all in the public domain, are played by a small synthesiser. The pictures on the map
+are taken by the game itself.
+
+| Folder | What is in it |
+|---|---|
+| `src/core` | Seeded random numbers, maths |
+| `src/game` | The rules: courses, flight, presents, hazards, the giant. No screen, no Three.js |
+| `src/render` | The scene, which only reads the state of the rules |
+| `src/audio` | Synthesiser and songs |
+| `src/ui` | Display and menus in HTML and CSS |
+| `tests` | Unit tests of the rules |
+| `e2e` | Browser tests |
+
+The rules run in fixed steps of 1/60 second and give the same result for the same input. That lets
+the tests fly: an autopilot has to earn three stars on every night, and simulated players of
+different skill (`tests/human.ts`) check that children, beginners and regular players each get the
+difficulty they should.
+
+## Development
+
+```sh
+npm install
+npm run dev      # play while changing things
+npm test         # rules, songs, saved data
+npm run build
+npm run e2e      # browser tests, needs the build and `npx playwright install chromium`
+```
+
+Useful addresses: `?quality=low` (or `medium`, `high`) picks the picture quality, `?test` gives the
+console a `sleigh` object, for example `sleigh.auto = true; sleigh.start('city')`.
+
+A pull request runs all tests. A merge to `main` publishes the game to GitHub Pages.
+
+The plan behind the game is in [docs/PLAN.md](docs/PLAN.md).

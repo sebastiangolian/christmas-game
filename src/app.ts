@@ -15,9 +15,6 @@ import { Menus, type Action } from './ui/menus';
 
 type State = 'title' | 'map' | 'workshop' | 'flying' | 'paused' | 'ending' | 'result';
 
-/** A night always has the same course, so a retry is a chance to learn it. Endless flights differ. */
-const seedOf = (night: Night): number => (night === ENDLESS ? Date.now() % 1e6 : 1000 + NIGHTS.indexOf(night) * 37);
-
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
 
@@ -85,7 +82,7 @@ export class Game {
   start(choice: Night | string = this.night): void {
     const night = typeof choice === 'string' ? [...NIGHTS, ENDLESS].find(({ id }) => id === choice)! : choice;
     this.night = night;
-    this.flight = new Flight(night, seedOf(night), RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
+    this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
     this.stage.show(this.flight);
     this.hud.reset();
     this.input.reset();

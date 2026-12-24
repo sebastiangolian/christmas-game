@@ -9,6 +9,8 @@ export type Ramp = readonly [start: number, end: number];
 export interface Night {
   id: string;
   name: string;
+  /** Picks the course. A night is always the same, so a retry is a chance to learn it. */
+  seed: number;
   land: Land;
   /** A longer flight passes through several lands, each `LAND_LENGTH` metres. */
   lands?: readonly Land[];
@@ -22,6 +24,8 @@ export interface Night {
   gap: Ramp;
   /** Metres between hazards. */
   hazardGap: Ramp;
+  /** How much closer than usual clouds and balloons float to the good line, metres at the hardest point. */
+  daring: number;
   hazards: Partial<Record<HazardKind, number>>;
   houses: Partial<Record<HouseKind, number>>;
   /** The Snow Giant waits after this many metres. The night ends when his heart is warm. */
@@ -34,12 +38,14 @@ export const NIGHTS: readonly Night[] = [
   {
     id: 'hollow',
     name: 'Snowy Hollow',
+    seed: 21,
     land: 'hollow',
     hint: 'A quiet village and a clear sky.',
     length: 1900,
     speed: [21, 24],
     gap: [80, 56],
-    hazardGap: [220, 110],
+    hazardGap: [200, 100],
+    daring: 0,
     hazards: { cloud: 3, pine: 1 },
     houses: { cottage: 4, cabin: 1, townhouse: 1, gingerbread: 1 },
     wind: 0,
@@ -47,12 +53,14 @@ export const NIGHTS: readonly Night[] = [
   {
     id: 'pines',
     name: 'Whispering Pines',
+    seed: 15,
     land: 'pines',
     hint: 'Tall trees, and snowmen with good aim.',
     length: 2100,
     speed: [23, 26],
     gap: [72, 50],
-    hazardGap: [110, 62],
+    hazardGap: [100, 56],
+    daring: 0.6,
     hazards: { pine: 4, snowman: 2, cloud: 1 },
     houses: { cabin: 4, lodge: 2 },
     wind: 0,
@@ -60,12 +68,14 @@ export const NIGHTS: readonly Night[] = [
   {
     id: 'harbour',
     name: 'Frozen Harbour',
+    seed: 7,
     land: 'harbour',
     hint: 'Fog over the ice, balloons in the fog.',
     length: 2200,
     speed: [24, 27],
     gap: [66, 46],
-    hazardGap: [95, 55],
+    hazardGap: [82, 44],
+    daring: 1.4,
     hazards: { balloon: 4, cloud: 2, tower: 1 },
     houses: { cottage: 2, townhouse: 3, cabin: 1 },
     wind: 1.5,
@@ -73,12 +83,14 @@ export const NIGHTS: readonly Night[] = [
   {
     id: 'peaks',
     name: 'Crystal Peaks',
+    seed: 12,
     land: 'peaks',
     hint: 'Ice arches and mountain wind.',
     length: 2300,
     speed: [25, 28],
     gap: [66, 46],
-    hazardGap: [90, 52],
+    hazardGap: [76, 40],
+    daring: 1.8,
     hazards: { arch: 3, cloud: 2, pine: 2, snowman: 1 },
     houses: { lodge: 3, cabin: 2 },
     wind: 3.5,
@@ -86,12 +98,14 @@ export const NIGHTS: readonly Night[] = [
   {
     id: 'city',
     name: 'Lantern City',
+    seed: 10,
     land: 'city',
     hint: 'Chimneys high and low.',
     length: 2500,
     speed: [26, 30],
     gap: [54, 40],
-    hazardGap: [80, 46],
+    hazardGap: [68, 36],
+    daring: 2.1,
     hazards: { tower: 3, balloon: 3, cloud: 2 },
     houses: { townhouse: 3, highrise: 3, gingerbread: 1 },
     wind: 1,
@@ -99,13 +113,15 @@ export const NIGHTS: readonly Night[] = [
   {
     id: 'blizzard',
     name: 'The Great Blizzard',
+    seed: 9,
     land: 'blizzard',
     hint: 'Somebody enormous is lonely.',
     length: 2300,
     giantAt: 1640,
     speed: [26, 30],
     gap: [60, 44],
-    hazardGap: [70, 44],
+    hazardGap: [62, 36],
+    daring: 2.3,
     hazards: { cloud: 4, snowman: 3, pine: 2, arch: 1 },
     houses: { gingerbread: 3, cottage: 2, lodge: 1 },
     wind: 3,
@@ -115,20 +131,22 @@ export const NIGHTS: readonly Night[] = [
 export const ENDLESS: Night = {
   id: 'endless',
   name: 'Endless Night',
+  seed: 0,
   land: 'hollow',
   lands: ['hollow', 'pines', 'city', 'harbour', 'peaks'],
   hint: 'Through all lands without a break. How far can you fly?',
   length: Infinity,
-  speed: [23, 38],
-  gap: [66, 44],
-  hazardGap: [110, 38],
+  speed: [23, 44],
+  gap: [66, 52],
+  hazardGap: [110, 34],
+  daring: 2.4,
   hazards: { cloud: 3, pine: 2, balloon: 2, snowman: 2, tower: 1, arch: 1 },
   houses: { cottage: 2, cabin: 2, townhouse: 2, gingerbread: 2, lodge: 1, highrise: 1 },
   wind: 1,
 };
 
 /** Endless Night reaches its top difficulty after this many metres. */
-const ENDLESS_RAMP = 6000;
+const ENDLESS_RAMP = 7000;
 
 /** 0 at the start of a night, 1 at its hardest. */
 export const difficulty = (night: Night, s: number): number =>

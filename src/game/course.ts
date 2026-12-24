@@ -242,7 +242,7 @@ export class Course {
         hazard.x = clamp(path.x, -11, 11);
       } else {
         // Close to the good line, never on it.
-        const clearance = kind === 'snowman' ? 0 : kind === 'pine' ? 4.6 : 6.6;
+        const clearance = kind === 'snowman' ? 0 : kind === 'pine' ? 4.6 : 6.6 - night.daring * difficulty(night, s);
         let side = random.sign();
         if (Math.abs(path.x + side * clearance) > HALF_WIDTH) side = -side as 1 | -1;
         hazard.x = clamp(path.x + side * (clearance + random.range(0, 5)), -HALF_WIDTH, HALF_WIDTH);
