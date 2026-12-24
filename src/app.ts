@@ -13,9 +13,10 @@ import { currentSleigh, currentTeam, isOpen, nextNight, nightAfter, newSleighs, 
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, PICTURES, save, type Volume } from './store';
 import { Hud } from './ui/hud';
+import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Menus, type Action, type WishState } from './ui/menus';
 
-type State = 'title' | 'map' | 'workshop' | 'stable' | 'flying' | 'paused' | 'ending' | 'result';
+type State = 'title' | 'map' | 'workshop' | 'stable' | 'flying' | 'paused' | 'ending' | 'result' | 'postcard';
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
@@ -42,6 +43,9 @@ export class Game {
   private wait = 0;
   /** Wishes of this night that need no more news. */
   private heard = new Set<number>();
+  private photo: HTMLCanvasElement | null = null;
+  private greeting = 0;
+  private card: HTMLCanvasElement | null = null;
 
   constructor(
     root: HTMLElement,
@@ -57,7 +61,7 @@ export class Game {
     this.stage = new Stage(this.surface, QUALITY[this.pace.quality], currentSleigh(this.saved.nights, this.saved.sleigh), currentTeam(this.saved.nights, this.saved.team));
     this.stage.onWhistle = () => this.state === 'flying' && this.sound.whistle();
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
-    this.menus = new Menus((action, night) => this.act(action, night));
+    this.menus = new Menus((action, night) => this.act(action, night), (name) => this.sign(name));
     this.input = new Input(this.surface, () => this.flight, () => this.back());
     root.append(this.hud.element, this.menus.element);
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.unlock(), { capture: true });
@@ -68,7 +72,7 @@ export class Game {
     follow();
     this.menus.element.addEventListener('keydown', (event) => {
       const arrow = arrowOf(event.code);
-      if (!arrow) return;
+      if (!arrow || (event.target instanceof HTMLInputElement && arrow[0])) return;
       event.preventDefault();
       moveFocus(this.menus.element, ...arrow);
     });
@@ -133,6 +137,7 @@ export class Game {
     if (this.state === 'flying') this.pause();
     else if (this.state === 'paused') this.resume();
     else if (this.state === 'map') this.act('title');
+    else if (this.state === 'postcard') this.act('result');
     else if (this.state === 'workshop' || this.state === 'stable' || this.state === 'result') this.act('map');
   }
 
@@ -149,6 +154,7 @@ export class Game {
       return;
     }
     this.sound.click();
+    if (action === 'postcard' || action === 'greeting' || action === 'save' || action === 'share' || action === 'result') return this.post(action);
     if (action === 'picture') {
       const { settings } = this.saved;
       settings.picture = PICTURES[(PICTURES.indexOf(settings.picture) + 1) % PICTURES.length]!;
@@ -176,6 +182,60 @@ export class Game {
       if (!this.idle) this.flight = this.demo();
       this.enter(action === 'title' || action === 'workshop' || action === 'stable' ? action : 'map');
     }
+  }
+
+  /** Everything about the postcard. The flight and its result stay as they are. */
+  private post(action: 'postcard' | 'greeting' | 'save' | 'share' | 'result'): void {
+    if (action === 'result') {
+      this.state = 'result';
+      document.body.dataset.state = 'result';
+      this.menus.resultAgain();
+    } else if (action === 'postcard') {
+      this.state = 'postcard';
+      document.body.dataset.state = 'postcard';
+      this.photo = this.stage.photo(PHOTO.width, PHOTO.height);
+      const probe = { files: [new File([''], 'card.jpg', { type: 'image/jpeg' })] };
+      this.menus.postcard(navigator.canShare?.(probe) ?? false, this.saved.signature);
+      this.showCard();
+    } else if (action === 'greeting') {
+      this.greeting = (this.greeting + 1) % GREETINGS.length;
+      this.showCard();
+    } else {
+      this.card?.toBlob((blob) => blob && void this.hand(action, new File([blob], `starlight-sleigh-${this.night.id}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', 0.92);
+    }
+  }
+
+  private async hand(way: 'save' | 'share', file: File): Promise<void> {
+    if (way === 'share') {
+      // Closing the list of apps is no error.
+      await navigator.share({ files: [file], title: GREETINGS[this.greeting] }).catch(() => undefined);
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  }
+
+  private sign(name: string): void {
+    this.saved.signature = name;
+    save(this.saved);
+    this.showCard();
+  }
+
+  private showCard(): void {
+    const { night, flight } = this;
+    this.card = drawCard(this.photo!, {
+      greeting: GREETINGS[this.greeting]!, from: this.saved.signature.trim(), place: `${night.land === 'pole' ? 'at' : 'in'} ${NIGHTS.find(({ land }) => land === night.land)!.name.replace(/^The /, 'the ')}`,
+      delivered: flight.delivered, rating: rate(flight).rating, date: new Date(),
+    });
+    // Half the size is enough on the screen and quick to make while somebody types.
+    const small = document.createElement('canvas');
+    small.width = CARD.width / 2;
+    small.height = CARD.height / 2;
+    small.getContext('2d')!.drawImage(this.card, 0, 0, small.width, small.height);
+    this.menus.showCard(small.toDataURL('image/jpeg', 0.88));
   }
 
   private startQuality(): QualityName {
@@ -246,7 +306,7 @@ export class Game {
           progress: flight.phase === 'arrived' && wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
         })),
         wreaths: [flight.wreaths, endless ? null : flight.course.wreathCount], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
-        newBest, news, distance, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+        newBest, news, distance, postcard: flight.phase === 'arrived' && !endless, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       });
       for (let n = 1; n <= result.rating; n++) this.sound.award(n);
     } else menus.hide();

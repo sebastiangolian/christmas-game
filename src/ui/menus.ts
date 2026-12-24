@@ -15,7 +15,7 @@ const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects' | 'gentle';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'result' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -67,6 +67,8 @@ export interface ResultDetails {
   news: string[];
   /** Metres of an endless flight, and whether nobody has flown further. */
   distance: number | null;
+  /** There is a lit tree to take a picture of. */
+  postcard: boolean;
   /** There is a next night and it is open. */
   canGoOn: boolean;
 }
@@ -80,12 +82,13 @@ const tabs = (open: 'workshop' | 'stable'): string => `
 export class Menus {
   readonly element = document.createElement('div');
 
-  constructor(onAction: (action: Action, id?: string) => void) {
+  constructor(onAction: (action: Action, id?: string) => void, onName: (name: string) => void) {
     this.element.className = 'menus';
     this.element.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
       if (button) onAction(button.dataset.action as Action, button.dataset.id);
     });
+    this.element.addEventListener('input', (event) => onName((event.target as HTMLInputElement).value));
   }
 
   hide(): void {
@@ -270,11 +273,44 @@ export class Menus {
           ${details.canGoOn ? `<button type="button" class="main-button" data-action="next" data-focus>${icons.play} Next night</button>` : ''}
           <button type="button" ${details.canGoOn ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>
           <button type="button" data-action="map">Journey</button>
+          ${details.postcard ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">Postcard</span></button>` : ''}
         </div>
       </section>`);
   }
 
+  /** Back from the postcard; nothing has changed in the meantime. */
+  resultAgain(): void {
+    this.open('result', this.lastResult);
+  }
+
+  postcard(canShare: boolean, from: string): void {
+    this.open('postcard', `
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <header>
+          <button type="button" class="round" data-action="result" aria-label="Back to the result">${icons.back}</button>
+          <h2 id="panel-title">Your postcard</h2>
+        </header>
+        <img class="card-picture" alt="Your postcard: the lit tree of this night with a greeting" />
+        <div class="card-choices">
+          <button type="button" data-action="greeting">Another greeting</button>
+          <label>From <input type="text" maxlength="28" autocomplete="off" value="${from.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)}" placeholder="Your name" /></label>
+        </div>
+        <div class="buttons">
+          ${canShare ? `<button type="button" class="main-button" data-action="share" data-focus>Share</button>` : ''}
+          <button type="button" ${canShare ? '' : 'class="main-button" data-focus'} data-action="save">Save the picture</button>
+        </div>
+      </section>`);
+  }
+
+  showCard(address: string): void {
+    const picture = this.element.querySelector<HTMLImageElement>('.card-picture');
+    if (picture) picture.src = address;
+  }
+
+  private lastResult = '';
+
   private open(name: string, html: string): void {
+    if (name === 'result') this.lastResult = html;
     this.element.dataset.open = name;
     this.element.innerHTML = html;
     const first = this.element.querySelector<HTMLElement>('[data-focus]');

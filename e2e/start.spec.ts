@@ -245,3 +245,27 @@ test("today's flight counts the days in a row", async ({ page }) => {
   await page.getByRole('button', { name: 'Journey' }).click();
   await expect(page.getByText('5 days in a row')).toBeVisible();
 });
+
+test('a postcard can be signed and saved', async ({ page }) => {
+  const errors = await open(page);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(120);
+  });
+  await page.getByRole('button', { name: 'Postcard' }).click();
+  const picture = page.getByRole('img', { name: /Your postcard/ });
+  const before = await picture.getAttribute('src');
+  // P pauses a flight and Space throws, but not here.
+  await page.getByLabel('From').pressSequentially('Pip P. Pepper');
+  await expect(page.getByLabel('From')).toHaveValue('Pip P. Pepper');
+  expect(await picture.getAttribute('src')).not.toBe(before);
+  await page.getByRole('button', { name: 'Another greeting' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save the picture' }).click()]);
+  expect(file.suggestedFilename()).toBe('starlight-sleigh-hollow.jpg');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Next night' })).toBeVisible();
+  // Coming back is not a second result.
+  expect(await page.evaluate(() => window.sleigh.state)).toBe('result');
+  expect(errors).toEqual([]);
+});

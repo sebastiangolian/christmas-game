@@ -65,6 +65,8 @@ export class Input {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    // Letters in a text field are letters.
+    if (event.target instanceof HTMLInputElement && event.code !== 'Escape') return;
     if (event.code === 'Escape' || event.code === 'KeyP') {
       if (!event.repeat) this.onPause();
       return;
