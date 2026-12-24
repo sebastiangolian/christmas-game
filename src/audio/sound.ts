@@ -1,18 +1,8 @@
 import type { FlightEvent } from '../game/flight';
-import { frequency, readChords, readMelody, songBeats, type Note, type Song } from './songs';
+import { Carol } from './carol';
+import { frequency, type Song } from './songs';
 
 const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-
-interface Playing {
-  song: Song;
-  notes: Note[];
-  chords: [number, number, number][];
-  beats: number;
-  /** Time of beat 0 of the current round. */
-  origin: number;
-  /** Next half beat to schedule. */
-  next: number;
-}
 
 /**
  * All sound is synthesised here: a music box with bass and sleigh bells for the carols, and the
@@ -28,8 +18,9 @@ export class Sound {
   private noise!: AudioBuffer;
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private howl!: { gain: GainNode; filter: BiquadFilterNode };
-  private playing: Playing | null = null;
-  private wanted: { song: Song; tempo: number } | null = null;
+  private carol: Carol | null = null;
+  /** The carol to play. Remembered, because the first call comes before sound is allowed. */
+  private wanted: Song | null = null;
   private timer = 0;
   private musicOn = true;
   private effectsOn = true;
@@ -49,20 +40,11 @@ export class Sound {
     this.effects.gain.setTargetAtTime(effects ? 0.75 : 0, now, 0.05);
   }
 
-  /** Changes the carol. `tempo` scales its speed. */
-  play(song: Song | null, tempo = 1): void {
-    this.wanted = song && { song, tempo };
-    if (!this.context) return;
-    if (!song) {
-      this.playing = null;
-      return;
-    }
-    if (this.playing?.song === song) return;
-    this.playing = {
-      song: { ...song, tempo: song.tempo * tempo }, notes: readMelody(song).flat(), chords: readChords(song), beats: songBeats(song),
-      origin: this.context.currentTime + 0.15, next: 0,
-    };
-    this.playing.song.title = song.title;
+  /** Plays this carol from the start, or goes on with it when it is the one that plays already. */
+  play(song: Song): void {
+    this.wanted = song;
+    if (!this.context || this.carol?.song === song) return;
+    this.carol = new Carol(song, this.context.currentTime + 0.15);
   }
 
   /** Pausing the game or hiding the page stops the clock of the sound as well. */
@@ -218,7 +200,7 @@ export class Sound {
     this.set(this.musicOn, this.effectsOn);
     this.music.gain.value = this.musicOn ? 0.5 : 0;
     this.effects.gain.value = this.effectsOn ? 0.75 : 0;
-    if (this.wanted) this.play(this.wanted.song, this.wanted.tempo);
+    if (this.wanted) this.play(this.wanted);
     this.timer = window.setInterval(() => this.schedule(), 60);
   }
 
@@ -244,37 +226,20 @@ export class Sound {
 
   /** Hands the next quarter of a second of music to the browser. */
   private schedule(): void {
-    const { context, playing } = this;
-    if (!context || !playing || context.state !== 'running') return;
-    const { song, notes, chords, beats } = playing;
-    const beat = 60 / song.tempo;
-    // After a long break start from here instead of playing everything that was missed.
-    const due = playing.origin + playing.next * 0.5 * beat;
-    // After a busy moment the song goes on a little later. Late notes would all sound at once.
-    if (due < context.currentTime) playing.origin += context.currentTime - due + 0.02;
-    while (playing.origin + playing.next * 0.5 * beat < context.currentTime + 0.25) {
-      const position = playing.next * 0.5;
-      const at = playing.origin + position * beat;
+    const { context, carol } = this;
+    if (!context || !carol || context.state !== 'running') return;
+    for (const { at, beat, inBar, meter, index, chord, notes } of carol.take(context.currentTime, context.currentTime + 0.25)) {
       for (const note of notes) {
-        if (note.at < position || note.at >= position + 0.5) continue;
-        const start = at + (note.at - position) * beat;
-        this.bell(start, note.pitch + 12, 0.2, Math.max(0.5, note.beats * beat * 1.6), this.music);
-        this.pluck(start, note.pitch, 0.1, note.beats * beat);
-        if (this.energy > 0.7) this.bell(start, note.pitch + 24, 0.05, 0.4, this.music);
+        this.bell(note.at, note.pitch + 12, 0.2, Math.max(0.5, note.beats * beat * 1.6), this.music);
+        this.pluck(note.at, note.pitch, 0.1, note.beats * beat);
+        if (this.energy > 0.7) this.bell(note.at, note.pitch + 24, 0.05, 0.4, this.music);
       }
-      const chord = chords[Math.floor(position / song.meter)]!;
-      const inBar = position % song.meter;
       if (inBar === 0) this.bass(at, chord[0] - 12, beat * 1.1);
-      if (inBar === 2 && song.meter === 4) this.bass(at, chord[2] - 12, beat);
+      if (inBar === 2 && meter === 4) this.bass(at, chord[2] - 12, beat);
       if (inBar % 1 === 0 && inBar > 0) for (const pitch of chord) this.pluck(at, pitch + 12, 0.035, beat * 0.6);
       if (inBar % 1 === 0) this.jingle(at, 0.055 + (inBar === 0 ? 0.03 : 0));
       if (this.energy > 0.2 && inBar % 1 === 0.5) this.jingle(at, 0.03);
-      if (this.energy > 0.45) this.bell(at, chord[(playing.next * 2) % 3]! + 24, 0.045, 0.3, this.music);
-      playing.next++;
-      if (playing.next * 0.5 >= beats) {
-        playing.origin += beats * beat;
-        playing.next = 0;
-      }
+      if (this.energy > 0.45) this.bell(at, chord[(index * 2) % 3]! + 24, 0.045, 0.3, this.music);
     }
   }
 
