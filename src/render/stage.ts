@@ -134,6 +134,8 @@ export class Stage {
   /** Puts a new flight on the stage. */
   show(flight: Flight): void {
     this.flight = flight;
+    this.farewell = 0;
+    this.dawn = 0;
     this.world?.dispose();
     const land = this.enterLand(flight, true);
     this.world = new World(flight.course, this.quality);
@@ -163,8 +165,6 @@ export class Stage {
     this.renderer.setRenderTarget(this.post?.target ?? null);
     this.renderer.compile(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
-    this.farewell = 0;
-    this.dawn = 0;
     this.eye.set(flight.x * 0.7, flight.y + 7, -flight.s + 13);
   }
 
@@ -193,8 +193,10 @@ export class Stage {
     const { dawn, moonlight, ambient } = this;
     const fog = this.scene.fog as THREE.Fog;
     fog.color.set(land.fog.color).lerp(this.fogColor.set('#c98a96'), dawn);
-    fog.near = lerp(land.fog.near, 70, dawn);
-    fog.far = lerp(land.fog.far, 300, dawn);
+    // Clear air around the big tree at the end.
+    const clear = Math.max(dawn, this.farewell);
+    fog.near = lerp(land.fog.near, 85, clear);
+    fog.far = lerp(land.fog.far, 330, clear);
     moonlight.color.set(land.moon.color).lerp(this.fogColor.set('#ffb98a'), dawn);
     moonlight.intensity = lerp(land.moon.intensity, 2.1, dawn);
     ambient.color.set(land.ambient.sky).lerp(this.fogColor.set('#ffc4c4'), dawn);
@@ -354,7 +356,10 @@ export class Stage {
     this.camera.up.set(this.still ? 0 : Math.sin(-clamp(flight.vx / 19, -1, 1) * 0.045), 1, 0);
     if (this.finale?.running) {
       // Glide to a place from where the whole tree is visible.
-      this.farewell = Math.min(1, this.farewell + dt / 3.2);
+      if (this.farewell < 1) {
+        this.farewell = Math.min(1, this.farewell + dt / 3.2);
+        this.setWeather(this.landLook!);
+      }
       const t = smoothstep(0, 1, this.farewell);
       const treeZ = -this.finale.s;
       const back = 52 + upright * 50;
