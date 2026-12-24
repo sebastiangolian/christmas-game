@@ -1,0 +1,20 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Build and test output
+dist/
+coverage/
+test-results/
+playwright-report/
+.shots/
+*.tsbuildinfo
+
+# IDEs and editors
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# System files
+.DS_Store
+Thumbs.db
