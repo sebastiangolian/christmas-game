@@ -5,6 +5,7 @@ import type { HouseKind } from '../game/houses';
 import { landAt, type Land, type Night } from '../game/nights';
 import { LANDS, type PropKind } from './lands';
 import { propVariants } from './models/props';
+import { hasTrack, onTrack, trackEnd, trackX, trackY } from './track';
 
 export interface Placed {
   x: number;
@@ -36,7 +37,9 @@ const heightIn = (x: number, s: number, land: Land): number => {
 /** Height of the snow. Level where houses stand, hills at the sides. */
 export const groundHeight = (x: number, s: number, night: Night): number => {
   const { land, next, mix } = landAt(night, s);
-  return mix ? lerp(heightIn(x, s, land), heightIn(x, s, next), mix) : heightIn(x, s, land);
+  const height = mix ? lerp(heightIn(x, s, land), heightIn(x, s, next), mix) : heightIn(x, s, land);
+  if (x < 12 || !hasTrack(night, s)) return height;
+  return lerp(height, trackY(s) - 0.12, onTrack(x, s));
 };
 
 /** Low things may stand under the flight path, between the rows of houses. */
@@ -52,6 +55,8 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
   const houses: PlacedHouse[] = [];
   const start = chunk.index * CHUNK;
   // Nothing stands on the square with the tree or on the plain of the giant.
+  /** The hill with the tunnel. */
+  const inHill = (x: number, s: number): boolean => hasTrack(night, trackEnd(night) - 1) && s > trackEnd(night) - 3 && s < trackEnd(night) + 22 && x > 9 && x < 40;
   const clear = (s: number): boolean => s < (night.giantAt ?? night.length) - 48 || (!night.giantAt && s > night.length + 120);
 
   // More houses climb the slopes.
@@ -61,6 +66,8 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       for (const side of [-1, 1]) {
         for (const distance of [23, 33]) {
           if (random.chance(distance === 23 ? 0.34 : 0.55)) continue;
+          // The railway needs this place.
+          if (side > 0 && distance === 23 && hasTrack(night, start)) continue;
           houses.push({
             kind: random.pick(kinds), look: random.int(0, 99), x: side * (distance + random.range(-2, 3)),
             s: start + (row + 0.5) * ROW + random.range(-3, 3), turn: random.sign() > 0 ? 0 : Math.PI, scale: random.range(0.9, 1.1),
@@ -118,10 +125,12 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       }
       if (kind === 'fence' || kind === 'banner') turn = 0;
       if (!clear(s) && Math.abs(x) < 34) continue;
+      if (inHill(x, s)) continue;
+      if (hasTrack(night, start) && Math.abs(x - trackX(s)) < (BIG.has(kind) ? 9 : 4.2)) continue;
       const near = BIG.has(kind) ? (kind === 'ferrisWheel' ? 12 : 7) : 4.6;
       if (houses.some((house) => Math.abs(house.s - s) < near && Math.abs(house.x - x) < near + 0.6)) continue;
       props.push({ kind, variant, x, s, turn, scale });
     }
   }
-  return { props, houses: houses.filter((house) => clear(house.s)) };
+  return { props, houses: houses.filter((house) => clear(house.s) && !inHill(house.x, house.s)) };
 };

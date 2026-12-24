@@ -200,13 +200,12 @@ export class Actors {
       for (const hazard of chunk.hazards) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
       for (const wreath of chunk.wreaths) {
         const ahead = wreath.s - flight.s;
-        if (ahead < -14 || ahead > 230 || (closeUp && ahead < 40)) continue;
+        // Gone before it reaches the camera, which is right behind the sleigh.
+        if (ahead < -3.5 || ahead > 230 || (closeUp && ahead < 40)) continue;
         const mesh = this.wreaths.take();
-        // A caught wreath opens and lets the sleigh go.
-        const caught = flight.pastWreaths.get(wreath.id) ? Math.min(1, -ahead / 12) : 0;
         mesh.position.set(wreath.x, wreath.y, -wreath.s);
         mesh.rotation.z = Math.sin(time * 1.4 + wreath.id) * 0.08;
-        mesh.scale.setScalar(1 + caught * 0.7);
+        mesh.scale.setScalar(ahead < 0 ? 1 - ahead * 0.08 : 1);
       }
       for (const pickup of chunk.pickups) if (!flight.takenPickups.has(pickup.id)) this.placePickup(pickup, time);
     }
@@ -252,7 +251,8 @@ export class Actors {
   }
 
   private placeHazard(hazard: Hazard, flight: Flight): void {
-    if (hazard.s < flight.s - 20) return;
+    // Behind the sleigh it could only hide the view.
+    if (hazard.s < flight.s - (hazard.kind === 'arch' ? 14 : 8)) return;
     const mesh = this.hazards.get(hazard.kind)!.take();
     const at = hazardPosition(hazard, flight.time);
     const floats = hazard.kind === 'cloud' || hazard.kind === 'balloon';

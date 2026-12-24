@@ -51,6 +51,7 @@ export class Game {
     this.surface.setAttribute('aria-hidden', 'true');
     root.replaceChildren(this.surface);
     this.stage = new Stage(this.surface, QUALITY[this.pace.quality], currentSleigh(this.saved.nights, this.saved.sleigh));
+    this.stage.onWhistle = () => this.state === 'flying' && this.sound.whistle();
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action, night) => this.act(action, night));
     this.input = new Input(this.surface, () => this.flight, () => this.back());
