@@ -103,8 +103,8 @@ export class Builder {
       bevelThickness: round,
       bevelSize: round * 0.4,
       bevelOffset: -round * 0.4,
-      bevelSegments: 2,
-      curveSegments: 3,
+      bevelSegments: 1,
+      curveSegments: 2,
     });
     geometry.translate(0, 0, -(d - round * 2) / 2);
     return this.add(geometry, part);

@@ -22,17 +22,20 @@ export interface Quality {
   /** Glow around lights. */
   bloom: boolean;
   snow: number;
+  /** Share of decorations: 0 none, 1 all. */
   detail: number;
+  /** How many parts of the valley, 80 metres each, are built in front of the sleigh. */
+  ahead: number;
 }
 
 export type QualityName = 'minimal' | 'low' | 'medium' | 'high';
 
 export const QUALITY: Record<QualityName, Quality> = {
   /** For computers without a graphics card, such as the one that runs the browser tests. */
-  minimal: { pixels: 0.3, shadows: false, bloom: false, snow: 120, detail: 0.4 },
-  low: { pixels: 1, shadows: false, bloom: false, snow: 700, detail: 0.6 },
-  medium: { pixels: 1.25, shadows: true, bloom: true, snow: 1600, detail: 1 },
-  high: { pixels: 1.5, shadows: true, bloom: true, snow: 2600, detail: 1 },
+  minimal: { pixels: 0.3, shadows: false, bloom: false, snow: 120, detail: 0, ahead: 1 },
+  low: { pixels: 1, shadows: false, bloom: false, snow: 700, detail: 0.6, ahead: 3 },
+  medium: { pixels: 1.25, shadows: true, bloom: true, snow: 1600, detail: 1, ahead: 4 },
+  high: { pixels: 1.5, shadows: true, bloom: true, snow: 2600, detail: 1, ahead: 4 },
 };
 
 /** Draws a flight. Knows nothing about menus or keys. */
@@ -65,7 +68,7 @@ export class Stage {
     public quality: Quality,
     look: SleighLook = CLASSIC,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixels >= 1, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -85,6 +88,7 @@ export class Stage {
 
   setQuality(quality: Quality): void {
     this.quality = quality;
+    if (this.world) this.world.quality = quality;
     if (this.renderer.shadowMap.enabled !== quality.shadows) {
       this.renderer.shadowMap.enabled = this.moonlight.castShadow = quality.shadows;
       this.scene.traverse((object) => {
@@ -105,7 +109,7 @@ export class Stage {
     this.flight = flight;
     this.world?.dispose();
     const land = LANDS[flight.night.land];
-    this.world = new World(flight.course, this.quality.detail);
+    this.world = new World(flight.course, this.quality);
     this.scene.add(this.world.group);
     this.world.update(flight.s, true);
     this.scene.fog = new THREE.Fog(land.fog.color, land.fog.near, land.fog.far);
