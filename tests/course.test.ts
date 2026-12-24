@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, ROW, type Chunk } from '../src/game/course';
 import { HOUSES } from '../src/game/houses';
-import { ENDLESS, LAND_LENGTH, landAt, NIGHTS } from '../src/game/nights';
+import { ENDLESS, LAND_LENGTH, landAt, madeOf, NIGHTS } from '../src/game/nights';
 import { groundHeight } from '../src/render/scenery';
 
 const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -78,5 +78,18 @@ it('turns one land into the next on an endless flight', () => {
   // No step in the ground where they meet.
   for (let s = LAND_LENGTH - 200; s < LAND_LENGTH + 200; s++) {
     for (const x of [0, 25, 60, 100]) expect(Math.abs(groundHeight(x, s, ENDLESS) - groundHeight(x, s + 1, ENDLESS))).toBeLessThan(1.4);
+  }
+});
+
+it('every land of Endless Night has its own houses and obstacles', () => {
+  const course = new Course(ENDLESS, 5);
+  const lands = ENDLESS.lands!;
+  for (let index = 0; index < (LAND_LENGTH / CHUNK) * lands.length; index++) {
+    const start = index * CHUNK;
+    const { houses, hazards } = madeOf(ENDLESS, start);
+    expect(houses).toBe(NIGHTS.find(({ land }) => land === landAt(ENDLESS, start).land)!.houses);
+    const chunk = course.chunk(index);
+    for (const house of chunk.houses) expect(Object.keys(houses), `${house.s}`).toContain(house.kind);
+    for (const hazard of chunk.hazards) expect(Object.keys(hazards), `${hazard.s}`).toContain(hazard.kind);
   }
 });

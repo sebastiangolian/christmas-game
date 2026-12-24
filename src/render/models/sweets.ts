@@ -19,7 +19,7 @@ export const swirl = (b: Builder, y: number, radius: number, sweet: string, stri
         const angle = start + t * Math.PI * 2.6;
         return [Math.cos(angle) * radius * (0.08 + t * 0.86), y + Math.sin(angle) * radius * (0.08 + t * 0.86), side * radius * 0.17];
       });
-      b.pipe(points, radius * 0.105, { paint: stripe, glow, snow: 0 }, 36);
+      b.pipe(points, radius * 0.105, { paint: stripe, glow, snow: 0 }, 26);
     }
   }
 };
@@ -33,7 +33,7 @@ const stick = (b: Builder, height: number, radius: number, stripe: string): void
 };
 
 const puff = (b: Builder, at: [number, number, number], radius: number, tone: readonly [string, string], sway = 0.08): void => {
-  b.ball(radius, { paint: [tone[0], tone[1]], at, glow: 0.1, sway, snow: 0.35 }, 11);
+  b.ball(radius, { paint: [tone[0], tone[1]], at, glow: 0.1, sway, snow: 0.35 }, 9);
 };
 
 export const SWEETS: Record<SweetKind, { variants: number; make: (b: Builder, random: Random) => void }> = {
@@ -67,8 +67,8 @@ export const SWEETS: Record<SweetKind, { variants: number; make: (b: Builder, ra
       const height = r.range(3, 5);
       stick(b, height + 0.5, 0.26, '#ff7aa8');
       puff(b, [0, height + 1.4, 0], 2.1, tone);
-      for (let i = 0; i < 6; i++) {
-        const angle = (i / 6) * Math.PI * 2 + r.range(-0.3, 0.3);
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2 + r.range(-0.3, 0.3);
         puff(b, [Math.cos(angle) * 1.5, height + 0.9 + r.range(-0.2, 0.9), Math.sin(angle) * 1.5], r.range(1, 1.4), tone);
       }
       puff(b, [r.range(-0.3, 0.3), height + 3, 0], 1.45, tone, 0.14);
