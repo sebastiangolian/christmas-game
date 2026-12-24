@@ -350,3 +350,25 @@ test('a wish and the team it brings are told during the flight', async ({ page }
   // Read together with what happened at the same moment.
   expect(told).toMatch(/A wish came true: \w+, \d\. New in the stable: Huskies\. Delivered\. \d+ in a row\.$/);
 });
+
+test('whoever is still throwing at the end sees the result first', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    for (let i = 0; i < 400 && window.sleigh.state === 'flying'; i++) window.sleigh.skip(0.5);
+    window.sleigh.skip(6);
+  });
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(250);
+  }
+  expect(await page.evaluate(() => window.sleigh.state)).toBe('result');
+  // The hands are quiet now.
+  const next = page.getByRole('button', { name: 'Next night' });
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
+  // Nobody has to read again how to steer.
+  await expect(page.getByText('Arrow keys steer the sleigh')).toBeHidden();
+});

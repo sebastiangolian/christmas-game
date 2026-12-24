@@ -85,9 +85,12 @@ export class Stage {
   private post: Post | null = null;
   /** 0 behind the sleigh, 1 in front of the tree. */
   private farewell = 0;
+  /** The free part of the window that the camera fills, also while it moves away again. */
+  private framed = { x: 0, y: 0, width: 1, height: 1, team: false };
+  private far = 12;
   private hurry = 0;
   /** In the workshop the camera looks at the sleigh from the side. */
-  portrait = false;
+  portrait: { x: number; y: number; width: number; height: number; team: boolean } | null = null;
   /** Called when the train greets the sleigh. */
   onWhistle: () => void = () => undefined;
   /** No shaking, leaning or speed blur. */
@@ -375,7 +378,7 @@ export class Stage {
     shared.wind.value = damp(shared.wind.value, flight.gust, 3, dt);
     shared.bend.value.x = Math.sin(flight.s * 0.0021) * 0.00042;
     world.update(flight.s);
-    this.actors.update(flight, time, dt, showAim, this.portrait);
+    this.actors.update(flight, time, dt, showAim, this.portrait !== null);
     const { finale } = this;
     this.meetGiant(flight, land, time, dt);
     if (finale) {
@@ -445,14 +448,26 @@ export class Stage {
     this.closeness = damp(this.closeness, this.portrait ? 1 : 0, 4, dt);
     this.lamp.intensity = this.closeness * 55;
     if (this.closeness > 0.001) {
+      this.framed = this.portrait ?? this.framed;
+      const { framed, camera } = this;
       const angle = 0.95 + Math.sin(time * 0.35) * 0.4;
-      const far = 9 + upright * 7;
-      const { x, y } = flight;
-      this.camera.position.lerp(this.spot.set(x + Math.sin(angle) * far, y + 2.6 + upright * 2, -flight.s + Math.cos(angle) * far), this.closeness);
-      // The panel covers the right side, or the lower half of a phone.
-      this.look.lerp(this.spot.set(x + 1.6 * (1 - upright / 0.7), y - 0.4 - upright * 4, -flight.s - 2.2 - 1.8 * (1 - upright / 0.7)), this.closeness);
+      // So far away that the sleigh, and its team when one is chosen, fill the free part of the window.
+      const slope = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const half = framed.team ? { width: 5.6, height: 2.7 } : { width: 4.6, height: 2.6 };
+      this.far = damp(this.far, Math.max(half.width / (slope * camera.aspect * framed.width), half.height / (slope * framed.height)), 5, dt);
+      const x = flight.x;
+      const z = -flight.s - (framed.team ? 2.7 : 1.6);
+      const y = flight.y + 0.4;
+      camera.position.lerp(this.spot.set(x + Math.sin(angle) * this.far, y + 0.24 * this.far, z + Math.cos(angle) * this.far), this.closeness);
+      this.look.lerp(this.spot.set(x, y, z), this.closeness);
+      // Moves the middle of the picture into the middle of the free part.
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      camera.setViewOffset(width, height, (0.5 - framed.x - framed.width / 2) * width * this.closeness, (0.5 - framed.y - framed.height / 2) * height * this.closeness, width, height);
       this.camera.up.set(0, 1, 0);
       this.lamp.position.copy(this.camera.position).y += 3;
+    } else if (this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
     }
     this.camera.lookAt(this.look);
     this.camera.updateMatrixWorld();
