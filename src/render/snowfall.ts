@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { pointScale } from './points';
 import { shared } from './materials';
 
+/** The strongest snowfall of all lands; `amount` 1 is a usual one. */
+export const MOST_SNOW = 2.4;
+
 const BOX = new THREE.Vector3(70, 44, 90);
 
 /** Snow in a box that travels with the camera. Flakes leaving on one side come back on the other. */
@@ -21,12 +24,14 @@ export class Snowfall {
     geometry.setAttribute('nature', new THREE.BufferAttribute(nature, 2));
     const material = new THREE.ShaderMaterial({
       uniforms: {
-        uBox: { value: BOX }, uDrift: { value: this.drift }, uAmount: { value: 1 }, uScale: pointScale, uTime: shared.time,
+        uBox: { value: BOX }, uDrift: { value: this.drift }, uAmount: { value: 1 }, uStreak: { value: new THREE.Vector3(0, -1, 0) }, uScale: pointScale, uTime: shared.time,
       },
       vertexShader: /* glsl */ `
         attribute vec2 nature;
         uniform vec3 uBox, uDrift;
         uniform float uAmount, uScale, uTime;
+        // Direction on the picture, and how much a fast flake is drawn out along it.
+        uniform vec3 uStreak;
         varying float vAlpha;
         void main() {
           vec3 corner = cameraPosition - vec3(uBox.x * 0.5, uBox.y * 0.5, uBox.z - 6.0);
@@ -35,14 +40,17 @@ export class Snowfall {
           vec4 view = viewMatrix * vec4(place, 1.0);
           gl_Position = projectionMatrix * view;
           float far = -view.z;
-          gl_PointSize = min(26.0, nature.y * uScale / max(1.0, far));
+          gl_PointSize = min(26.0 + uStreak.z * 50.0, nature.y * uScale / max(1.0, far) * (1.0 + uStreak.z * 3.5));
           vAlpha = step(nature.x, uAmount) * smoothstep(1.5, 5.0, far) * smoothstep(84.0, 40.0, far) * 0.85;
           if (vAlpha <= 0.0) gl_PointSize = 0.0;
         }`,
       fragmentShader: /* glsl */ `
+        uniform vec3 uStreak;
         varying float vAlpha;
         void main() {
-          float d = length(gl_PointCoord - 0.5) * 2.0;
+          vec2 spot = (gl_PointCoord - 0.5) * 2.0;
+          spot = vec2(dot(spot, uStreak.xy), dot(spot, vec2(-uStreak.y, uStreak.x)) * (1.0 + uStreak.z * 3.5));
+          float d = length(spot);
           gl_FragColor = vec4(vec3(0.95, 0.97, 1.0), smoothstep(1.0, 0.2, d) * vAlpha);
         }`,
       transparent: true,
@@ -54,10 +62,15 @@ export class Snowfall {
   }
 
   update(dt: number, amount: number, fall: number, wind: number): void {
-    this.points.material.uniforms.uAmount!.value = amount;
+    const { uniforms } = this.points.material;
+    uniforms.uAmount!.value = amount / MOST_SNOW;
+    // The y axis of a point sprite goes down.
+    const speed = Math.hypot(wind, fall);
+    uniforms.uStreak!.value.set(wind / speed, fall / speed, Math.min(1, Math.max(0, (speed - 5) / 12)));
     this.drift.y -= fall * dt;
     this.drift.x += wind * dt;
     // Keeps the numbers small, so the flakes do not start to jump in a long flight.
     if (this.drift.y < -4400) this.drift.y += 4400;
+    if (this.drift.x > 7000) this.drift.x -= 7000;
   }
 }

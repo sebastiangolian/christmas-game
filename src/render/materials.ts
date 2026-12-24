@@ -8,6 +8,8 @@ export const shared = {
   rim: { value: new THREE.Color('#7fa8ff') },
   snowColor: { value: new THREE.Color('#dfeaff') },
   wind: { value: 0 },
+  /** Loose snow that a storm drives over the ground, 0 to 1. */
+  blowing: { value: 0 },
   /** What a frozen lake mirrors: the sky at its foot and higher up, the aurora and the moon. */
   mirror: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] },
 };
@@ -41,6 +43,7 @@ const bindShared = (shader: { uniforms: Record<string, THREE.IUniform> }): void 
   shader.uniforms.uSnowColor = shared.snowColor;
   shader.uniforms.uWind = shared.wind;
   shader.uniforms.uMirror = shared.mirror;
+  shader.uniforms.uBlowing = shared.blowing;
 };
 
 const PROJECT = /* glsl */ `
@@ -174,7 +177,7 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone[2];\nuniform vec3 uShade[2];\nuniform vec3 uRoad[2];\nuniform float uRoadWidth[2];\nuniform float uIce[2];\nuniform vec4 uChange;\nuniform vec3 uMirror[4];\nuniform vec3 uRim;\n${NOISE_GLSL}`,
+        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone[2];\nuniform vec3 uShade[2];\nuniform vec3 uRoad[2];\nuniform float uRoadWidth[2];\nuniform float uIce[2];\nuniform vec4 uChange;\nuniform vec3 uMirror[4];\nuniform float uBlowing;\nuniform vec3 uRim;\n${NOISE_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -207,6 +210,12 @@ export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.M
         vec2 grain = floor(spot * 9.0);
         float spark = step(0.985, hash21(grain)) * pow(max(0.0, sin(hash21(grain + 5.0) * 40.0 + (cameraPosition.x + cameraPosition.z) * 0.9)), 12.0);
         totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * spark * 0.9 * (1.0 - road) * (1.0 - ice) * smoothstep(90.0, 20.0, length(vViewPosition));
+        if (uBlowing > 0.01) {
+          // Long veils close to the ground, two layers at different speeds.
+          vec2 way = vec2(spot.x * 0.045 - uTime * 0.75, spot.y * 0.24 + sin(spot.x * 0.08 + uTime * 0.7) * 0.5);
+          float veil = smoothstep(0.5, 0.85, noise2(way) * 0.65 + noise2(way * vec2(2.3, 2.9) - vec2(uTime * 0.9, 0.0)) * 0.35);
+          totalEmissiveRadiance += uSnowTone[0] * veil * uBlowing * 0.34;
+        }
         if (ice > 0.01) {
           vec3 back = normalize(vPlace - cameraPosition);
           back.y = abs(back.y);
