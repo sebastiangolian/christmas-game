@@ -124,7 +124,8 @@ export class Finale {
     this.glow.intensity = 25 + 30 * lit;
     const top = this.running && this.rating === 3 && this.clock > 4.6;
     this.starGlow.value = top ? 1 : 0.1;
-    this.starMesh.rotation.y = time * 0.7;
+    // Swings to and fro. In a full turn it would be a thin line half of the time.
+    this.starMesh.rotation.y = Math.sin(time * 0.9) * 0.7;
     this.starMesh.scale.setScalar(top ? 1.15 + Math.sin(time * 5) * 0.06 : 1);
     const joy = this.running ? smoothstep(1, 3, this.clock) * (0.25 + this.share * 0.75) : 0.15;
     for (const place of this.places) {

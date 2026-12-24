@@ -259,9 +259,25 @@ export class Stage {
     this.scene.add(this.sleigh.group);
   }
 
+  /** A picture of the scene as it is now, in a size of its own. */
+  photo(width: number, height: number): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    this.fit(width, height, 1);
+    this.render(shared.time.value, 0, false);
+    // The picture is only there until the end of this task.
+    canvas.getContext('2d')!.drawImage(this.renderer.domElement, 0, 0, width, height);
+    this.resize();
+    return canvas;
+  }
+
   resize(): void {
-    const { innerWidth: width, innerHeight: height } = window;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality.pixels));
+    this.fit(window.innerWidth, window.innerHeight, Math.min(window.devicePixelRatio, this.quality.pixels));
+  }
+
+  private fit(width: number, height: number, pixels: number): void {
+    this.renderer.setPixelRatio(pixels);
     this.renderer.setSize(width, height, false);
     this.post?.resize(width, height, this.renderer.getPixelRatio());
     this.camera.aspect = width / height;

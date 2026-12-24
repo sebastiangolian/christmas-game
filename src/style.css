@@ -168,6 +168,18 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   .menus[data-open='result'] :is(.numbers, .buttons, .letters) { margin-top: 0.7rem; }
 }
 
+/* The postcard */
+.menus[data-open='postcard'] { background: rgb(6 12 38 / 0.6); pointer-events: auto; }
+.menus[data-open='postcard'] .panel { width: min(46rem, 100%); margin: auto; }
+.menus[data-open='postcard'] header { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.8rem; }
+.menus[data-open='postcard'] h2 { font-size: 2rem; margin: 0; }
+.card-picture { display: block; width: auto; max-width: 100%; max-height: 56dvh; aspect-ratio: 1500 / 1060; margin: 0 auto; border-radius: 0.4rem; box-shadow: 0 0.6rem 1.8rem rgb(3 6 24 / 0.6); rotate: -0.6deg; }
+.card-choices { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7rem; margin-top: 1rem; }
+.card-choices label { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; }
+.card-choices input { font: inherit; color: var(--ink); width: 13rem; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 99px; border: 1.5px solid var(--edge); background: rgb(6 12 38 / 0.6); user-select: text; -webkit-user-select: text; }
+.card-choices input::placeholder { color: var(--dim); }
+.card-choices input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
 /* Letters with wishes */
 .letters { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.4rem; text-align: left; }
 .letters li { display: grid; grid-template-columns: 1.6rem 1fr auto; align-items: center; gap: 0.7rem; background: rgb(255 255 255 / 0.07); border-radius: 0.8rem; padding: 0.4rem 0.8rem; line-height: 1.25; }
@@ -296,7 +308,7 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .letters li { padding: 0.25rem 0.7rem; }
   .menus[data-open='result'] .eyebrow { display: none; }
   /* The letters may be below the edge, the way on never is. */
-  .menus[data-open='result'] .buttons button { padding-inline: 1em; }
+  .menus[data-open='result'] .buttons button { padding-inline: 0.8em; white-space: nowrap; }
   .menus[data-open='result'] .buttons { position: sticky; bottom: -0.5rem; margin-inline: -1.2rem; padding: 0.9rem 0.5rem 0.6rem; flex-wrap: nowrap; gap: 0.4rem; background: linear-gradient(transparent, rgb(13 22 58 / 0.97) 22%); border-radius: 0 0 1.2rem 1.2rem; }
   .sleighs { margin-top: 0.5rem; gap: 0.4rem; }
   .sleigh { min-height: 0; padding: 0.35rem 0.7rem; }
@@ -310,6 +322,13 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .panel h2 { font-size: 1.7rem; }
   .rating svg { width: 2.8rem; height: 2.8rem; }
   .buttons { margin-top: 0.8rem; }
+}
+
+@media (max-height: 480px) {
+  .menus[data-open='postcard'] .panel { width: min(52rem, 100%); display: grid; grid-template-columns: auto 1fr; gap: 0 1.2rem; align-items: center; }
+  .menus[data-open='postcard'] header { grid-column: 1 / -1; margin-bottom: 0.4rem; }
+  .card-picture { grid-row: 2 / 4; max-height: 66dvh; max-width: 52vw; }
+  .menus[data-open='result'] .buttons .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
