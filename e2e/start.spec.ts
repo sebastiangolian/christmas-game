@@ -372,3 +372,27 @@ test('whoever is still throwing at the end sees the result first', async ({ page
   // Nobody has to read again how to steer.
   await expect(page.getByText('Arrow keys steer the sleigh')).toBeHidden();
 });
+
+test('a result that has just come keeps the chosen button and ignores a throw with B', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+    navigator.getGamepads = () => [pad as unknown as Gamepad];
+    const frames = async () => {
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    };
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+    await frames();
+    pad.buttons[1]!.pressed = true;
+    await frames();
+    pad.buttons[1]!.pressed = false;
+    await frames();
+    document.querySelector<HTMLElement>('[data-action="map"]')!.focus();
+  });
+  expect(await page.evaluate(() => window.sleigh.state)).toBe('result');
+  const journey = page.getByRole('button', { name: 'Journey' });
+  await expect(journey).toBeEnabled();
+  await expect(journey).toBeFocused();
+});

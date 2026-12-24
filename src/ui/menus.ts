@@ -97,6 +97,11 @@ export class Menus {
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.pressed(), { capture: true });
   }
 
+  /** The result does not listen yet. */
+  get waiting(): boolean {
+    return this.quiet !== null;
+  }
+
   /** Something was pressed, on a gamepad too. */
   pressed(): void {
     if (this.quiet) this.quiet.last = performance.now();
@@ -118,7 +123,8 @@ export class Menus {
       if (time - quiet.last < QUIET && time - quiet.since < PATIENCE) return void setTimeout(look, 60);
       this.quiet = null;
       for (const button of buttons) button.removeAttribute('aria-disabled');
-      this.focusFirst();
+      // Whoever has chosen a button in the meantime keeps it.
+      if (!this.element.contains(document.activeElement)) this.focusFirst();
     };
     look();
   }

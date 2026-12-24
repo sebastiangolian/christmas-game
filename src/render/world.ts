@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { CHUNK, chimneyOf, type Course } from '../game/course';
 import { HOUSES, type HouseKind } from '../game/houses';
 import type { Model } from './builder';
-import { landAt, type Land } from '../game/nights';
-import { LANDS } from './lands';
+import { landAt, type Land, type Night } from '../game/nights';
+import { LANDS, type PropKind } from './lands';
 import { groundMaterial, poolMaterial, solidMaterial } from './materials';
 import { buildIsland } from './models/clouds';
 import { buildHouse, houseLooks } from './models/houses';
@@ -42,20 +42,39 @@ const modelFor = (key: string, build: () => Model): Model => {
   return model;
 };
 
-const feet = new WeakMap<THREE.BufferGeometry, { radius: number; height: number }>();
-/** How far a thing reaches where it touches the ground, and how high it is. */
-const reachOf = ({ geometry }: Model): { radius: number; height: number } => {
+interface Foot {
+  radius: number;
+  height: number;
+  /** How far it goes on under the ground, made for a place that is not level. */
+  depth: number;
+}
+
+const feet = new WeakMap<THREE.BufferGeometry, Foot>();
+/** How far a thing reaches where it touches the ground, and how high and deep it is. */
+export const footOfModel = ({ geometry }: Model): Foot => {
   let foot = feet.get(geometry);
   if (!foot) {
-    foot = { radius: 0, height: 0 };
+    foot = { radius: 0, height: 0, depth: 0 };
     const { array, count } = geometry.getAttribute('position');
     for (let i = 0; i < count * 3; i += 3) {
-      if (array[i + 1]! < 0.5) foot.radius = Math.max(foot.radius, Math.hypot(array[i]!, array[i + 2]!));
-      foot.height = Math.max(foot.height, array[i + 1]!);
+      const y = array[i + 1]!;
+      if (y < 0.5) foot.radius = Math.max(foot.radius, Math.hypot(array[i]!, array[i + 2]!));
+      foot.height = Math.max(foot.height, y);
+      foot.depth = Math.max(foot.depth, -y);
     }
     feet.set(geometry, foot);
   }
   return foot;
+};
+
+/** Height for a thing on uneven ground, or null where it would be buried on one side to be on the ground on the other. */
+export const standOn = (kind: PropKind, x: number, s: number, scale: number, { radius, height, depth }: Foot, night: Night): number | null => {
+  const { low, high, middle } = underFoot(x, s, radius * scale, night);
+  // A lump sticks in every slope and has no side that could hang in the air.
+  if (kind === 'rock') return middle - height * scale * 0.25;
+  // Its lowest point decides, unless the model goes on under the ground.
+  const y = Math.min(middle, low + depth * scale);
+  return y < middle && high - y > height * scale * 0.6 ? null : y;
 };
 
 /** Builds the valley part by part in front of the sleigh and removes it behind. */
@@ -177,11 +196,8 @@ export class World {
       if (detail < 1 && i % 3 === 2 && prop.kind !== 'lamp') return;
       const key = `prop ${land} ${prop.kind} ${prop.variant}`;
       const build = (simple: boolean) => buildProp(prop.kind, prop.variant, LANDS[land], simple);
-      const foot = reachOf(modelFor(key, () => build(false)));
-      const { low, high } = underFoot(prop.x, prop.s, foot.radius * prop.scale, night);
-      // Up to its middle in the slope on one side, or in the air on the other: better nothing.
-      if (land !== 'clouds' && high - low > foot.height * prop.scale * 0.45) return;
-      put(key, build, prop.x, prop.s, prop.turn, prop.scale, low - 0.05);
+      const y = land === 'clouds' ? groundHeight(prop.x, prop.s, night) : standOn(prop.kind, prop.x, prop.s, prop.scale, footOfModel(modelFor(key, () => build(false))), night);
+      if (y !== null) put(key, build, prop.x, prop.s, prop.turn, prop.scale, y - 0.05);
     });
     const near: THREE.Mesh[] = [];
     const far: THREE.Mesh[] = [];
