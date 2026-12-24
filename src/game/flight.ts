@@ -1,5 +1,5 @@
 import { clamp, damp, noise1 } from '../core/math';
-import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target } from './course';
+import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target, type Wreath } from './course';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night } from './nights';
@@ -19,6 +19,8 @@ const SAFE_TIME = 1.8;
 const COMET_TIME = 4.5;
 const MAGNET_TIME = 9;
 const BODY = 1.1;
+/** How far from the middle of a wreath the sleigh still flies through. */
+export const WREATH_REACH = 3.1;
 const COMBO_STEP = 3;
 const MAX_MULTIPLIER = 5;
 
@@ -90,6 +92,8 @@ export type FlightEvent =
   | { type: 'pickup'; pickup: Pickup; healed: boolean }
   | { type: 'hit'; hearts: number; x: number; y: number; s: number }
   | { type: 'smashed'; hazard: Hazard }
+  | { type: 'wreath'; wreath: Wreath; streak: number; points: number }
+  | { type: 'wreath-missed'; wreath: Wreath }
   | { type: 'close'; points: number }
   | { type: 'snowball'; ball: Snowball }
   | { type: 'giant' }
@@ -121,6 +125,9 @@ export class Flight {
   passed = 0;
   combo = 0;
   bestCombo = 0;
+  /** Wreaths flown through, all in all and in a row. */
+  wreaths = 0;
+  wreathStreak = 0;
   hits = 0;
   safe = 0;
   comet = 0;
@@ -135,6 +142,8 @@ export class Flight {
   readonly takenStars = new Set<number>();
   readonly takenPickups = new Set<number>();
   readonly smashedHazards = new Set<number>();
+  /** Wreaths behind the sleigh: true when it flew through. */
+  readonly pastWreaths = new Map<number, boolean>();
   events: FlightEvent[] = [];
 
   private reload = 0;
@@ -427,6 +436,21 @@ export class Flight {
         this.starStreak = this.time - this.lastStarAt < 0.6 ? this.starStreak + 1 : 0;
         this.lastStarAt = this.time;
         this.events.push({ type: 'star', star, streak: this.starStreak });
+      }
+      for (const wreath of chunk.wreaths) {
+        if (wreath.s > this.s || this.pastWreaths.has(wreath.id)) continue;
+        const through = Math.hypot(wreath.x - this.x, wreath.y - this.y) < WREATH_REACH;
+        this.pastWreaths.set(wreath.id, through);
+        if (!through) {
+          this.wreathStreak = 0;
+          this.events.push({ type: 'wreath-missed', wreath });
+          continue;
+        }
+        this.wreaths++;
+        this.wreathStreak++;
+        const points = 50 * Math.min(5, this.wreathStreak);
+        this.score += points;
+        this.events.push({ type: 'wreath', wreath, streak: this.wreathStreak, points });
       }
       for (const pickup of chunk.pickups) {
         if (this.takenPickups.has(pickup.id)) continue;

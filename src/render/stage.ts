@@ -17,6 +17,7 @@ import { World } from './world';
 
 const SKY_LIGHT = new THREE.Vector3(-0.55, 1, 0.5).normalize();
 const SHADOW_SIZE = 46;
+const WREATH_COLORS = ['#7dff9a', '#ffd98a'].map((color) => new THREE.Color(color));
 const HEART_COLORS = ['#ff4d6d', '#ff9ab0', '#ffd98a'].map((color) => new THREE.Color(color));
 
 export interface Quality {
@@ -247,6 +248,15 @@ export class Stage {
     } else if (event.type === 'pickup') {
       const { x, y, s } = event.pickup;
       this.burst(x, y, s, [new THREE.Color('#ffffff'), new THREE.Color('#ff9ad0'), new THREE.Color('#8fe8ff')], 50, 8, 0.5, flight.speed);
+    } else if (event.type === 'wreath') {
+      const { x, y, s } = event.wreath;
+      for (let i = 0; i < 40; i++) {
+        const angle = (i / 40) * Math.PI * 2;
+        this.sparks.add({
+          x: x + Math.cos(angle) * 3.9, y: y + Math.sin(angle) * 3.9, z: -s, vx: Math.cos(angle) * 5, vy: Math.sin(angle) * 5, vz: -flight.speed * 0.8,
+          life: 0.9, size: 0.7, grow: 0.2, color: i % 2 ? WREATH_COLORS[0]! : WREATH_COLORS[1]!, strength: 1.4, drag: 1,
+        });
+      }
     } else if (event.type === 'hit') {
       this.shake = 1;
       this.burst(event.x, event.y, event.s, [new THREE.Color('#ffffff'), new THREE.Color('#a9c4ff')], 70, 10, 0.55, flight.speed * 0.7);
@@ -274,7 +284,7 @@ export class Stage {
     shared.wind.value = damp(shared.wind.value, flight.gust, 3, dt);
     shared.bend.value.x = Math.sin(flight.s * 0.0021) * 0.00042;
     world.update(flight.s);
-    this.actors.update(flight, time, dt, showAim);
+    this.actors.update(flight, time, dt, showAim, this.portrait);
     const { finale } = this;
     this.meetGiant(flight, land, time, dt);
     if (finale) {

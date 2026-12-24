@@ -26,7 +26,8 @@ const rating = (stars: number, label = `${stars} of 3 stars`): string => `
   </span>`;
 
 export interface ResultDetails {
-  stars: number;
+  /** Caught, and all there are on a night that ends. */
+  wreaths: [caught: number, all: number | null];
   bestCombo: number;
   perfects: number;
   lost: boolean;
@@ -75,7 +76,7 @@ export class Menus {
         <span class="card-text">
           <span class="card-name">${i + 1}. ${night.name}</span>
           <span class="card-hint">${open ? night.hint : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`}</span>
-          ${open ? `<span class="card-best">${rating(best?.rating ?? 0)}${best?.score ? `<b>${number.format(best.score)}</b>` : ''}</span>` : ''}
+          ${open ? `<span class="card-best">${rating(best?.rating ?? 0)}${best?.wreaths ? `<span class="medal" role="img" aria-label="All wreaths caught">${icons.wreath}</span>` : ''}${best?.score ? `<b>${number.format(best.score)}</b>` : ''}</span>` : ''}
         </span>`;
       return open
         ? `<li><button type="button" class="card${night === next ? ' is-next' : ''}" data-action="fly" data-id="${night.id}" ${night === next ? 'data-focus' : ''}>${inner}</button></li>`
@@ -115,7 +116,7 @@ export class Menus {
       const swatch = `<i class="swatch" style="--body:${look.body};--dark:${look.dark};--trim:${look.trim};--dust:${look.dust}"></i>`;
       return open
         ? `<li><button type="button" class="sleigh" data-action="sleigh" data-id="${look.id}" aria-pressed="${look === current}" ${look === current ? 'data-focus' : ''}>${swatch}<span>${look.name}</span></button></li>`
-        : `<li><div class="sleigh is-locked">${swatch}<span>${look.name}<small>${icons.star}${look.stars} stars</small></span></div></li>`;
+        : `<li><div class="sleigh is-locked">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}All wreaths of ${look.wreaths} nights` : `${icons.star}${look.stars} stars`}</small></span></div></li>`;
     });
     this.open('workshop', `
       <section class="panel" aria-labelledby="panel-title">
@@ -188,7 +189,7 @@ export class Menus {
           <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>
           <div><dt>Perfect</dt><dd>${details.perfects}</dd></div>
           <div><dt>Best row</dt><dd>${details.bestCombo}</dd></div>
-          <div><dt>Stars</dt><dd>${details.stars}</dd></div>
+          <div><dt>Wreaths</dt><dd>${details.wreaths[0]}${details.wreaths[1] === null ? '' : `/${details.wreaths[1]}`}</dd></div>
         </dl>
         <div class="buttons">
           ${details.canGoOn ? `<button type="button" class="main-button" data-action="next" data-focus>${icons.play} Next night</button>` : ''}

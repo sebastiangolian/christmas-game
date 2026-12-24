@@ -110,6 +110,8 @@ export class Hud {
     } else if (event.type === 'warm') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.36 }, 'His heart is warm!', 'perfect');
       this.spoken.textContent = 'The heart of the Snow Giant is warm. The storm is over.';
+    } else if (event.type === 'wreath') {
+      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, `${event.streak > 1 ? `${event.streak} wreaths! ` : ''}+${event.points}`, 'good');
     } else if (event.type === 'close') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
     } else if (event.type === 'wasted') {

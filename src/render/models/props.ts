@@ -298,3 +298,27 @@ export const buildProp = (kind: PropKind, variant: number, land: LandLook): Mode
   MAKERS[kind].make(b, Random.for(17, kind.length, kind.charCodeAt(0), variant), land);
   return b.build();
 };
+
+/** The wreath to fly through: fir branches, berries, lights and a bow. The middle is the origin. */
+export const wreathRing = (b: Builder): void => {
+  const radius = 3.9;
+  for (let i = 0; i < 46; i++) {
+    const angle = (i / 46) * Math.PI * 2;
+    for (const layer of [0, 1, 2]) {
+      const lean = angle + 0.9 + (layer - 1) * 0.5;
+      const r = radius + (layer - 1) * 0.42;
+      b.add(new THREE.ConeGeometry(0.2, 1.15, 5), {
+        paint: layer === 1 ? ['#2f8a56', '#6fd08c'] : ['#14502f', '#3b9a60'],
+        at: [Math.cos(angle) * r, Math.sin(angle) * r, (layer - 1) * 0.16 + (i % 2) * 0.12], turn: [(i % 3 - 1) * 0.3, 0, lean], glow: 0.12, snow: layer === 1 ? 0.5 : 0,
+      });
+    }
+    if (i % 4 === 0) b.ball(0.24, { paint: '#ff3b4b', at: [Math.cos(angle) * radius, Math.sin(angle) * radius, 0.4], glow: 0.5, snow: 0 }, 8);
+    if (i % 4 === 2) b.ball(0.16, { paint: '#ffe08a', at: [Math.cos(angle) * radius, Math.sin(angle) * radius, 0.42], glow: 3, blink: 1 + (i % 3) }, 6);
+  }
+  const bow = { paint: ['#b01c30', '#ff4d62'] as [string, string], glow: 0.25, snow: 0 };
+  for (const side of [-1, 1]) {
+    b.add(new THREE.SphereGeometry(0.75, 10, 8), { ...bow, at: [side * 0.85, -radius, 0.5], scale: [1.15, 0.72, 0.4], turn: [0, 0, side * 0.35] });
+    b.box(0.42, 1.7, 0.1, { ...bow, at: [side * 0.5, -radius - 1.1, 0.4], turn: [0, 0, side * 0.35] });
+  }
+  b.ball(0.36, { ...bow, at: [0, -radius, 0.7] }, 9);
+};

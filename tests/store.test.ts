@@ -25,9 +25,9 @@ it('survives a full or blocked storage', () => {
 });
 
 it('remembers results and repairs impossible ones', () => {
-  const nights = '{"nights":{"hollow":{"rating":2,"score":1200},"pines":{"rating":9,"score":-4},"peaks":null}}';
+  const nights = '{"nights":{"hollow":{"rating":2,"score":1200,"wreaths":true},"pines":{"rating":9,"score":-4},"peaks":null}}';
   expect(load(memory(nights)).nights).toEqual({
-    hollow: { rating: 2, score: 1200 }, pines: { rating: 0, score: 0 }, peaks: { rating: 0, score: 0 },
+    hollow: { rating: 2, score: 1200, wreaths: true }, pines: { rating: 0, score: 0 }, peaks: { rating: 0, score: 0 },
   });
 });
 

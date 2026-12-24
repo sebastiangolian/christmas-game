@@ -48,6 +48,9 @@ export interface Pickup extends Star {
   kind: PickupKind;
 }
 
+/** A ring of fir branches to fly through. */
+export type Wreath = Star;
+
 export interface Hazard {
   id: number;
   kind: HazardKind;
@@ -64,6 +67,7 @@ export interface Chunk {
   stars: Star[];
   pickups: Pickup[];
   hazards: Hazard[];
+  wreaths: Wreath[];
 }
 
 /** How far before a chimney a present has to leave the sleigh, at cruising speed and medium height. */
@@ -133,6 +137,14 @@ export class Course {
     return this.night.giantAt ?? this.night.length;
   }
 
+  /** Number of wreaths in a night that ends. */
+  get wreathCount(): number {
+    let count = 0;
+    // Built on the side, so the parts in use keep their state.
+    for (let index = 0; index * CHUNK < this.night.length; index++) count += (this.chunks.get(index) ?? this.build(index)).wreaths.length;
+    return count;
+  }
+
   /** Number of marked chimneys in a night that ends. */
   get targetCount(): number {
     return this.targetsUpTo(this.night.length).length;
@@ -182,13 +194,14 @@ export class Course {
     const { night, seed } = this;
     const start = index * CHUNK;
     const end = start + CHUNK;
-    const chunk: Chunk = { index, houses: [], stars: [], pickups: [], hazards: [] };
+    const chunk: Chunk = { index, houses: [], stars: [], pickups: [], hazards: [], wreaths: [] };
     if (index < 0) return chunk;
     const targets = this.targetsUpTo(end + 200).filter((house) => house.s >= start && house.s < end);
     chunk.houses.push(...targets);
     this.addHazards(chunk, start, end);
     this.addHouses(chunk, start, Random.for(seed, 211, index));
     this.addStars(chunk, start, end);
+    this.addWreath(chunk, start);
     // Nothing to collect or to avoid around the tree at the end.
     const { openFrom } = this;
     if (end > openFrom - 60) {
@@ -199,6 +212,7 @@ export class Course {
         chunk.pickups = chunk.pickups.filter(before);
       }
       chunk.hazards = chunk.hazards.filter(before);
+      chunk.wreaths = chunk.wreaths.filter(before);
       chunk.houses = chunk.houses.filter((house) => house.s < openFrom - 40);
     }
     return chunk;
@@ -280,6 +294,20 @@ export class Course {
       chunk.stars = chunk.stars.filter((star) => Math.hypot(star.s - s, star.x - x) > 3);
       const blocked = chunk.hazards.some((hazard) => Math.abs(hazard.s - s) < 9 && Math.abs(hazard.x - x) < 7);
       if (!blocked) chunk.pickups.push({ id: chunk.index, kind, x, y, s });
+    }
+  }
+
+  /** In every second part of the course one wreath hangs on the good line, away from anything dangerous. */
+  private addWreath(chunk: Chunk, start: number): void {
+    if (chunk.index % 2 === 0 || start < INTRO) return;
+    const random = Random.for(this.seed, 503, chunk.index);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const s = start + random.range(8, CHUNK - 8);
+      const { x, y } = this.guide(s);
+      const free = [...chunk.hazards, ...chunk.pickups].every((thing) => Math.abs(thing.s - s) > 15);
+      if (!free) continue;
+      chunk.wreaths.push({ id: chunk.index, x, y: clamp(y + random.range(-1.5, 1.5), MIN_Y + 1.5, MAX_Y - 1.5), s });
+      return;
     }
   }
 }

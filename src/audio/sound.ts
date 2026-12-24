@@ -119,6 +119,10 @@ export class Sound {
       case 'passed':
         this.tone(now, frequency(58), 0.12, 0.35, 'triangle', frequency(53));
         break;
+      case 'wreath':
+        [0, 4, 7, 11].forEach((step, i) => this.bell(now + i * 0.045, 72 + Math.min(12, event.streak * 2) + step, 0.2, 0.8, this.effects));
+        this.hiss(now, 0.35, 900, 3200, 0.16);
+        break;
       case 'close':
         this.hiss(now, 0.3, 3000, 900, 0.25);
         this.bell(now + 0.05, 88, 0.12, 0.4, this.effects);

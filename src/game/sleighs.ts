@@ -4,6 +4,8 @@ export interface SleighLook {
   name: string;
   /** Stars of the journey needed to use it. */
   stars: number;
+  /** Nights on which every wreath was caught. */
+  wreaths?: number;
   body: string;
   dark: string;
   trim: string;
@@ -13,7 +15,7 @@ export interface SleighLook {
   /** Colour of the stardust behind it, fresh and fading. */
   dust: string;
   dustEnd: string;
-  pattern: 'star' | 'holly' | 'moons' | 'icing' | 'stripes' | 'crystals' | 'waves' | 'crown';
+  pattern: 'star' | 'holly' | 'moons' | 'icing' | 'stripes' | 'crystals' | 'waves' | 'crown' | 'wreath';
   /** Own light of the body. */
   glow?: number;
 }
@@ -29,6 +31,7 @@ export const SLEIGHS: readonly [SleighLook, ...SleighLook[]] = [
   { id: 'ice', name: 'Ice Crystal', stars: 12, body: '#9fdcff', dark: '#3f86c8', trim: '#ffffff', cushion: '#5d8fd8', coat: '#5aa6dc', dust: '#c9f3ff', dustEnd: '#6fa8ff', pattern: 'crystals', glow: 0.22 },
   { id: 'aurora', name: 'Aurora', stars: 15, body: '#1fc59a', dark: '#5b2fae', trim: '#e6fff6', cushion: '#31206e', coat: '#6a3fc0', dust: '#6dffc0', dustEnd: '#b06bff', pattern: 'waves', glow: 0.3 },
   { id: 'gold', name: 'Solid Gold', stars: 18, body: '#ffc93f', dark: '#b0700f', trim: '#fff3c4', cushion: '#8c1f3c', coat: RED, dust: '#ffe88a', dustEnd: '#ffb02e', pattern: 'crown', glow: 0.18 },
+  { id: 'forest', name: 'Heart of the Forest', stars: 0, wreaths: 6, body: '#6b2f2a', dark: '#2c4a33', trim: '#9fe0a0', cushion: '#d8323c', coat: '#2c7a48', dust: '#ff8f8f', dustEnd: '#7dff9a', pattern: 'wreath', glow: 0.08 },
 ];
 
 export const sleighById = (id: string): SleighLook => SLEIGHS.find((look) => look.id === id) ?? SLEIGHS[0];

@@ -9,11 +9,16 @@ export interface Result {
   share: number;
   rating: 0 | 1 | 2 | 3;
   score: number;
+  /** Flew through every wreath of the night. */
+  allWreaths: boolean;
 }
 
 export const rate = (flight: Flight): Result => {
   const targets = flight.presentCount;
   const share = targets === 0 ? 0 : flight.delivered / targets;
   const reached = flight.phase === 'arrived' ? RATING_STEPS.filter((step) => share >= step).length : 0;
-  return { delivered: flight.delivered, targets, share, rating: reached as Result['rating'], score: flight.score };
+  return {
+    delivered: flight.delivered, targets, share, rating: reached as Result['rating'], score: flight.score,
+    allWreaths: flight.phase === 'arrived' && flight.wreaths === flight.course.wreathCount,
+  };
 };

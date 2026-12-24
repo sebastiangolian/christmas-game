@@ -46,7 +46,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     for (const [id, night] of Object.entries(data?.nights ?? {})) {
       const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
       const score = typeof night?.score === 'number' && night.score > 0 ? Math.floor(night.score) : 0;
-      saved.nights[id] = { rating, score };
+      saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}) };
     }
   } catch {
     // Damaged data: start fresh.
