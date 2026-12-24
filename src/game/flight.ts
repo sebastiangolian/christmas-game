@@ -358,7 +358,10 @@ export class Flight {
       fallTime,
       from: { x: this.x, y: this.y - 0.6, s: this.s },
       // A good throw is guided the last bit into the chimney. A bad one falls to the ground.
-      to: aim.target ? { x: aim.target.x, y: aim.target.y, s: aim.target.s } : { x: aim.x, y: aim.y, s: aim.s },
+      to: aim.target
+        ? { x: aim.target.x, y: aim.target.y, s: aim.target.s }
+        // Next to a high chimney the sleigh may be lower than the ring; a present still falls down.
+        : { x: aim.x, y: forGiant || aim.wagon !== null ? aim.y : Math.min(aim.y, this.y - 1.1), s: aim.s },
       target: aim.target,
       perfect: aim.perfect,
       fault: this.faultOf(aim),

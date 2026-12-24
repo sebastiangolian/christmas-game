@@ -79,6 +79,36 @@ test('every panel fits on the smallest phone', async ({ page }) => {
   expect(await outside()).toEqual([]);
 });
 
+for (const [name, viewport, insets] of [
+  ['upright', { width: 390, height: 844 }, { top: 59, bottom: 34, left: 0, right: 0 }],
+  ['on its side', { width: 844, height: 390 }, { top: 0, bottom: 21, left: 59, right: 59 }],
+] as const) {
+  test(`panels stay clear of the notch of a phone ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const client = await page.context().newCDPSession(page);
+    await client.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await open(page, SAVED);
+    const hidden = () =>
+      page.evaluate(({ top, bottom, left, right }) => {
+        const menus = document.querySelector('.menus')!;
+        const covered = (box: DOMRect) => box.left < left || box.right > window.innerWidth - right;
+        const items = [...menus.querySelectorAll('button')];
+        menus.scrollTop = 0;
+        const first = items.some((item) => covered(item.getBoundingClientRect()) || item.getBoundingClientRect().top < top);
+        menus.scrollTop = 1e4;
+        return first || items.some((item) => item.getBoundingClientRect().bottom > window.innerHeight - bottom);
+      }, insets);
+    await page.getByRole('button', { name: 'Start flying' }).click();
+    expect(await hidden()).toBe(false);
+    await page.getByRole('button', { name: 'Workshop' }).click();
+    expect(await hidden()).toBe(false);
+    await finish(page);
+    expect(await hidden()).toBe(false);
+    await page.getByRole('button', { name: 'Postcard' }).click();
+    expect(await hidden()).toBe(false);
+  });
+}
+
 test('arrow keys move through the map', async ({ page }) => {
   await open(page, SAVED);
   await page.keyboard.press('Enter');
