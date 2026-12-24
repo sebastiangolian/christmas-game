@@ -130,36 +130,50 @@ export interface GroundLook {
   ice: number;
 }
 
-export const groundMaterial = (look: GroundLook): THREE.MeshStandardMaterial => {
+/** The next land shows through between two distances. */
+export interface GroundChange {
+  look: GroundLook;
+  start: number;
+  length: number;
+  from: number;
+  to: number;
+}
+
+export const groundMaterial = (look: GroundLook, change?: GroundChange): THREE.MeshStandardMaterial => {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   material.onBeforeCompile = (shader) => {
     bindShared(shader);
-    shader.uniforms.uSnowTone = { value: new THREE.Color(look.snow) };
-    shader.uniforms.uShade = { value: new THREE.Color(look.shade) };
-    shader.uniforms.uRoad = { value: new THREE.Color(look.road) };
-    shader.uniforms.uRoadWidth = { value: look.roadWidth };
-    shader.uniforms.uIce = { value: look.ice };
+    const next = change?.look ?? look;
+    for (const [name, key] of [['uSnowTone', 'snow'], ['uShade', 'shade'], ['uRoad', 'road']] as const) {
+      shader.uniforms[name] = { value: [new THREE.Color(look[key]), new THREE.Color(next[key])] };
+    }
+    shader.uniforms.uRoadWidth = { value: [look.roadWidth, next.roadWidth] };
+    shader.uniforms.uIce = { value: [look.ice, next.ice] };
+    shader.uniforms.uChange = { value: new THREE.Vector4(change?.start ?? 0, change?.length ?? 1, change?.from ?? 0, change?.to ?? 0) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPlace;\n${BEND_GLSL}`)
       .replace('#include <project_vertex>', `${PROJECT}\nvPlace = placed;`);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone;\nuniform vec3 uShade;\nuniform vec3 uRoad;\nuniform float uRoadWidth;\nuniform float uIce;\nuniform vec3 uRim;\n${NOISE_GLSL}`,
+        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone[2];\nuniform vec3 uShade[2];\nuniform vec3 uRoad[2];\nuniform float uRoadWidth[2];\nuniform float uIce[2];\nuniform vec4 uChange;\nuniform vec3 uRim;\n${NOISE_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
         /* glsl */ `
         vec2 spot = vPlace.xz;
         float drift = noise2(spot * 0.13) * 0.6 + noise2(spot * 0.5) * 0.4;
-        vec3 tone = mix(uShade, uSnowTone, smoothstep(0.2, 0.75, drift));
+        float turned = clamp(mix(uChange.z, uChange.w, (-spot.y - uChange.x) / uChange.y), 0.0, 1.0);
+        vec3 snowTone = mix(uSnowTone[0], uSnowTone[1], turned), shadeTone = mix(uShade[0], uShade[1], turned), roadTone = mix(uRoad[0], uRoad[1], turned);
+        float roadWidth = mix(uRoadWidth[0], uRoadWidth[1], turned);
+        vec3 tone = mix(shadeTone, snowTone, smoothstep(0.2, 0.75, drift));
         float middle = abs(spot.x + sin(spot.y * 0.03) * 1.2);
-        float road = uRoadWidth > 0.0 ? 1.0 - smoothstep(uRoadWidth * 0.8, uRoadWidth * 1.15, middle + noise2(spot * 1.3) * 0.9) : 0.0;
+        float road = roadWidth > 0.2 ? 1.0 - smoothstep(roadWidth * 0.8, roadWidth * 1.15, middle + noise2(spot * 1.3) * 0.9) : 0.0;
         // Two tracks left by sleighs.
         float tracks = smoothstep(0.32, 0.1, abs(abs(middle) - 1.0)) * road;
-        tone = mix(tone, uRoad * (0.85 + 0.3 * noise2(spot * 3.0)), road * 0.75);
+        tone = mix(tone, roadTone * (0.85 + 0.3 * noise2(spot * 3.0)), road * 0.75);
         tone *= 1.0 - tracks * 0.22;
-        float ice = uIce * (1.0 - smoothstep(15.0, 21.0, abs(spot.x) + noise2(spot * 0.2) * 5.0));
+        float ice = mix(uIce[0], uIce[1], turned) * (1.0 - smoothstep(15.0, 21.0, abs(spot.x) + noise2(spot * 0.2) * 5.0));
         float crack = smoothstep(0.035, 0.0, abs(noise2(spot * 0.32) - 0.5)) + smoothstep(0.02, 0.0, abs(noise2(spot * 0.9 + 7.0) - 0.5)) * 0.5;
         vec3 iceTone = mix(vec3(0.03, 0.16, 0.24), vec3(0.16, 0.42, 0.52), noise2(spot * 0.11)) + crack * 0.35;
         tone = mix(tone, iceTone, ice * (0.55 + 0.45 * smoothstep(0.35, 0.6, noise2(spot * 0.21 + 3.0))));

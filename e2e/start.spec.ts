@@ -30,7 +30,7 @@ test('a night can be flown from the title to the result', async ({ page }) => {
   await expect(page.getByText('Whispering Pines is open now.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next night' })).toBeFocused();
   await page.getByRole('button', { name: 'Journey' }).click();
-  await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText('Line up the ring');
+  await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText('A quiet village');
   await expect(page.getByRole('button', { name: /Crystal Peaks/ })).toHaveCount(0);
   await page.getByRole('button', { name: /Whispering Pines/ }).click();
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.night.name)).toBe('Whispering Pines');
@@ -101,4 +101,30 @@ test('the last night ends with the Snow Giant and the morning', async ({ page })
   await page.evaluate(() => window.sleigh.skip(60));
   await expect(page.getByRole('heading', { name: 'Christmas morning' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('stars open sleighs and Endless Night', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() =>
+    localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":2,"score":9}},"distance":10}'),
+  );
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  await expect(page.getByRole('button', { name: 'Gingerbread' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Evergreen' }).click();
+  await expect(page.getByRole('button', { name: 'Evergreen' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Back to the journey' }).click();
+  await page.getByRole('button', { name: /Endless Night/ }).click();
+  // Without steering the sleigh is lost sooner or later.
+  await page.evaluate(() => {
+    for (let i = 0; i < 60 && window.sleigh.state === 'flying'; i++) window.sleigh.skip(10);
+    window.sleigh.skip(5);
+  });
+  await expect(page.getByRole('heading', { name: /metres$/ })).toBeVisible();
+  await expect(page.getByText('Your longest flight so far!')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  await expect(page.getByRole('button', { name: 'Evergreen' })).toHaveAttribute('aria-pressed', 'true');
 });

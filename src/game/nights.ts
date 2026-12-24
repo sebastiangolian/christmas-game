@@ -10,6 +10,8 @@ export interface Night {
   id: string;
   name: string;
   land: Land;
+  /** A longer flight passes through several lands, each `LAND_LENGTH` metres. */
+  lands?: readonly Land[];
   /** One line shown on the map. */
   hint: string;
   /** Metres to the Christmas tree at the end. Infinity: the night never ends. */
@@ -33,7 +35,7 @@ export const NIGHTS: readonly Night[] = [
     id: 'hollow',
     name: 'Snowy Hollow',
     land: 'hollow',
-    hint: 'A quiet village and a clear sky. Line up the ring and throw.',
+    hint: 'A quiet village and a clear sky.',
     length: 1900,
     speed: [21, 24],
     gap: [80, 56],
@@ -46,7 +48,7 @@ export const NIGHTS: readonly Night[] = [
     id: 'pines',
     name: 'Whispering Pines',
     land: 'pines',
-    hint: 'The forest is tall and the snowmen have good aim.',
+    hint: 'Tall trees, and snowmen with good aim.',
     length: 2100,
     speed: [23, 26],
     gap: [72, 50],
@@ -59,7 +61,7 @@ export const NIGHTS: readonly Night[] = [
     id: 'harbour',
     name: 'Frozen Harbour',
     land: 'harbour',
-    hint: 'Fog over the ice. Balloons drift without lights.',
+    hint: 'Fog over the ice, balloons in the fog.',
     length: 2200,
     speed: [24, 27],
     gap: [66, 46],
@@ -72,7 +74,7 @@ export const NIGHTS: readonly Night[] = [
     id: 'peaks',
     name: 'Crystal Peaks',
     land: 'peaks',
-    hint: 'Ice arches and mountain wind. Hold your line.',
+    hint: 'Ice arches and mountain wind.',
     length: 2300,
     speed: [25, 28],
     gap: [66, 46],
@@ -85,7 +87,7 @@ export const NIGHTS: readonly Night[] = [
     id: 'city',
     name: 'Lantern City',
     land: 'city',
-    hint: 'Chimneys high and low, and everyone is awake.',
+    hint: 'Chimneys high and low.',
     length: 2500,
     speed: [26, 30],
     gap: [54, 40],
@@ -98,7 +100,7 @@ export const NIGHTS: readonly Night[] = [
     id: 'blizzard',
     name: 'The Great Blizzard',
     land: 'blizzard',
-    hint: 'Something enormous is lonely at the North Pole.',
+    hint: 'Somebody enormous is lonely.',
     length: 2300,
     giantAt: 1640,
     speed: [26, 30],
@@ -114,7 +116,8 @@ export const ENDLESS: Night = {
   id: 'endless',
   name: 'Endless Night',
   land: 'hollow',
-  hint: 'No dawn, no tree, no mercy. How far can you fly?',
+  lands: ['hollow', 'pines', 'city', 'harbour', 'peaks'],
+  hint: 'Through all lands without a break. How far can you fly?',
   length: Infinity,
   speed: [23, 38],
   gap: [66, 44],
@@ -132,3 +135,21 @@ export const difficulty = (night: Night, s: number): number =>
   Math.min(1, Math.max(0, s / (Number.isFinite(night.length) ? night.length : ENDLESS_RAMP)));
 
 export const ramp = ([start, end]: Ramp, t: number): number => start + (end - start) * t;
+
+/** Whole parts of the course, so a part always belongs to one pair of lands. */
+export const LAND_LENGTH = 1200;
+/** The last metres of a land already look like the next one. */
+const LAND_CHANGE = 160;
+
+/** The land at a distance, and how far it has already turned into the next one (0..1). */
+export const landAt = (night: Night, s: number): { land: Land; next: Land; mix: number } => {
+  const { lands, land } = night;
+  if (!lands) return { land, next: land, mix: 0 };
+  const index = Math.max(0, Math.floor(s / LAND_LENGTH));
+  const left = (index + 1) * LAND_LENGTH - s;
+  return {
+    land: lands[index % lands.length]!,
+    next: lands[(index + 1) % lands.length]!,
+    mix: Math.min(1, Math.max(0, 1 - left / LAND_CHANGE)),
+  };
+};

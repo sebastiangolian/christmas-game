@@ -1,0 +1,34 @@
+/** The sleighs in Santa's workshop. They look different and fly the same. */
+export interface SleighLook {
+  id: string;
+  name: string;
+  /** Stars of the journey needed to use it. */
+  stars: number;
+  body: string;
+  dark: string;
+  trim: string;
+  cushion: string;
+  /** Santa's clothes. */
+  coat: string;
+  /** Colour of the stardust behind it, fresh and fading. */
+  dust: string;
+  dustEnd: string;
+  pattern: 'star' | 'holly' | 'moons' | 'icing' | 'stripes' | 'crystals' | 'waves' | 'crown';
+  /** Own light of the body. */
+  glow?: number;
+}
+
+const RED = '#cf2233';
+
+export const SLEIGHS: readonly [SleighLook, ...SleighLook[]] = [
+  { id: 'classic', name: 'Classic', stars: 0, body: '#c4202f', dark: '#7d0f22', trim: '#ffcf5a', cushion: '#2f6b4f', coat: RED, dust: '#ffd977', dustEnd: '#ff7ab0', pattern: 'star' },
+  { id: 'evergreen', name: 'Evergreen', stars: 3, body: '#1f7d4c', dark: '#0d4029', trim: '#f4e3b0', cushion: '#b3263a', coat: RED, dust: '#a8ffb0', dustEnd: '#ffe27a', pattern: 'holly' },
+  { id: 'midnight', name: 'Midnight Express', stars: 5, body: '#24357e', dark: '#0e1640', trim: '#c9d8ff', cushion: '#5d3f9e', coat: '#2c3f94', dust: '#9fc0ff', dustEnd: '#c58aff', pattern: 'moons' },
+  { id: 'gingerbread', name: 'Gingerbread', stars: 7, body: '#a9632d', dark: '#6b3716', trim: '#fff6ec', cushion: '#e2475b', coat: '#d8485c', dust: '#ffd9a0', dustEnd: '#ff9ab8', pattern: 'icing' },
+  { id: 'candy', name: 'Candy Cane', stars: 9, body: '#fff4f2', dark: '#f0c9cc', trim: '#e2304a', cushion: '#2f9f62', coat: RED, dust: '#ffffff', dustEnd: '#ff4b6b', pattern: 'stripes' },
+  { id: 'ice', name: 'Ice Crystal', stars: 12, body: '#9fdcff', dark: '#3f86c8', trim: '#ffffff', cushion: '#5d8fd8', coat: '#5aa6dc', dust: '#c9f3ff', dustEnd: '#6fa8ff', pattern: 'crystals', glow: 0.22 },
+  { id: 'aurora', name: 'Aurora', stars: 15, body: '#1fc59a', dark: '#5b2fae', trim: '#e6fff6', cushion: '#31206e', coat: '#6a3fc0', dust: '#6dffc0', dustEnd: '#b06bff', pattern: 'waves', glow: 0.3 },
+  { id: 'gold', name: 'Solid Gold', stars: 18, body: '#ffc93f', dark: '#b0700f', trim: '#fff3c4', cushion: '#8c1f3c', coat: RED, dust: '#ffe88a', dustEnd: '#ffb02e', pattern: 'crown', glow: 0.18 },
+];
+
+export const sleighById = (id: string): SleighLook => SLEIGHS.find((look) => look.id === id) ?? SLEIGHS[0];

@@ -1,3 +1,5 @@
+import { Color } from 'three';
+import { lerp } from '../core/math';
 import type { Land } from '../game/nights';
 import type { GroundLook } from './materials';
 
@@ -116,4 +118,21 @@ export const LANDS: Record<Land, LandLook> = {
     lamps: '#ff9d5c',
     props: { candyCane: 6, igloo: 1.6, pine: 14, crystal: 4, lamp: 5, gifts: 1.4, banner: 1.4, rock: 3, pineLit: 1 },
   },
+};
+
+const mixColor = (a: string, b: string, t: number): string => `#${new Color(a).lerp(new Color(b), t).getHexString()}`;
+
+/** Halfway between two values of the same shape: numbers and colours are mixed, the rest is kept. */
+const blend = <T>(a: T, b: T, t: number): T => {
+  if (typeof a === 'number') return lerp(a, b as number, t) as T;
+  if (typeof a === 'string') return mixColor(a, b as string, t) as T;
+  return Object.fromEntries(Object.entries(a as object).map(([key, value]) => [key, blend(value, (b as Record<string, unknown>)[key], t)])) as T;
+};
+
+/** Sky, light and weather on the way from one land to the next. */
+export const landBetween = (a: Land, b: Land, t: number): LandLook => {
+  if (t <= 0 || a === b) return LANDS[a];
+  const { props, ...from } = LANDS[a];
+  const { props: _, ...to } = LANDS[b];
+  return { ...blend(from, to, t), props };
 };

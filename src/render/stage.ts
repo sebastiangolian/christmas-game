@@ -4,9 +4,10 @@ import type { Flight, FlightEvent } from '../game/flight';
 import { Actors, partyColors } from './actors';
 import { Finale, TREE_AHEAD } from './finale';
 import { GiantView } from './giantView';
-import { LANDS, type LandLook } from './lands';
+import { landAt } from '../game/nights';
+import { landBetween, type LandLook } from './lands';
 import { shared } from './materials';
-import { CLASSIC, type SleighLook } from './models/sleigh';
+import { SLEIGHS, type SleighLook } from '../game/sleighs';
 import { pointScale, Sparks } from './points';
 import { Post } from './post';
 import { Sky } from './sky';
@@ -56,6 +57,8 @@ export class Stage {
   private flight: Flight | null = null;
   private finale: Finale | null = null;
   private giant: GiantView | null = null;
+  private landKey = '';
+  private landLook: LandLook | null = null;
   /** 0 the weather of the land, 1 a clear morning. */
   private dawn = 0;
   private readonly fogColor = new THREE.Color();
@@ -63,6 +66,10 @@ export class Stage {
   /** 0 behind the sleigh, 1 in front of the tree. */
   private farewell = 0;
   private hurry = 0;
+  /** In the workshop the camera looks at the sleigh from the side. */
+  portrait = false;
+  private closeness = 0;
+  private readonly lamp = new THREE.PointLight('#fff0dc', 0, 40, 1.2);
   private shake = 0;
   private readonly look = new THREE.Vector3();
   private readonly eye = new THREE.Vector3(0, 21, 12);
@@ -72,7 +79,7 @@ export class Stage {
   constructor(
     canvas: HTMLCanvasElement,
     public quality: Quality,
-    look: SleighLook = CLASSIC,
+    look: SleighLook = SLEIGHS[0],
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixels >= 1, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -88,7 +95,8 @@ export class Stage {
     shadow.camera.far = 190;
     shadow.bias = -0.0006;
     shadow.normalBias = 0.05;
-    this.scene.add(this.sky.mesh, this.moonlight, this.moonlight.target, this.ambient, this.sparks.points, this.snowfall.points, this.actors.group, this.sleigh.group);
+    this.scene.fog = new THREE.Fog('#000000', 10, 100);
+    this.scene.add(this.sky.mesh, this.moonlight, this.moonlight.target, this.ambient, this.sparks.points, this.snowfall.points, this.actors.group, this.sleigh.group, this.lamp);
     this.setQuality(quality);
   }
 
@@ -114,15 +122,11 @@ export class Stage {
   show(flight: Flight): void {
     this.flight = flight;
     this.world?.dispose();
-    const land = LANDS[flight.night.land];
+    const land = this.enterLand(flight, true);
     this.world = new World(flight.course, this.quality);
     this.scene.add(this.world.group);
     this.world.update(flight.s, true);
-    this.scene.fog = new THREE.Fog(land.fog.color, land.fog.near, land.fog.far);
-    this.sky.apply(land, land.storm);
     this.setWeather(land);
-    shared.rim.value.set(land.rim);
-    shared.snowColor.value.set(land.ground.snow);
     this.sparks.clear();
     this.finale?.dispose();
     this.finale = null;
@@ -135,6 +139,21 @@ export class Stage {
     this.farewell = 0;
     this.dawn = 0;
     this.eye.set(flight.x * 0.7, flight.y + 7, -flight.s + 13);
+  }
+
+  /** The look of the land the sleigh is in. Changes slowly on a flight through several lands. */
+  private enterLand(flight: Flight, fresh = false): LandLook {
+    // The far distance belongs to the next land a little earlier.
+    const { land, next, mix } = landAt(flight.night, flight.s + 60);
+    const key = `${land} ${next} ${mix.toFixed(2)}`;
+    if (!fresh && key === this.landKey) return this.landLook!;
+    this.landKey = key;
+    const look = (this.landLook = landBetween(land, next, mix));
+    this.sky.apply(look, look.storm);
+    shared.rim.value.set(look.rim);
+    shared.snowColor.value.set(look.ground.snow);
+    this.setWeather(look);
+    return look;
   }
 
   /** Light and fog between the storm of the land and the morning after it. */
@@ -236,8 +255,8 @@ export class Stage {
   render(time: number, dt: number, showAim: boolean): void {
     const { flight, world } = this;
     if (!flight || !world) return;
-    const land = LANDS[flight.night.land];
     shared.time.value = time;
+    const land = this.enterLand(flight);
     shared.wind.value = damp(shared.wind.value, flight.gust, 3, dt);
     shared.bend.value.x = Math.sin(flight.s * 0.0021) * 0.00042;
     world.update(flight.s);
@@ -299,6 +318,18 @@ export class Stage {
       this.camera.position.lerp(this.spot.set(Math.sin(time * 0.12) * 5, 13, treeZ + back), t);
       this.look.lerp(this.spot.set(lerp(12, 0, clamp(upright * 3, 0, 1)), 17 + upright * -30, treeZ), t);
       this.camera.up.set(0, 1, 0);
+    }
+    this.closeness = damp(this.closeness, this.portrait ? 1 : 0, 4, dt);
+    this.lamp.intensity = this.closeness * 55;
+    if (this.closeness > 0.001) {
+      const angle = 0.95 + Math.sin(time * 0.35) * 0.4;
+      const far = 9 + upright * 7;
+      const { x, y } = flight;
+      this.camera.position.lerp(this.spot.set(x + Math.sin(angle) * far, y + 2.6 + upright * 2, -flight.s + Math.cos(angle) * far), this.closeness);
+      // The panel covers the right side, or the lower half of a phone.
+      this.look.lerp(this.spot.set(x + 1.6 * (1 - upright / 0.7), y - 0.4 - upright * 4, -flight.s - 2.2 - 1.8 * (1 - upright / 0.7)), this.closeness);
+      this.camera.up.set(0, 1, 0);
+      this.lamp.position.copy(this.camera.position).y += 3;
     }
     this.camera.lookAt(this.look);
     this.camera.updateMatrixWorld();

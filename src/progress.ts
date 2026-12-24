@@ -1,4 +1,5 @@
 import { NIGHTS, type Night } from './game/nights';
+import { sleighById, SLEIGHS, type SleighLook } from './game/sleighs';
 import type { Result } from './game/rating';
 
 export interface NightRecord {
@@ -41,3 +42,18 @@ export const record = (progress: Progress, night: Night, result: Result): { newB
     opened: next && !wasOpen && isOpen(progress, next) ? next : null,
   };
 };
+
+/** Stars of the journey that open Endless Night. */
+export const ENDLESS_STARS = 4;
+
+export const isUnlocked = (progress: Progress, sleigh: SleighLook): boolean => totalStars(progress) >= sleigh.stars;
+
+/** The chosen sleigh, or the classic one when the choice is not available. */
+export const currentSleigh = (progress: Progress, id: string): SleighLook => {
+  const sleigh = sleighById(id);
+  return isUnlocked(progress, sleigh) ? sleigh : SLEIGHS[0];
+};
+
+/** Sleighs that a flight has brought into the workshop. */
+export const newSleighs = (starsBefore: number, starsNow: number): SleighLook[] =>
+  SLEIGHS.filter(({ stars }) => stars > starsBefore && stars <= starsNow);

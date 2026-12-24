@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CHUNK, chimneyOf, type Course } from '../game/course';
 import type { Model } from './builder';
+import { landAt, type Land } from '../game/nights';
 import { LANDS } from './lands';
 import { groundMaterial, poolMaterial, solidMaterial } from './materials';
 import { buildHouse, houseLooks } from './models/houses';
@@ -35,7 +36,7 @@ export class World {
   readonly group = new THREE.Group();
   private readonly chunks = new Map<number, THREE.Group>();
   private readonly solid: THREE.Material;
-  private readonly ground: THREE.Material;
+  private readonly grounds = new Map<string, THREE.Material>();
   private readonly pools = poolMaterial();
   private readonly poolShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
@@ -44,9 +45,7 @@ export class World {
     /** Used for parts that are built from now on. */
     public quality: Pick<Quality, 'detail' | 'ahead'>,
   ) {
-    const land = LANDS[course.night.land];
     this.solid = solidMaterial();
-    this.ground = groundMaterial(land.ground);
   }
 
   /** Builds at most one new part per call after the first, so a frame never waits for many. */
@@ -71,7 +70,7 @@ export class World {
     for (const chunk of this.chunks.values()) this.release(chunk);
     this.chunks.clear();
     this.solid.dispose();
-    this.ground.dispose();
+    this.grounds.forEach((ground) => ground.dispose());
     this.pools.dispose();
     this.poolShape.dispose();
     this.group.removeFromParent();
@@ -87,7 +86,7 @@ export class World {
   private build(index: number): THREE.Group {
     const { course } = this;
     const { night } = course;
-    const { land } = night;
+    const { land } = landAt(night, index * CHUNK);
     const group = new THREE.Group();
     group.add(this.buildGround(index));
     const chunk = course.chunk(index);
@@ -120,12 +119,12 @@ export class World {
     }
     for (const house of houses) {
       const look = house.look % houseLooks(house.kind);
-      const y = Math.min(...[-3, 3].flatMap((dx) => [-3, 3].map((ds) => groundHeight(house.x + dx, house.s + ds, land)))) + 0.5;
+      const y = Math.min(...[-3, 3].flatMap((dx) => [-3, 3].map((ds) => groundHeight(house.x + dx, house.s + ds, night)))) + 0.5;
       put(`house ${house.kind} ${look}`, () => buildHouse(house.kind, look), house.x, house.s, house.turn, house.scale, y);
     }
     props.forEach((prop, i) => {
       if (detail < 1 && i % 3 === 2 && prop.kind !== 'lamp') return;
-      const y = groundHeight(prop.x, prop.s, land) - 0.05;
+      const y = groundHeight(prop.x, prop.s, night) - 0.05;
       put(`prop ${land} ${prop.kind} ${prop.variant}`, () => buildProp(prop.kind, prop.variant, LANDS[land]), prop.x, prop.s, prop.turn, prop.scale, y);
     });
     for (const { model, matrices } of batches.values()) {
@@ -157,8 +156,24 @@ export class World {
     return group;
   }
 
+  /** One material per land, and one for every change from a land to the next. */
+  private groundFor(index: number): THREE.Material {
+    const start = index * CHUNK;
+    const { land, next } = landAt(this.course.night, start);
+    const from = landAt(this.course.night, start).mix;
+    const to = landAt(this.course.night, start + CHUNK - 0.01).mix;
+    const key = to > 0 ? `${land} ${next} ${start}` : land;
+    let ground = this.grounds.get(key);
+    if (!ground) {
+      const look = (name: Land) => LANDS[name].ground;
+      ground = to > 0 ? groundMaterial(look(land), { look: look(next), start, length: CHUNK, from, to }) : groundMaterial(look(land));
+      this.grounds.set(key, ground);
+    }
+    return ground;
+  }
+
   private buildGround(index: number): THREE.Mesh {
-    const { land } = this.course.night;
+    const { night } = this.course;
     const position: number[] = [];
     const normal: number[] = [];
     const indices: number[] = [];
@@ -167,10 +182,10 @@ export class World {
     for (let row = 0; row <= GROUND_STEPS; row++) {
       const s = start + (row / GROUND_STEPS) * CHUNK;
       for (const x of GROUND_X) {
-        position.push(x, groundHeight(x, s, land), -s);
+        position.push(x, groundHeight(x, s, night), -s);
         // From the height function itself, so parts meet without a seam.
-        const dx = groundHeight(x + 0.8, s, land) - groundHeight(x - 0.8, s, land);
-        const ds = groundHeight(x, s + 0.8, land) - groundHeight(x, s - 0.8, land);
+        const dx = groundHeight(x + 0.8, s, night) - groundHeight(x - 0.8, s, night);
+        const ds = groundHeight(x, s + 0.8, night) - groundHeight(x, s - 0.8, night);
         place.set(-dx, 1.6, ds).normalize();
         normal.push(place.x, place.y, place.z);
       }
@@ -185,7 +200,7 @@ export class World {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
     geometry.setIndex(indices);
-    const mesh = new THREE.Mesh(geometry, this.ground);
+    const mesh = new THREE.Mesh(geometry, this.groundFor(index));
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;

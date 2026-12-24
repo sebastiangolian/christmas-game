@@ -1,14 +1,15 @@
-import { NIGHTS, type Night } from '../game/nights';
+import { ENDLESS, NIGHTS, type Night } from '../game/nights';
 import { RATING_STEPS, type Result } from '../game/rating';
-import { isOpen, nextNight, totalStars, type Progress } from '../progress';
-import type { Settings } from '../store';
+import { SLEIGHS } from '../game/sleighs';
+import { currentSleigh, ENDLESS_STARS, isOpen, isUnlocked, nextNight, totalStars } from '../progress';
+import type { Saved, Settings } from '../store';
 import { icons } from './icons';
 
 const number = new Intl.NumberFormat('en-US');
 
 type Switch = 'music' | 'effects' | 'gentle';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'picture' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'sleigh' | 'picture' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -30,8 +31,10 @@ export interface ResultDetails {
   perfects: number;
   lost: boolean;
   newBest: boolean;
-  /** Name of the night this flight has opened. */
-  opened: string | null;
+  /** What this flight has opened: nights and sleighs. */
+  news: string[];
+  /** Metres of an endless flight, and whether nobody has flown further. */
+  distance: number | null;
   /** There is a next night and it is open. */
   canGoOn: boolean;
 }
@@ -40,11 +43,11 @@ export interface ResultDetails {
 export class Menus {
   readonly element = document.createElement('div');
 
-  constructor(onAction: (action: Action, night?: string) => void) {
+  constructor(onAction: (action: Action, id?: string) => void) {
     this.element.className = 'menus';
     this.element.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
-      if (button) onAction(button.dataset.action as Action, button.dataset.night);
+      if (button) onAction(button.dataset.action as Action, button.dataset.id);
     });
   }
 
@@ -62,7 +65,7 @@ export class Menus {
     if (picture) picture.textContent = PICTURE[settings.picture];
   }
 
-  map(progress: Progress, settings: Settings): void {
+  map({ nights: progress, settings, distance }: Saved): void {
     const next = nextNight(progress);
     const cards = NIGHTS.map((night, i) => {
       const best = progress[night.id];
@@ -75,19 +78,59 @@ export class Menus {
           ${open ? `<span class="card-best">${rating(best?.rating ?? 0)}${best?.score ? `<b>${number.format(best.score)}</b>` : ''}</span>` : ''}
         </span>`;
       return open
-        ? `<li><button type="button" class="card${night === next ? ' is-next' : ''}" data-action="fly" data-night="${night.id}" ${night === next ? 'data-focus' : ''}>${inner}</button></li>`
+        ? `<li><button type="button" class="card${night === next ? ' is-next' : ''}" data-action="fly" data-id="${night.id}" ${night === next ? 'data-focus' : ''}>${inner}</button></li>`
         : `<li><div class="card is-locked">${inner}<span class="lock">${icons.lock}</span></div></li>`;
     });
+    const stars = totalStars(progress);
+    const wide = `
+      <img src="./lands/endless.jpg" alt="" width="960" height="270" />
+      <span class="card-text">
+        <span class="card-name">${ENDLESS.name}</span>
+        <span class="card-hint">${stars >= ENDLESS_STARS ? ENDLESS.hint : `Earn ${ENDLESS_STARS} stars on the journey to open it.`}</span>
+        ${distance ? `<span class="card-best"><span>Longest flight</span><b>${number.format(distance)} m</b></span>` : ''}
+      </span>`;
+    cards.push(
+      stars >= ENDLESS_STARS
+        ? `<li class="wide"><button type="button" class="card" data-action="fly" data-id="${ENDLESS.id}">${wide}</button></li>`
+        : `<li class="wide"><div class="card is-locked">${wide}<span class="lock">${icons.lock}</span></div></li>`,
+    );
     this.open('map', `
       <section class="map" aria-labelledby="map-title">
         <header>
           <button type="button" class="round" data-action="title" aria-label="Back to the title">${icons.back}</button>
           <h2 id="map-title">The journey</h2>
-          <p class="stars-total">${icons.star}<b>${totalStars(progress)}</b>/${NIGHTS.length * 3}<span class="sr">stars</span></p>
+          <button type="button" data-action="workshop">${icons.sleigh} Workshop</button>
+          <p class="stars-total">${icons.star}<b>${stars}</b>/${NIGHTS.length * 3}<span class="sr">stars</span></p>
         </header>
         <ol class="cards">${cards.join('')}</ol>
         <div class="toggles">${toggle('gentle', 'Gentle flight', settings.gentle)}<p>Five hearts, and Santa throws the presents by himself.</p></div>
       </section>`);
+  }
+
+  /** Santa's workshop. The sleigh itself is shown by the scene. */
+  workshop({ nights: progress, sleigh }: Saved): void {
+    const current = currentSleigh(progress, sleigh);
+    const items = SLEIGHS.map((look) => {
+      const open = isUnlocked(progress, look);
+      const swatch = `<i class="swatch" style="--body:${look.body};--dark:${look.dark};--trim:${look.trim};--dust:${look.dust}"></i>`;
+      return open
+        ? `<li><button type="button" class="sleigh" data-action="sleigh" data-id="${look.id}" aria-pressed="${look === current}" ${look === current ? 'data-focus' : ''}>${swatch}<span>${look.name}</span></button></li>`
+        : `<li><div class="sleigh is-locked">${swatch}<span>${look.name}<small>${icons.star}${look.stars} stars</small></span></div></li>`;
+    });
+    this.open('workshop', `
+      <section class="panel" aria-labelledby="panel-title">
+        <header>
+          <button type="button" class="round" data-action="map" aria-label="Back to the journey">${icons.back}</button>
+          <h2 id="panel-title">Santa's workshop</h2>
+        </header>
+        <p>You have ${totalStars(progress)} of ${NIGHTS.length * 3} stars. New sleighs come with every few.</p>
+        <ul class="sleighs">${items.join('')}</ul>
+      </section>`);
+  }
+
+  /** Marks another sleigh without rebuilding the list. */
+  showSleigh(id: string): void {
+    for (const button of this.element.querySelectorAll('[data-action="sleigh"]')) button.setAttribute('aria-pressed', String((button as HTMLElement).dataset.id === id));
   }
 
   title(settings: Settings): void {
@@ -118,12 +161,17 @@ export class Menus {
   result(night: Night, result: Result, details: ResultDetails): void {
     const percent = Math.round(result.share * 100);
     const next = RATING_STEPS[result.rating as 0 | 1 | 2];
-    const headline = details.lost
+    const endless = details.distance !== null;
+    const headline = endless
+      ? `${number.format(details.distance!)} metres`
+      : details.lost
       ? 'The sleigh needs a rest'
       : night.giantAt && result.rating > 0
         ? 'Christmas morning'
         : ['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
-    const message = details.lost
+    const message = endless
+      ? 'The reindeer land on a quiet roof and ask for carrots.'
+      : details.lost
       ? `You lost your last heart after ${percent}% of the presents.`
       : next
         ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for the next star.`
@@ -132,9 +180,9 @@ export class Menus {
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <p class="eyebrow">${night.name}</p>
         <h2 id="panel-title">${headline}</h2>
-        ${rating(result.rating)}
+        ${endless ? '' : rating(result.rating)}
         <p>${message}</p>
-        ${details.opened ? `<p class="news">${details.opened} is open now.</p>` : details.newBest ? '<p class="news">A new best score!</p>' : ''}
+        ${(details.news.length ? details.news : details.newBest ? [details.distance === null ? 'A new best score!' : 'Your longest flight so far!'] : []).map((item) => `<p class="news">${item}</p>`).join('')}
         <dl class="numbers">
           <div><dt>Score</dt><dd>${number.format(result.score)}</dd></div>
           <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>
