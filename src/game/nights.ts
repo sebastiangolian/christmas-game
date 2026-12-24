@@ -188,15 +188,16 @@ export const ENDLESS: Night = {
   name: 'Endless Night',
   seed: 0,
   land: 'hollow',
-  lands: ['hollow', 'pines', 'city', 'harbour', 'peaks'],
+  lands: ['hollow', 'pines', 'candy', 'city', 'harbour', 'pole', 'peaks'],
   hint: 'Through all lands without a break. How far can you fly?',
   length: Infinity,
   speed: [23, 44],
   gap: [66, 52],
   hazardGap: [110, 34],
   daring: 2.4,
-  hazards: { cloud: 3, pine: 2, balloon: 2, snowman: 2, tower: 1, arch: 1 },
-  houses: { cottage: 2, cabin: 2, townhouse: 2, gingerbread: 2, lodge: 1, highrise: 1 },
+  // Every land brings its own; see `madeOf`.
+  hazards: { cloud: 1 },
+  houses: { cottage: 1 },
   wind: 1,
 };
 
@@ -226,3 +227,7 @@ export const landAt = (night: Night, s: number): { land: Land; next: Land; mix: 
     mix: Math.min(1, Math.max(0, 1 - left / LAND_CHANGE)),
   };
 };
+
+/** Houses and obstacles at a distance. A flight through several lands meets those of the night of each land. */
+export const madeOf = (night: Night, s: number): Pick<Night, 'houses' | 'hazards'> =>
+  night.lands ? NIGHTS.find(({ land }) => land === landAt(night, s).land)! : night;

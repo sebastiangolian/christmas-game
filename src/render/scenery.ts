@@ -2,7 +2,7 @@ import { lerp, noise1, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { CHUNK, ROW, type Chunk } from '../game/course';
 import type { HouseKind } from '../game/houses';
-import { landAt, type Land, type Night } from '../game/nights';
+import { landAt, madeOf, type Land, type Night } from '../game/nights';
 import { LANDS, type PropKind } from './lands';
 import { propVariants } from './models/props';
 import { hasTrack, onTrack, trackEnd, trackX, trackY } from '../game/track';
@@ -67,7 +67,7 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
 
   // More houses climb the slopes.
   if (land !== 'pines' && land !== 'peaks') {
-    const kinds = Object.keys(night.houses) as HouseKind[];
+    const kinds = Object.keys(madeOf(night, start).houses) as HouseKind[];
     for (let row = 0; row < CHUNK / ROW; row++) {
       for (const side of [-1, 1]) {
         for (const distance of [23, 33]) {

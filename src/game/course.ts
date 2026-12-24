@@ -1,7 +1,7 @@
 import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { HOUSES, type HouseKind } from './houses';
-import { difficulty, landAt, ramp, type HazardKind, type Night } from './nights';
+import { difficulty, landAt, madeOf, ramp, type HazardKind, type Night } from './nights';
 
 /** Distances are in metres: x to the right, y up, s forward along the flight. */
 export const CHUNK = 80;
@@ -126,7 +126,7 @@ export class Course {
         this.complete = true;
         break;
       }
-      const kind = weighted(random, night.houses);
+      const kind = weighted(random, madeOf(night, at).houses);
       const facing = random.sign();
       const id = targetHouses.length;
       const house: House = { kind, x: this.nextX(previous?.x ?? 0, at - (previous?.s ?? 0), ramp(night.speed, difficulty(night, at))), s: at, facing, look: random.int(0, 99) };
@@ -232,7 +232,7 @@ export class Course {
       for (const side of [-1, 1] as const) {
         const x = side * random.range(6.5, 12.5);
         const facing = random.sign();
-        const kind = weighted(random, night.houses);
+        const kind = weighted(random, madeOf(night, start).houses);
         const look = random.int(0, 99);
         const wanted = random.chance(density);
         const width = HOUSES[kind].width / 2;
@@ -254,7 +254,7 @@ export class Course {
       const slot = start + (CHUNK / count) * (n + random.next());
       const s = Math.floor(slot / ROW) * ROW;
       if (s < INTRO + 20 || s >= end || chunk.hazards.some((other) => Math.abs(other.s - s) < ROW)) continue;
-      const kind = weighted(random, night.hazards);
+      const kind = weighted(random, madeOf(night, start).hazards);
       const path = this.guide(s);
       const hazard: Hazard = { id: chunk.index * 100 + n, kind, x: 0, y: 0, s, phase: random.range(0, Math.PI * 2) };
       if (kind === 'arch') {
