@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Course } from '../src/game/course';
 import { dailyFlight, dayBefore, dayOf, recordDaily, streakOn, TWISTS } from '../src/game/daily';
-import { Flight } from '../src/game/flight';
+import { Flight, RULES } from '../src/game/flight';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
 import { load, save } from '../src/store';
 import { fly } from './helpers';
+import { human, SKILLS } from './human';
 
 const days = Array.from({ length: 63 }, (_, i) => dayOf(new Date(2026, 11, 1 + i)));
 
@@ -26,19 +27,34 @@ describe("today's flight", () => {
     expect(new Set(flights.map(({ night }) => night.land)).size).toBeGreaterThanOrEqual(8);
   });
 
-  it('can be finished with stars on every day', () => {
-    for (const day of days.slice(0, 28)) {
+  // A whole year. Month by month, because a busy computer needs its time for so many flights.
+  it.each(Array.from({ length: 12 }, (_, month) => month))('can be finished with stars on every day, month %i', (month) => {
+    for (let i = 0; i < 31; i++) {
+      const day = dayOf(new Date(2026, 11 + month, 1 + i));
       const { night, twist } = dailyFlight(day);
-      const flight = new Flight(night, night.seed);
-      fly(flight, autopilot);
-      expect(flight.phase, `${day} ${twist.name} in ${night.land}`).toBe('arrived');
-      expect(rate(flight).rating, `${day} ${twist.name} in ${night.land}: ${flight.delivered} of ${flight.presentCount}`).toBeGreaterThanOrEqual(2);
+      // The autopilot is no master of snowballs; then a person has to show that it can be done.
+      const done = [autopilot, human(SKILLS.regular, 1), human(SKILLS.regular, 2)].some((player) => {
+        const flight = new Flight(night, night.seed);
+        fly(flight, player);
+        return flight.phase === 'arrived' && rate(flight).rating >= 2;
+      });
+      expect(done, `${day} ${twist.name} in ${night.land}`).toBe(true);
     }
   });
 
-  it('has golden chimneys only on a golden night', () => {
+  it.each(TWISTS)('can be won by a child on a gentle flight: $name', (twist) => {
+    const nights = Array.from({ length: 168 }, (_, i) => dailyFlight(dayOf(new Date(2026, 11, 24 + i)))).filter((flight) => flight.twist === twist);
+    const lost = nights.filter(({ night }, i) => {
+      const flight = new Flight(night, night.seed, RULES.gentle);
+      fly(flight, human(SKILLS.child, i));
+      return flight.phase === 'lost';
+    });
+    expect(lost.length / nights.length, twist.name).toBeLessThanOrEqual(0.25);
+  });
+
+  it('has only golden chimneys on a golden night', () => {
     const golden = days.map(dailyFlight).find(({ twist }) => twist.name === 'Golden night')!.night;
-    expect(new Course(golden, golden.seed).targetsUpTo(1e9).slice(4).every(({ target }) => target!.gold)).toBe(true);
+    expect(new Course(golden, golden.seed).targetsUpTo(1e9).every(({ target }) => target!.gold)).toBe(true);
   });
 });
 
@@ -58,6 +74,15 @@ describe('days in a row', () => {
     expect(streakOn(record, '2026-12-25')).toBe(2);
     expect(streakOn(record, '2026-12-26')).toBe(0);
     expect(recordDaily(record, '2026-12-26', { score: 1, rating: 1 }).streak).toBe(1);
+  });
+
+  it('survives a clock that goes back, such as on a journey to the west', () => {
+    const record = { day: '2026-12-25', score: 900, rating: 3 as const, streak: 2 };
+    expect(recordDaily(record, '2026-12-24', { score: 100, rating: 0 })).toEqual(record);
+    expect(streakOn(record, '2026-12-24')).toBe(2);
+    expect(recordDaily(record, '2026-12-26', { score: 100, rating: 1 }).streak).toBe(3);
+    // A clock that was years ahead must not stop the daily flights for years.
+    expect(recordDaily({ ...record, day: '2031-01-01' }, '2026-12-24', { score: 100, rating: 1 })).toEqual({ day: '2026-12-24', score: 100, rating: 1, streak: 1 });
   });
 
   it('is remembered, and nonsense is not', () => {

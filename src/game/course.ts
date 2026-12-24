@@ -130,7 +130,9 @@ export class Course {
       const facing = random.sign();
       const id = targetHouses.length;
       const house: House = { kind, x: this.nextX(previous?.x ?? 0, at - (previous?.s ?? 0), ramp(night.speed, difficulty(night, at))), s: at, facing, look: random.int(0, 99) };
-      const gold = id > 3 && random.chance(night.golds ?? 0.16);
+      const { golds = 0.16 } = night;
+      // The first ones are plain, so that a golden one is a surprise; on a golden night all are.
+      const gold = golds === 1 || (id > 3 && random.chance(golds));
       targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold } });
     }
     return targetHouses;

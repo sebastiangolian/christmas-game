@@ -300,7 +300,7 @@ export class Game {
       this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
       const news = [
         ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
-        ...(daily && flight.phase === 'arrived' ? ['Tomorrow brings another flight.'] : []),
+        ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
         ...(firstWreaths ? ['Every wreath of this night is yours!'] : []),
         ...newTeams(before, this.saved.nights).slice(-1).map(({ name }) => `New in the stable: ${name}.`),
