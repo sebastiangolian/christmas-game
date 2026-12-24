@@ -265,7 +265,7 @@ export class Menus {
     this.open('pause', `
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <h2 id="panel-title">Paused</h2>
-        ${letters(night.id, wishes) || '<p>The reindeer are catching their breath.</p>'}
+        ${letters(night.id, wishes) || '<p>The team is catching its breath.</p>'}
         <div class="buttons">
           <button type="button" class="main-button" data-action="resume" data-focus>${icons.play} Resume</button>
           <button type="button" data-action="retry">Start again</button>
@@ -287,7 +287,7 @@ export class Menus {
         ? night.ending
         : ['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
     const message = endless
-      ? 'The reindeer land on a quiet roof and ask for carrots.'
+      ? 'The sleigh lands on a quiet roof. Time for a rest and a carrot.'
       : details.lost
       ? `You lost your last heart after ${percent}% of the presents.`
       : next
