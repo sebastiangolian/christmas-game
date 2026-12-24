@@ -64,6 +64,7 @@ export interface Present {
   to: { x: number; y: number; s: number };
   target: Target | null;
   perfect: boolean;
+  fault: Fault | null;
   /** On its way to the heart of the giant. */
   forGiant: boolean;
   /** Car of the express it will fall into, and the trip it was thrown on. */
@@ -99,12 +100,15 @@ export interface Aim {
   wagon: number | null;
 }
 
+/** What was wrong with a throw next to a chimney. */
+export type Fault = 'early' | 'late' | 'left' | 'right';
+
 export type FlightEvent =
   | { type: 'throw'; present: Present }
   | { type: 'delivered'; target: Target; points: number; perfect: boolean; combo: number }
   | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
   | { type: 'express'; points: number }
-  | { type: 'wasted'; x: number; y: number; s: number }
+  | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null }
   | { type: 'passed'; target: Target }
   | { type: 'star'; star: Star; streak: number }
   | { type: 'pickup'; pickup: Pickup; healed: boolean }
@@ -357,6 +361,7 @@ export class Flight {
       to: aim.target ? { x: aim.target.x, y: aim.target.y, s: aim.target.s } : { x: aim.x, y: aim.y, s: aim.s },
       target: aim.target,
       perfect: aim.perfect,
+      fault: this.faultOf(aim),
       forGiant,
       wagon: aim.wagon === null ? null : { index: aim.wagon, trip: this.express!.trip },
     };
@@ -364,6 +369,18 @@ export class Flight {
     if (aim.wagon !== null) this.express!.promised.add(aim.wagon);
     this.presents.push(present);
     this.events.push({ type: 'throw', present });
+  }
+
+  private faultOf({ x, s, target, giant, wagon }: Aim): Fault | null {
+    const meant = this.upcoming();
+    if (target || giant !== null || wagon !== null || !meant) return null;
+    const { reach } = this.rules;
+    const across = (x - meant.x) / reach.x;
+    const along = (s - meant.s) / reach.s;
+    // Far from every chimney nobody can say what was meant.
+    if (Math.abs(across) > 4 || Math.abs(along) > 5) return null;
+    if (Math.abs(across) > Math.abs(along)) return across < 0 ? 'left' : 'right';
+    return along < 0 ? 'early' : 'late';
   }
 
   private movePresents(dt: number): void {
@@ -392,7 +409,7 @@ export class Flight {
         else if (present.target) this.deliver(present.target, present.perfect);
         else {
           this.breakCombo();
-          this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s });
+          this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s, fault: present.fault });
         }
       }
     }
@@ -403,7 +420,7 @@ export class Flight {
     if (giant.warm) return;
     if (!giant.reached(x)) {
       this.breakCombo();
-      this.events.push({ type: 'wasted', x, y, s });
+      this.events.push({ type: 'wasted', x, y, s, fault: null });
       return;
     }
     const before = this.multiplier;

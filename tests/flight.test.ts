@@ -49,6 +49,24 @@ describe('presents', () => {
     expect(events).toContainEqual({ type: 'multiplier', value: 1 });
   });
 
+  it.each([
+    ['early', 0, -9],
+    ['late', 0, 9],
+    ['left', -5, 0],
+    ['right', 5, 0],
+    [null, -12, 0],
+  ] as const)('that miss say what was wrong: %s', (fault, dx, ds) => {
+    const flight = new Flight(calm, 1);
+    const target = flight.course.targetsUpTo(400)[0]!.target!;
+    let thrown = false;
+    const events = fly(flight, ({ aim }) => {
+      const throwing = !thrown && aim.s >= target.s + ds;
+      thrown ||= throwing;
+      return { ...still, goal: { x: target.x + dx, y: 14 }, throwing };
+    }, 9);
+    expect(events.filter(({ type }) => type === 'wasted')).toMatchObject([{ fault }]);
+  });
+
   it('are worth more in a row', () => {
     const flight = new Flight(calm, 1);
     const points = fly(flight, autopilot).flatMap((event) =>
