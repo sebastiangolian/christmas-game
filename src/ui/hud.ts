@@ -92,7 +92,7 @@ export class Hud {
 
   react(event: FlightEvent, project: (x: number, y: number, s: number) => { x: number; y: number } | null): void {
     if (event.type === 'delivered') {
-      const at = project(event.target.x, event.target.y + 2.5, event.target.s);
+      const at = project(event.target.x, event.target.y + 7, event.target.s);
       const word = event.perfect ? 'Perfect!' : event.target.gold ? 'Golden!' : '';
       this.float(at, `${word} +${number.format(event.points)}`, event.perfect ? 'perfect' : 'good');
       this.spoken.textContent = `Delivered. ${event.combo} in a row.`;

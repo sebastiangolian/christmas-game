@@ -1,0 +1,25 @@
+// Takes the pictures of the lands on the map from the game itself.
+// Start `npm run dev -- --port 5173` first, then run `node scripts/land-pictures.mjs`.
+import { chromium } from '@playwright/test';
+
+const SCENES = { hollow: 40.5, pines: 47, harbour: 33, peaks: 27.6, city: 41, blizzard: 34 };
+const port = process.argv[2] ?? 5173;
+
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+for (const [land, seconds] of Object.entries(SCENES)) {
+  await page.goto(`http://localhost:${port}/?test&quality=high`);
+  await page.waitForFunction(() => window.sleigh);
+  await page.evaluate(
+    ([id, time]) => {
+      window.sleigh.auto = true;
+      window.sleigh.start(id);
+      window.sleigh.skip(time);
+    },
+    [land, seconds],
+  );
+  await page.addStyleTag({ content: '.hud, .menus { display: none !important; } .scene { zoom: 1; }' });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `public/lands/${land}.jpg`, type: 'jpeg', quality: 72, scale: 'css' });
+}
+await browser.close();

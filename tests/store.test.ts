@@ -13,7 +13,7 @@ it('remembers settings', () => {
   saved.settings.music = false;
   saved.settings.picture = 'low';
   save(saved, storage);
-  expect(load(storage).settings).toEqual({ music: false, effects: true, picture: 'low' });
+  expect(load(storage).settings).toEqual({ music: false, effects: true, picture: 'low', gentle: false });
 });
 
 it.each(['', 'null', '{"settings":3}', '{"settings":{"music":"loud","picture":"huge"}}', '{broken'])('starts fresh from damaged data %j', (value) => {
@@ -22,4 +22,11 @@ it.each(['', 'null', '{"settings":3}', '{"settings":{"music":"loud","picture":"h
 
 it('survives a full or blocked storage', () => {
   expect(() => save(load(memory()), { setItem: () => { throw new Error('full'); } })).not.toThrow();
+});
+
+it('remembers results and repairs impossible ones', () => {
+  const nights = '{"nights":{"hollow":{"rating":2,"score":1200},"pines":{"rating":9,"score":-4},"peaks":null}}';
+  expect(load(memory(nights)).nights).toEqual({
+    hollow: { rating: 2, score: 1200 }, pines: { rating: 0, score: 0 }, peaks: { rating: 0, score: 0 },
+  });
 });
