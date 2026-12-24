@@ -1,7 +1,7 @@
-import { lerp, noise1, smoothstep } from '../core/math';
+import { clamp, lerp, noise1, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { CHUNK, ROW, type Chunk } from '../game/course';
-import type { HouseKind } from '../game/houses';
+import { HOUSES, type HouseKind } from '../game/houses';
 import { landAt, madeOf, type Land, type Night } from '../game/nights';
 import { LANDS, type PropKind } from './lands';
 import { propVariants } from './models/props';
@@ -48,6 +48,46 @@ export const groundHeight = (x: number, s: number, night: Night): number => {
   return lerp(height, trackY(s) - 0.12, onTrack(x, s));
 };
 
+/** The snow is drawn as triangles between these lines across the valley and steps along it. */
+export const GROUND_X = [-120, -96, -78, -64, -52, -43, -36, -30, -25, -21, -17, -12, -7, -3, 0, 3, 7, 12, 17, 21, 25, 30, 36, 43, 52, 64, 78, 96, 120];
+export const GROUND_STEPS = 16;
+
+/** Height of the snow as it is drawn. On a steep slope that is far from the exact height. */
+export const drawnHeight = (x: number, s: number, night: Night): number => {
+  const step = CHUNK / GROUND_STEPS;
+  const at = clamp(x, GROUND_X[0]!, GROUND_X.at(-1)! - 0.01);
+  const right = GROUND_X.findIndex((line) => line > at);
+  const [x0, x1] = [GROUND_X[right - 1]!, GROUND_X[right]!];
+  const s0 = Math.floor(s / step) * step;
+  const [u, v] = [(at - x0) / (x1 - x0), (s - s0) / step];
+  const b = groundHeight(x1, s0, night);
+  const c = groundHeight(x0, s0 + step, night);
+  if (u + v <= 1) {
+    const a = groundHeight(x0, s0, night);
+    return a + (b - a) * u + (c - a) * v;
+  }
+  const d = groundHeight(x1, s0 + step, night);
+  return d + (c - d) * (1 - u) + (b - d) * (1 - v);
+};
+
+/** Lowest and highest snow under something round. */
+export const underFoot = (x: number, s: number, radius: number, night: Night): { low: number; high: number } => {
+  let low = drawnHeight(x, s, night);
+  let high = low;
+  // The valley floor is level.
+  if (Math.abs(x) + radius < 17) return { low, high };
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const height = drawnHeight(x + Math.cos(angle) * radius, s + Math.sin(angle) * radius, night);
+    low = Math.min(low, height);
+    high = Math.max(high, height);
+  }
+  return { low, high };
+};
+
+/** Radius of the ground that a house needs. */
+export const footOf = (kind: HouseKind): number => HOUSES[kind].width * 0.6;
+
 /** Low things may stand under the flight path, between the rows of houses. */
 const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch', 'carousel', 'gumdrop', 'cookie', 'gingerMan', 'donut', 'teddy', 'blocks', 'bauble', 'elves', 'penguins']);
 const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel', 'iceCream', 'workshop', 'northPole']);
@@ -70,12 +110,13 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
     const kinds = Object.keys(madeOf(night, start).houses) as HouseKind[];
     for (let row = 0; row < CHUNK / ROW; row++) {
       for (const side of [-1, 1]) {
-        for (const distance of [23, 33]) {
-          if (random.chance(land === 'clouds' ? 0.72 : distance === 23 ? 0.34 : 0.55)) continue;
+        // The slopes of cake are too steep for houses; there they stand at the foot.
+        for (const distance of land === 'candy' ? [19.5] : [23, 33]) {
+          if (random.chance(land === 'clouds' ? 0.72 : distance < 30 ? 0.34 : 0.55)) continue;
           // The railway needs this place.
-          if (side > 0 && distance === 23 && hasTrack(night, start)) continue;
+          if (side > 0 && distance < 30 && hasTrack(night, start)) continue;
           houses.push({
-            kind: random.pick(kinds), look: random.int(0, 99), x: side * (distance + random.range(-2, 3)),
+            kind: random.pick(kinds), look: random.int(0, 99), x: side * (distance + (land === 'candy' ? random.range(-0.5, 1) : random.range(-2, 3))),
             s: start + (row + 0.5) * ROW + random.range(-3, 3), ...(land === 'clouds' ? { y: random.range(-3, 7) } : {}), turn: random.sign() > 0 ? 0 : Math.PI, scale: random.range(0.9, 1.1),
           });
         }
@@ -171,5 +212,11 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       props.push({ kind, variant, x, s, turn, scale });
     }
   }
-  return { props, houses: houses.filter((house) => clear(house.s) && !inHill(house.x, house.s)) };
+  /** The slope may hide a part of the walls, but not the windows. */
+  const even = ({ kind, x, s, scale, y }: PlacedHouse): boolean => {
+    if (y !== undefined) return true;
+    const { low, high } = underFoot(x, s, footOf(kind) * scale, night);
+    return high - low < HOUSES[kind].walls * 0.7;
+  };
+  return { props, houses: houses.filter((house) => clear(house.s) && !inHill(house.x, house.s) && even(house)) };
 };

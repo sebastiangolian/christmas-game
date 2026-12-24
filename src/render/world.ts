@@ -9,12 +9,9 @@ import { buildIsland } from './models/clouds';
 import { buildHouse, houseLooks } from './models/houses';
 import { buildProp } from './models/props';
 import { glowPoints, smokePoints, type Glow } from './points';
-import { decorate, groundHeight } from './scenery';
+import { decorate, footOf, GROUND_STEPS, GROUND_X, groundHeight, underFoot } from './scenery';
 import { trackShape } from './train';
 import type { Quality } from './stage';
-
-const GROUND_X = [-120, -96, -78, -64, -52, -43, -36, -30, -25, -21, -17, -12, -7, -3, 0, 3, 7, 12, 17, 21, 25, 30, 36, 43, 52, 64, 78, 96, 120];
-const GROUND_STEPS = 16;
 
 const matrix = new THREE.Matrix4();
 const quaternion = new THREE.Quaternion();
@@ -43,6 +40,22 @@ const modelFor = (key: string, build: () => Model): Model => {
   let model = models.get(key);
   if (!model) models.set(key, (model = build()));
   return model;
+};
+
+const feet = new WeakMap<THREE.BufferGeometry, { radius: number; height: number }>();
+/** How far a thing reaches where it touches the ground, and how high it is. */
+const reachOf = ({ geometry }: Model): { radius: number; height: number } => {
+  let foot = feet.get(geometry);
+  if (!foot) {
+    foot = { radius: 0, height: 0 };
+    const { array, count } = geometry.getAttribute('position');
+    for (let i = 0; i < count * 3; i += 3) {
+      if (array[i + 1]! < 0.5) foot.radius = Math.max(foot.radius, Math.hypot(array[i]!, array[i + 2]!));
+      foot.height = Math.max(foot.height, array[i + 1]!);
+    }
+    feet.set(geometry, foot);
+  }
+  return foot;
 };
 
 /** Builds the valley part by part in front of the sleigh and removes it behind. */
@@ -156,14 +169,19 @@ export class World {
     }
     for (const house of houses) {
       const look = house.look % houseLooks(house.kind);
-      const y = house.y ?? Math.min(...[-3, 3].flatMap((dx) => [-3, 3].map((ds) => groundHeight(house.x + dx, house.s + ds, night)))) + 0.5;
+      const y = house.y ?? underFoot(house.x, house.s, footOf(house.kind) * house.scale, night).low + 0.15;
       island(house.kind, house.x, house.s, house.scale, y);
       put(`house ${house.kind} ${look}`, (simple) => buildHouse(house.kind, look, simple), house.x, house.s, house.turn, house.scale, y);
     }
     props.forEach((prop, i) => {
       if (detail < 1 && i % 3 === 2 && prop.kind !== 'lamp') return;
-      const y = groundHeight(prop.x, prop.s, night) - 0.05;
-      put(`prop ${land} ${prop.kind} ${prop.variant}`, (simple) => buildProp(prop.kind, prop.variant, LANDS[land], simple), prop.x, prop.s, prop.turn, prop.scale, y);
+      const key = `prop ${land} ${prop.kind} ${prop.variant}`;
+      const build = (simple: boolean) => buildProp(prop.kind, prop.variant, LANDS[land], simple);
+      const foot = reachOf(modelFor(key, () => build(false)));
+      const { low, high } = underFoot(prop.x, prop.s, foot.radius * prop.scale, night);
+      // Up to its middle in the slope on one side, or in the air on the other: better nothing.
+      if (land !== 'clouds' && high - low > foot.height * prop.scale * 0.45) return;
+      put(key, build, prop.x, prop.s, prop.turn, prop.scale, low - 0.05);
     });
     const near: THREE.Mesh[] = [];
     const far: THREE.Mesh[] = [];
