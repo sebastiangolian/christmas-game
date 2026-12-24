@@ -55,21 +55,20 @@ export class Finale {
   private readonly starGlow = { value: 0.1 };
   private readonly starMaterial = solidMaterial({ snow: 0, glow: this.starGlow });
   private readonly bulbs: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly glow = new THREE.PointLight('#ffb45e', 0, 90, 1.3);
   private readonly crowd: THREE.InstancedMesh[] = [];
   private readonly dummy = new THREE.Object3D();
   private readonly places: { x: number; z: number; turn: number; phase: number; mesh: number; slot: number }[] = [];
 
-  constructor() {
+  /** `glow` belongs to the scene: a light that comes and goes would make every material compile again. */
+  constructor(private readonly glow: THREE.PointLight) {
     const tree = new THREE.Mesh(treeShape(), this.tree);
     tree.castShadow = tree.receiveShadow = true;
     const b = new Builder();
     star(b, [0, 0, 0], 2.3, '#ffe27a', 2.6);
     this.starMesh = new THREE.Mesh(b.build().geometry, this.starMaterial);
     this.starMesh.position.y = HEIGHT + 1.7;
-    this.glow.position.set(0, 12, 14);
     this.bulbs = this.makeBulbs();
-    this.group.add(tree, this.starMesh, this.bulbs, this.glow);
+    this.group.add(tree, this.starMesh, this.bulbs);
     this.addCrowd();
     for (const mesh of [tree, this.starMesh, this.bulbs]) mesh.frustumCulled = false;
   }
@@ -111,6 +110,8 @@ export class Finale {
     const lit = this.running ? clamp((this.clock - 1.1) / 3.4, 0, 1) * this.share : 0;
     if (this.running) this.clock += dt;
     this.bulbs.material.uniforms.uLit!.value = lit;
+    this.glow.color.set('#ffb45e');
+    this.glow.position.set(0, 12, 14 - this.s);
     this.glow.intensity = 25 + 85 * lit;
     const top = this.running && this.rating === 3 && this.clock > 4.6;
     this.starGlow.value = top ? 1 : 0.1;

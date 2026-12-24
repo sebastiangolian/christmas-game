@@ -97,6 +97,11 @@ export class Game {
     if (this.state === 'paused') this.enter('flying');
   }
 
+  /** Shader programs in use; for tests. A new one during a flight makes the picture stop for a moment. */
+  get programs(): number {
+    return this.stage.renderer.info.programs!.length;
+  }
+
   /** Runs the rules without drawing; for tests. */
   skip(seconds: number): void {
     for (let t = 0; t < seconds; t += STEP) this.step(STEP);
