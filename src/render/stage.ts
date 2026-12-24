@@ -188,6 +188,11 @@ export class Stage {
     return look;
   }
 
+  /** How hard the storm blows, 0 to 1. */
+  get storm(): number {
+    return shared.blowing.value;
+  }
+
   private letItSnow({ snowfall }: LandLook, gust: number, dt: number): void {
     // The storm ends with the morning, and people who asked for less motion get a calm one.
     const calm = this.still ? Math.max(0.75, this.dawn) : this.dawn;
