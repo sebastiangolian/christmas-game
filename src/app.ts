@@ -67,6 +67,8 @@ export class Game {
       event.preventDefault();
       moveFocus(this.menus.element, ...arrow);
     });
+    // The browser took the graphics card away, usually while the page was in the background.
+    this.surface.addEventListener('webglcontextlost', () => this.pause());
     window.addEventListener('resize', () => this.stage.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
@@ -93,7 +95,11 @@ export class Game {
   }
 
   resume(): void {
-    if (this.state === 'paused') this.enter('flying');
+    if (this.state !== 'paused') return;
+    this.input.reset();
+    // A moment to find the way again.
+    this.flight.safe = Math.max(this.flight.safe, 1.2);
+    this.enter('flying');
   }
 
   /** Shader programs in use; for tests. A new one during a flight makes the picture stop for a moment. */
