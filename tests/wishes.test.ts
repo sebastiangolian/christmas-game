@@ -7,7 +7,7 @@ import { autopilot } from '../src/game/pilot';
 import { hasTrack } from '../src/game/track';
 import { TEAMS } from '../src/game/teams';
 import { granted, isSure, progressOf, WISH_COUNT, WISHES, wishesOf } from '../src/game/wishes';
-import { currentTeam, newTeams, record, totalWishes, type Progress } from '../src/progress';
+import { currentTeam, grant, newTeams, record, totalWishes, type Progress } from '../src/progress';
 import { rate, type Result } from '../src/game/rating';
 import { fly } from './helpers';
 
@@ -55,13 +55,21 @@ describe('letters with wishes', () => {
     expect(progressOf(wish, flight)).toBe(wish.goal);
   });
 
-  it('are not granted by a flight that did not arrive', () => {
-    const flight = new Flight(NIGHTS[0]!, NIGHTS[0]!.seed);
+  it('that came true on the way stay true, whatever happens then', () => {
+    const night = NIGHTS[1]!;
+    const flight = new Flight(night, night.seed);
     fly(flight, autopilot, 60);
-    const [row] = wishesOf('hollow');
-    expect(isSure(row!, flight)).toBe(true);
-    expect(progressOf(row!, flight)).toBe(row!.goal);
-    expect(granted('hollow', flight)).toEqual([]);
+    const row = wishesOf(night.id).findIndex(({ measure }) => measure === 'row');
+    const unhurt = wishesOf(night.id).findIndex(({ measure }) => measure === 'unhurt');
+    expect(flight.phase).toBe('flying');
+    expect(granted(night.id, flight)).toContain(row);
+    expect(progressOf(wishesOf(night.id)[row]!, flight)).toBe(wishesOf(night.id)[row]!.goal);
+    // Without a hit so far is not home without a hit.
+    expect(flight.hits).toBe(0);
+    expect(granted(night.id, flight)).not.toContain(unhurt);
+    flight.phase = 'lost';
+    expect(granted(night.id, flight)).toContain(row);
+    expect(granted(night.id, flight)).not.toContain(unhurt);
   });
 
   it('a flight without a hit is only sure at the end', () => {
@@ -75,11 +83,12 @@ describe('the stable', () => {
 
   it('adds up wishes from different flights and opens teams', () => {
     const progress: Progress = {};
-    record(progress, NIGHTS[0]!, result, [2]);
-    record(progress, NIGHTS[0]!, result, [0, 2]);
+    grant(progress, NIGHTS[0]!, [2]);
+    record(progress, NIGHTS[0]!, result);
+    grant(progress, NIGHTS[0]!, [0, 2]);
     expect(progress.hollow!.wishes).toEqual([0, 2]);
     const before = structuredClone(progress);
-    record(progress, NIGHTS[1]!, result, [0, 1, 2]);
+    grant(progress, NIGHTS[1]!, [0, 1, 2]);
     expect(totalWishes(progress)).toBe(5);
     expect(newTeams(before, progress).map(({ id }) => id)).toEqual(['huskies']);
     expect(currentTeam(progress, 'huskies').id).toBe('huskies');

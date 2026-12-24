@@ -272,3 +272,18 @@ test('a postcard can be signed and saved', async ({ page }) => {
   expect(await page.evaluate(() => window.sleigh.state)).toBe('result');
   expect(errors).toEqual([]);
 });
+
+test('a wish that came true is kept when the player leaves the flight', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(45);
+  });
+  await expect(page.getByText('A wish came true: Mia, 6').first()).toBeAttached();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText(/[12]\/3/);
+  await page.reload();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights.hollow.wishes)).toContain(0);
+});

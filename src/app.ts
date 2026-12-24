@@ -9,7 +9,7 @@ import { Input } from './input';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { granted, isSure, progressOf, wishesOf } from './game/wishes';
-import { currentSleigh, currentTeam, isOpen, nextNight, nightAfter, newSleighs, newTeams, record } from './progress';
+import { currentSleigh, currentTeam, isOpen, nextNight, nightAfter, newSleighs, newTeams, grant, record, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, PICTURES, save, type Volume } from './store';
 import { Hud } from './ui/hud';
@@ -41,8 +41,8 @@ export class Game {
   private time = 0;
   private last = 0;
   private wait = 0;
-  /** Wishes of this night that need no more news. */
-  private heard = new Set<number>();
+  /** What the player had when the flight began. */
+  private before: Progress = {};
   /** The day on which the flight began. It counts for that day, even when it ends after midnight. */
   private day = '';
   private photo: HTMLCanvasElement | null = null;
@@ -103,9 +103,9 @@ export class Game {
     this.night = night;
     this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
     this.stage.show(this.flight);
-    this.heard = new Set(this.saved.nights[night.id]?.wishes);
+    this.before = structuredClone(this.saved.nights);
     // New players have enough to read on their first night.
-    this.hud.reset(this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.heard.has(i)) : []);
+    this.hud.reset(this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : []);
     if (night.id === 'daily') this.hud.announce(today.twist.name, today.twist.text);
     this.input.reset();
     this.enter('flying');
@@ -287,11 +287,12 @@ export class Game {
       const { flight, night } = this;
       const result = rate(flight);
       const endless = night === ENDLESS;
-      const before = structuredClone(this.saved.nights);
+      const { before } = this;
       const firstWreaths = result.allWreaths && !endless && night.id !== 'daily' && !before[night.id]?.wreaths;
       const wishes = granted(night.id, flight);
+      grant(this.saved.nights, night, wishes);
       const daily = night.id === 'daily' ? this.keepDaily(result) : null;
-      const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result, wishes);
+      const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result);
       const distance = endless ? Math.floor(flight.s) : null;
       const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
       this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
@@ -335,11 +336,12 @@ export class Game {
     }));
   }
 
-  /** Tells the player once when a wish comes true, if it has not come true before. */
+  /** Tells the player once when a wish comes true, and keeps it, however the flight ends. */
   private grantWishes(): void {
     wishesOf(this.night.id).forEach((wish, i) => {
-      if (this.heard.has(i) || !isSure(wish, this.flight)) return;
-      this.heard.add(i);
+      if (!isSure(wish, this.flight) || this.saved.nights[this.night.id]?.wishes?.includes(i)) return;
+      grant(this.saved.nights, this.night, [i]);
+      save(this.saved);
       this.hud.wish(wish);
       this.sound.wish();
     });

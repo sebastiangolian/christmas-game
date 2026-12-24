@@ -80,6 +80,6 @@ export const progressOf = (wish: Wish, flight: Flight): number => Math.min(wish.
 /** Reached for good, even while the flight goes on. */
 export const isSure = (wish: Wish, flight: Flight): boolean => wish.measure !== 'unhurt' && progressOf(wish, flight) === wish.goal;
 
-/** Numbers of the wishes a finished flight has granted. A lost flight grants none. */
+/** Numbers of the wishes a flight has granted so far. Coming home without a hit takes coming home. */
 export const granted = (nightId: string, flight: Flight): number[] =>
-  flight.phase !== 'arrived' ? [] : wishesOf(nightId).flatMap((wish, i) => (progressOf(wish, flight) === wish.goal ? [i] : []));
+  wishesOf(nightId).flatMap((wish, i) => (isSure(wish, flight) || (flight.phase === 'arrived' && progressOf(wish, flight) === wish.goal) ? [i] : []));
