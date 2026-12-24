@@ -486,6 +486,8 @@ export class Stage {
   }
 
   private playRockets(flight: Flight, dt: number): void {
+    // In a pause the rocket stands still. Its sparks must not pile up on one spot.
+    if (dt === 0) return;
     for (const rocket of this.rockets) {
       const { from, to, colors, big } = rocket;
       rocket.age += dt;
@@ -493,7 +495,8 @@ export class Stage {
       const x = lerp(from.x, to.x, t);
       const y = lerp(from.y, to.y, 1 - (1 - t) ** 2);
       const s = lerp(from.s, to.s, t);
-      for (let i = 0; i < 2; i++) this.sparks.add({ x, y: y - i * 0.4, z: -s, life: 0.4, size: 0.9, grow: 0.1, color: colors[i % colors.length]!, strength: 1.6 });
+      const count = Math.floor(dt * 120 + Math.random());
+      for (let i = 0; i < count; i++) this.sparks.add({ x, y: y - i * 0.4, z: -s, life: 0.4, size: 0.9, grow: 0.1, color: colors[i % colors.length]!, strength: 1.6 });
       if (t === 1) this.burst(x, y, s, colors, big ? 90 : 45, big ? 13 : 9, big ? 0.95 : 0.8, flight.speed);
     }
     this.rockets = this.rockets.filter(({ age }) => age < ROCKET_TIME);

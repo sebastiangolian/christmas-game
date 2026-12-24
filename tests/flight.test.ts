@@ -39,6 +39,22 @@ describe('presents', () => {
     expect(Math.abs(present.to.s - aim.s)).toBeLessThan(1);
   });
 
+  it('fall down, also next to a chimney that is higher than the sleigh', () => {
+    const city = NIGHTS.find(({ id }) => id === 'city')!;
+    const flight = new Flight({ ...city, hazards: calm.hazards, hazardGap: calm.hazardGap }, city.seed);
+    const low = { ...still, goal: { x: 0, y: MIN_Y } };
+    const high = flight.course.targetsUpTo(4000).find(({ target }) => target!.y > MIN_Y - 0.6)!.target!;
+    let count = 0;
+    const events = fly(flight, (f) => {
+      const throwing = count === 0 && f.s > high.s - 90 && !f.aim.target;
+      if (throwing) count++;
+      return { ...low, throwing };
+    }, 200);
+    expect(count).toBe(1);
+    expect(events.filter(({ type }) => type === 'wasted')).toHaveLength(1);
+    expect(flight.presents).toHaveLength(0);
+  });
+
   it('that miss break the combo', () => {
     const flight = new Flight(calm, 1);
     flight.combo = 4;

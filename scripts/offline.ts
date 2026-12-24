@@ -7,6 +7,7 @@ import type { Plugin } from 'vite';
 export const worker = (files: string[], version: string): string => `
 const CACHE = 'starlight-sleigh-${version}';
 const FILES = ${JSON.stringify(files)};
+const PATIENCE = 3000;
 
 self.addEventListener('install', (event) => {
   // Past the memory of the browser, which may still hold files of the version before.
@@ -22,11 +23,20 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// The page itself comes from the network when there is one, so a new version shows up at once. A network
+// that is there but does not answer, as in a train, must not keep anybody from the game.
+const page = async (request) => {
+  const network = fetch(request);
+  network.catch(() => undefined);
+  const answer = await Promise.race([network, new Promise((done) => setTimeout(done, PATIENCE))]).catch(() => undefined);
+  if (answer && (answer.ok || answer.type === 'opaqueredirect')) return answer;
+  return (await caches.match('./')) ?? network;
+};
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
-  // The page itself comes from the network when there is one, so a new version shows up at once.
-  if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => caches.match('./')));
+  if (request.mode === 'navigate') event.respondWith(page(request));
   else event.respondWith(caches.match(request, { ignoreVary: true }).then((hit) => hit ?? fetch(request)));
 });
 `;
