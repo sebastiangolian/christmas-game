@@ -119,7 +119,7 @@ export class Hud {
       flight.magnet > 0 ? `<span>${icons.magnet}Magnet ${Math.ceil(flight.magnet)}</span>` : '',
     ];
     this.set('powers', powers.join(''));
-    this.post.classList.toggle('is-read', flight.s > 125);
+    this.post.classList.toggle('is-read', flight.s > 88);
     this.set('hint', this.hint(flight, device, dt));
     this.element.dataset.device = device;
   }
