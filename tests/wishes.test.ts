@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Course } from '../src/game/course';
+import { CHUNK, Course } from '../src/game/course';
+import { distanceTo, hazardShapes } from '../src/game/hazards';
 import { Flight } from '../src/game/flight';
 import { ENDLESS, NIGHTS } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
@@ -33,6 +34,25 @@ describe('letters with wishes', () => {
       return granted(night.id, flight).length;
     });
     expect(count.reduce((sum, n) => sum + n)).toBeGreaterThanOrEqual(16);
+  });
+
+  it.each(NIGHTS.filter(({ id }) => wishesOf(id).some(({ measure }) => measure === 'trains')))('the express of $name can be filled as often as the letter asks', (night) => {
+    const flight = new Flight(night, night.seed);
+    const wish = wishesOf(night.id).find(({ measure }) => measure === 'trains')!;
+    fly(flight, (now) => {
+      const { express } = now;
+      const pilot = autopilot(now);
+      // Leaves the good line while open cars are close in front.
+      const waiting = express!.loaded.size < 3 && express!.s - now.s < 85 && express!.s - now.s > 0;
+      if (!waiting) return pilot;
+      // The place at the edge with the most room; back to the line when there is none.
+      const near = [0, 1].flatMap((i) => now.course.chunk(Math.floor(now.s / CHUNK) + i).hazards).filter(({ s }) => s > now.s - 3 && s < now.s + now.speed * 1.2);
+      const room = (x: number) => Math.min(9, ...near.flatMap((hazard) => hazardShapes(hazard, now.time + 0.4).map((shape) => distanceTo(shape, x, now.y, hazard.s))));
+      const x = [12, 13, 14, 15, 16].reduce((best, next) => (room(next) > room(best) ? next : best));
+      return room(x) < 2 ? pilot : { ...pilot, goal: { x, y: pilot.goal!.y }, throwing: pilot.throwing || now.aim.wagon !== null };
+    });
+    expect(flight.phase).toBe('arrived');
+    expect(progressOf(wish, flight)).toBe(wish.goal);
   });
 
   it('are not granted by a flight that did not arrive', () => {

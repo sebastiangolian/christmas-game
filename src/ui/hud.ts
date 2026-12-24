@@ -12,6 +12,9 @@ const HINTS: Record<Device, { steer: string; throw: string }> = {
   pad: { steer: 'The left stick steers', throw: 'Press A to throw a present' },
 };
 
+/** Long enough to read it twice; then the view is free again. */
+const HINT_TIME = 4;
+
 const number = new Intl.NumberFormat('en-US');
 
 /** The display during a flight. Writes to the page only when a value changes. */
@@ -24,6 +27,8 @@ export class Hud {
   private score = 0;
   /** Has thrown a present into the train before. */
   private knowsExpress = false;
+  /** Seconds the hint about the train has been there on this flight. */
+  private expressHint = 0;
 
   constructor(
     onPause: () => void,
@@ -69,6 +74,7 @@ export class Hud {
   /** `wishes`: letters to show for the first moments. */
   reset(wishes: readonly Wish[] = []): void {
     this.shown.clear();
+    this.expressHint = 0;
     this.score = 0;
     this.floats.splice(0).forEach((item) => item.remove());
     this.element.classList.remove('is-hurt');
@@ -114,7 +120,7 @@ export class Hud {
     ];
     this.set('powers', powers.join(''));
     this.post.classList.toggle('is-read', flight.s > 125);
-    this.set('hint', this.hint(flight, device));
+    this.set('hint', this.hint(flight, device, dt));
     this.element.dataset.device = device;
   }
 
@@ -154,14 +160,15 @@ export class Hud {
     }
   }
 
-  private hint(flight: Flight, device: Device): string {
+  private hint(flight: Flight, device: Device, dt: number): string {
     const { giant } = flight;
     if (giant && !giant.warm && giant.warmth < 2) {
       return giant.ready && flight.rules.autoThrow ? 'Fly in front of his heart' : 'He is only lonely. Throw presents at his heart!';
     }
     const { express } = flight;
-    if (express && !this.knowsExpress && flight.delivered > 1 && express.trip < 2 && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
-      return flight.rules.autoThrow ? 'The express! Fly to the right, over its open cars' : 'The express! Fly to the right and throw presents into its open cars';
+    if (express && !this.knowsExpress && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
+      this.expressHint += dt;
+      return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
     // Whoever has opened Endless Night knows how to throw.
     if (flight.delivered > 1 || !Number.isFinite(flight.night.length) || flight.phase !== 'flying') return '';
