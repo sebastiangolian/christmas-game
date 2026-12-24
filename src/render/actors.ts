@@ -254,8 +254,8 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
       for (const hazard of chunk.hazards.filter(inside)) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
       for (const wreath of chunk.wreaths.filter(inside)) {
         const ahead = wreath.s - flight.s;
-        // Gone before it reaches the camera, which is right behind the sleigh.
-        if (ahead < -3.5 || ahead > 230 || (closeUp && ahead < 40)) continue;
+        // It dissolves on its way to the camera, which is right behind the sleigh.
+        if (ahead < -10 || ahead > 230 || (closeUp && ahead < 40)) continue;
         const mesh = this.wreaths.take();
         mesh.position.set(wreath.x, wreath.y, -wreath.s);
         mesh.rotation.z = Math.sin(time * 1.4 + wreath.id) * 0.08;

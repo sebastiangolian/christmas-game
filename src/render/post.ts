@@ -26,6 +26,25 @@ const VIGNETTE = {
     }`,
 };
 
+/**
+ * Picks what glows out of the picture, which becomes six times smaller here. The filter that comes with
+ * the glow looks at one spot of every 36 pixels, so a small light is hit in one frame and missed in the
+ * next, and the whole picture flickers. This one looks at all of them, and lets lights in softly.
+ */
+const BRIGHT = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  varying vec2 vUv;
+  void main() {
+    vec2 texel = 1.0 / vec2(textureSize(tDiffuse, 0));
+    vec3 sum = vec3(0.0);
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+      // Between four pixels, so every look is the average of them.
+      vec3 color = clamp(texture2D(tDiffuse, vUv + vec2(x, y) * 2.0 * texel).rgb, 0.0, 12.0);
+      sum += color * smoothstep(0.8, 1.5, dot(color, vec3(0.2126, 0.7152, 0.0722)));
+    }
+    gl_FragColor = vec4(sum / 9.0, 1.0);
+  }`;
+
 /** Glow around everything bright, then tone mapping. */
 export class Post {
   private readonly composer: EffectComposer;
@@ -36,6 +55,7 @@ export class Post {
     const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(renderer, target);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.5, 0.5, 1);
+    this.bloom.materialHighPassFilter.fragmentShader = BRIGHT;
     this.vignette = new ShaderPass(VIGNETTE);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.bloom);
