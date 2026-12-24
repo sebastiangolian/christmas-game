@@ -2,6 +2,7 @@ import { WAGONS } from '../game/express';
 import { HEART_SIZE } from '../game/giant';
 import type { Flight, FlightEvent } from '../game/flight';
 import type { Device } from '../input';
+import type { Wish } from '../game/wishes';
 import { icons } from './icons';
 
 const HINTS: Record<Device, { steer: string; throw: string }> = {
@@ -19,6 +20,7 @@ export class Hud {
   private readonly shown = new Map<string, string>();
   private readonly floats: HTMLElement[] = [];
   private readonly spoken: HTMLElement;
+  private readonly post: HTMLElement;
   private score = 0;
   /** Has thrown a present into the train before. */
   private knowsExpress = false;
@@ -47,6 +49,7 @@ export class Hud {
       <div class="combo" data-slot="combo"></div>
       <div class="giant" data-slot="giant"></div>
       <div class="powers" data-slot="powers"></div>
+      <div class="post" data-post></div>
       <div class="hint" data-slot="hint"></div>
       <button type="button" class="throw" data-throw aria-label="Throw a present">${icons.gift}</button>
       <div class="floats" aria-hidden="true"></div>
@@ -60,13 +63,22 @@ export class Hud {
       onThrow();
     });
     this.spoken = this.element.querySelector('[data-spoken]')!;
+    this.post = this.element.querySelector('[data-post]')!;
   }
 
-  reset(): void {
+  /** `wishes`: letters to show for the first moments. */
+  reset(wishes: readonly Wish[] = []): void {
     this.shown.clear();
     this.score = 0;
     this.floats.splice(0).forEach((item) => item.remove());
     this.element.classList.remove('is-hurt');
+    this.post.innerHTML = wishes.length ? `<b>${wishes.length > 1 ? 'Letters for this night' : 'A letter for this night'}</b>${wishes.map(({ from, text }) => `<span>${icons.letter}<span><i>${from}</i>${text}</span></span>`).join('')}` : '';
+  }
+
+  /** A child gets what the letter asked for. */
+  wish({ from }: Wish): void {
+    this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.24 }, `A wish came true: ${from}`, 'perfect');
+    this.spoken.textContent = `A wish came true: ${from}`;
   }
 
   update(flight: Flight, device: Device, dt: number): void {
@@ -96,6 +108,7 @@ export class Hud {
       flight.magnet > 0 ? `<span>${icons.magnet}Magnet ${Math.ceil(flight.magnet)}</span>` : '',
     ];
     this.set('powers', powers.join(''));
+    this.post.classList.toggle('is-read', flight.s > 125);
     this.set('hint', this.hint(flight, device));
     this.element.dataset.device = device;
   }

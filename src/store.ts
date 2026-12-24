@@ -21,13 +21,14 @@ const KEY = 'starlight-sleigh';
 export interface Saved {
   settings: Settings;
   nights: Progress;
-  /** Id of the sleigh in use. */
+  /** Id of the sleigh in use, and of the team that pulls it. */
   sleigh: string;
+  team: string;
   /** Longest Endless Night, metres. */
   distance: number;
 }
 
-const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', distance: 0 });
+const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0 });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -35,6 +36,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     const data = JSON.parse(storage?.getItem(KEY) ?? '{}') as {
       settings?: Record<string, unknown>;
       sleigh?: unknown;
+      team?: unknown;
       distance?: unknown;
       nights?: Record<string, Partial<Record<keyof NightRecord, unknown>> | null>;
     } | null;
@@ -48,11 +50,13 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     const picture = PICTURES.find((name) => name === data?.settings?.picture);
     if (picture) saved.settings.picture = picture;
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;
+    if (typeof data?.team === 'string') saved.team = data.team;
     if (typeof data?.distance === 'number' && data.distance > 0) saved.distance = Math.floor(data.distance);
     for (const [id, night] of Object.entries(data?.nights ?? {})) {
       const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
       const score = typeof night?.score === 'number' && night.score > 0 ? Math.floor(night.score) : 0;
-      saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}) };
+      const wishes = Array.isArray(night?.wishes) ? [0, 1, 2].filter((n) => (night.wishes as unknown[]).includes(n)) : [];
+      saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}), ...(wishes.length ? { wishes } : {}) };
     }
   } catch {
     // Damaged data: start fresh.

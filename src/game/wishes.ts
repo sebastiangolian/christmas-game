@@ -1,0 +1,85 @@
+import type { Flight } from './flight';
+
+/** What a wish asks for. The values come from one flight that reaches the tree. */
+const MEASURES = {
+  /** Presents in a row. */
+  row: (flight: Flight) => flight.bestCombo,
+  perfects: (flight: Flight) => flight.perfects,
+  stars: (flight: Flight) => flight.stars,
+  golds: (flight: Flight) => flight.golds,
+  trains: (flight: Flight) => flight.fullTrains,
+  wreaths: (flight: Flight) => flight.bestWreaths,
+  close: (flight: Flight) => flight.closeCalls,
+  /** Hits that are still allowed; the only one that can be lost on the way. */
+  unhurt: (flight: Flight) => (flight.hits === 0 ? 1 : 0),
+} satisfies Record<string, (flight: Flight) => number>;
+
+export interface Wish {
+  from: string;
+  text: string;
+  measure: keyof typeof MEASURES;
+  goal: number;
+}
+
+/** Three letters for every night, by its id. They come from children who live there. */
+export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
+  hollow: [
+    { from: 'Mia, 6', text: 'Deliver 10 presents in a row.', measure: 'row', goal: 10 },
+    { from: 'Ben, 8', text: 'Hit 8 chimneys right in the middle.', measure: 'perfects', goal: 8 },
+    { from: 'Zosia, 5', text: 'Fill all open cars of the express.', measure: 'trains', goal: 1 },
+  ],
+  pines: [
+    { from: 'Oskar, 7', text: 'Do not let the snowmen hit you.', measure: 'unhurt', goal: 1 },
+    { from: 'Lena, 6', text: 'Deliver 20 presents in a row.', measure: 'row', goal: 20 },
+    { from: 'Hugo, 9', text: 'Reach all 7 golden chimneys.', measure: 'golds', goal: 7 },
+  ],
+  harbour: [
+    { from: 'Nora, 8', text: 'Hit 15 chimneys right in the middle.', measure: 'perfects', goal: 15 },
+    { from: 'Finn, 5', text: 'Fly through 5 wreaths in a row.', measure: 'wreaths', goal: 5 },
+    { from: 'Ida, 7', text: 'Come through the fog without a hit.', measure: 'unhurt', goal: 1 },
+  ],
+  peaks: [
+    { from: 'Tomek, 9', text: 'Collect 200 stars.', measure: 'stars', goal: 200 },
+    { from: 'Emma, 6', text: 'Fill all open cars of the express.', measure: 'trains', goal: 1 },
+    { from: 'Luis, 8', text: 'Fly under the ice without a hit.', measure: 'unhurt', goal: 1 },
+  ],
+  city: [
+    { from: 'Amira, 7', text: 'Fly very close to 3 obstacles.', measure: 'close', goal: 3 },
+    { from: 'Leo, 6', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
+    { from: 'Yuki, 8', text: 'Fill the express twice.', measure: 'trains', goal: 2 },
+  ],
+  blizzard: [
+    { from: 'Noah, 7', text: 'Hit 15 chimneys right in the middle.', measure: 'perfects', goal: 15 },
+    { from: 'Hania, 5', text: 'Collect 150 stars in the storm.', measure: 'stars', goal: 150 },
+    { from: 'The Snow Giant', text: 'Come and see me without a hit.', measure: 'unhurt', goal: 1 },
+  ],
+  candy: [
+    { from: 'Pola, 6', text: 'Reach all 8 golden chimneys.', measure: 'golds', goal: 8 },
+    { from: 'Max, 8', text: 'Fly through 6 wreaths in a row.', measure: 'wreaths', goal: 6 },
+    { from: 'Ella, 9', text: 'Hit 25 chimneys right in the middle.', measure: 'perfects', goal: 25 },
+  ],
+  clouds: [
+    { from: 'Kai, 7', text: 'Come home without a hit.', measure: 'unhurt', goal: 1 },
+    { from: 'Sara, 8', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
+    { from: 'Igor, 6', text: 'Collect 220 stars.', measure: 'stars', goal: 220 },
+  ],
+  pole: [
+    { from: 'Elf Pim', text: 'Fill the express twice. We work all year for this!', measure: 'trains', goal: 2 },
+    { from: 'Elf Juna', text: 'Fly through 8 wreaths in a row.', measure: 'wreaths', goal: 8 },
+    { from: 'Mrs. Claus', text: 'Hit 30 chimneys right in the middle.', measure: 'perfects', goal: 30 },
+  ],
+};
+
+export const WISH_COUNT = Object.values(WISHES).flat().length;
+
+export const wishesOf = (nightId: string): readonly Wish[] => WISHES[nightId] ?? [];
+
+/** How far a flight has come, never more than the goal. */
+export const progressOf = (wish: Wish, flight: Flight): number => Math.min(wish.goal, MEASURES[wish.measure](flight));
+
+/** Reached for good, even while the flight goes on. */
+export const isSure = (wish: Wish, flight: Flight): boolean => wish.measure !== 'unhurt' && progressOf(wish, flight) === wish.goal;
+
+/** Numbers of the wishes a finished flight has granted. A lost flight grants none. */
+export const granted = (nightId: string, flight: Flight): number[] =>
+  flight.phase !== 'arrived' ? [] : wishesOf(nightId).flatMap((wish, i) => (progressOf(wish, flight) === wish.goal ? [i] : []));

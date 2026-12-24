@@ -10,6 +10,7 @@ import { landAt } from '../game/nights';
 import { landBetween, type LandLook } from './lands';
 import { shared } from './materials';
 import { SLEIGHS, type SleighLook } from '../game/sleighs';
+import { TEAMS, type Team } from '../game/teams';
 import { pointScale, Sparks } from './points';
 import { Post } from './post';
 import { Sky } from './sky';
@@ -109,13 +110,14 @@ export class Stage {
     canvas: HTMLCanvasElement,
     public quality: Quality,
     look: SleighLook = SLEIGHS[0],
+    team: Team = TEAMS[0],
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixels >= 1, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.snowfall = new Snowfall(Math.ceil(QUALITY.high.snow * MOST_SNOW));
-    this.sleigh = new SleighView(look);
+    this.sleigh = new SleighView(look, team);
     const { shadow } = this.moonlight;
     shadow.mapSize.setScalar(2048);
     shadow.camera.left = shadow.camera.bottom = -SHADOW_SIZE;
@@ -251,9 +253,9 @@ export class Stage {
     this.setWeather(land);
   }
 
-  changeSleigh(look: SleighLook): void {
+  changeSleigh(look: SleighLook, team: Team): void {
     this.sleigh.dispose();
-    this.sleigh = new SleighView(look);
+    this.sleigh = new SleighView(look, team);
     this.scene.add(this.sleigh.group);
   }
 

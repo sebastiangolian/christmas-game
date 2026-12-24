@@ -186,6 +186,11 @@ export class Sound {
     }
   }
 
+  /** A wish has come true. */
+  wish(): void {
+    if (this.context) this.chime(this.context.currentTime + 0.12, 74, 5, 0.18, 1.2, 0.09);
+  }
+
   /** A star of the result, 1 to 3. */
   award(n: number): void {
     if (this.context) this.chime(this.context.currentTime + n * 0.22, 65 + n * 5, 3, 0.22, 1.2);

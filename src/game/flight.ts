@@ -139,6 +139,9 @@ export class Flight {
   stars = 0;
   delivered = 0;
   perfects = 0;
+  /** Golden chimneys reached. */
+  golds = 0;
+  closeCalls = 0;
   /** Marked chimneys already behind the sleigh. */
   passed = 0;
   combo = 0;
@@ -146,6 +149,7 @@ export class Flight {
   /** Wreaths flown through, all in all and in a row. */
   wreaths = 0;
   wreathStreak = 0;
+  bestWreaths = 0;
   hits = 0;
   safe = 0;
   comet = 0;
@@ -424,6 +428,7 @@ export class Flight {
     this.bestCombo = Math.max(this.bestCombo, this.combo);
     this.delivered++;
     if (perfect) this.perfects++;
+    if (target.gold) this.golds++;
     this.deliveredIds.add(target.id);
     const points = (100 + (perfect ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
     this.score += points;
@@ -506,6 +511,7 @@ export class Flight {
         }
         this.wreaths++;
         this.wreathStreak++;
+        this.bestWreaths = Math.max(this.bestWreaths, this.wreathStreak);
         const points = 50 * Math.min(5, this.wreathStreak);
         this.score += points;
         this.events.push({ type: 'wreath', wreath, streak: this.wreathStreak, points });
@@ -579,6 +585,7 @@ export class Flight {
     this.closest.delete(id);
     if (distance < 1.1 && this.safe === 0) {
       this.score += 25;
+      this.closeCalls++;
       this.events.push({ type: 'close', points: 25 });
     }
   }

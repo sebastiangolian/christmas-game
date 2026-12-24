@@ -7,13 +7,14 @@ import { rate } from './game/rating';
 import { Input } from './input';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
-import { currentSleigh, isOpen, nextNight, nightAfter, newSleighs, record } from './progress';
+import { granted, isSure, progressOf, wishesOf } from './game/wishes';
+import { currentSleigh, currentTeam, isOpen, nextNight, nightAfter, newSleighs, newTeams, record } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, PICTURES, save, type Volume } from './store';
 import { Hud } from './ui/hud';
-import { Menus, type Action } from './ui/menus';
+import { Menus, type Action, type WishState } from './ui/menus';
 
-type State = 'title' | 'map' | 'workshop' | 'flying' | 'paused' | 'ending' | 'result';
+type State = 'title' | 'map' | 'workshop' | 'stable' | 'flying' | 'paused' | 'ending' | 'result';
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
@@ -38,6 +39,8 @@ export class Game {
   private time = 0;
   private last = 0;
   private wait = 0;
+  /** Wishes of this night that need no more news. */
+  private heard = new Set<number>();
 
   constructor(
     root: HTMLElement,
@@ -50,7 +53,7 @@ export class Game {
     // The scene is a picture; everything it tells is also in the display and the panels.
     this.surface.setAttribute('aria-hidden', 'true');
     root.replaceChildren(this.surface);
-    this.stage = new Stage(this.surface, QUALITY[this.pace.quality], currentSleigh(this.saved.nights, this.saved.sleigh));
+    this.stage = new Stage(this.surface, QUALITY[this.pace.quality], currentSleigh(this.saved.nights, this.saved.sleigh), currentTeam(this.saved.nights, this.saved.team));
     this.stage.onWhistle = () => this.state === 'flying' && this.sound.whistle();
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action, night) => this.act(action, night));
@@ -88,7 +91,9 @@ export class Game {
     this.night = night;
     this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
     this.stage.show(this.flight);
-    this.hud.reset();
+    this.heard = new Set(this.saved.nights[night.id]?.wishes);
+    // New players have enough to read on their first night.
+    this.hud.reset(this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.heard.has(i)) : []);
     this.input.reset();
     this.enter('flying');
   }
@@ -117,7 +122,7 @@ export class Game {
 
   /** A menu is open and the autopilot flies behind it. */
   private get idle(): boolean {
-    return this.state === 'title' || this.state === 'map' || this.state === 'workshop';
+    return this.state === 'title' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable';
   }
 
   /** Escape: one step back from wherever the player is. */
@@ -125,7 +130,7 @@ export class Game {
     if (this.state === 'flying') this.pause();
     else if (this.state === 'paused') this.resume();
     else if (this.state === 'map') this.act('title');
-    else if (this.state === 'workshop' || this.state === 'result') this.act('map');
+    else if (this.state === 'workshop' || this.state === 'stable' || this.state === 'result') this.act('map');
   }
 
   private act(action: Action, id?: string): void {
@@ -151,12 +156,11 @@ export class Game {
       return;
     }
     const { nights } = this.saved;
-    if (action === 'sleigh') {
-      const look = currentSleigh(nights, id!);
-      this.saved.sleigh = look.id;
+    if (action === 'sleigh' || action === 'team') {
+      this.saved[action] = action === 'sleigh' ? currentSleigh(nights, id!).id : currentTeam(nights, id!).id;
       save(this.saved);
-      this.stage.changeSleigh(look);
-      this.menus.showSleigh(look.id);
+      this.stage.changeSleigh(currentSleigh(nights, this.saved.sleigh), currentTeam(nights, this.saved.team));
+      this.menus.showChoice(action, this.saved[action]);
       return;
     }
     if (action === 'retry') this.start();
@@ -167,7 +171,7 @@ export class Game {
     else if (action === 'resume') this.resume();
     else {
       if (!this.idle) this.flight = this.demo();
-      this.enter(action === 'title' || action === 'workshop' ? action : 'map');
+      this.enter(action === 'title' || action === 'workshop' || action === 'stable' ? action : 'map');
     }
   }
 
@@ -197,7 +201,7 @@ export class Game {
     void this.keepAwake(state === 'flying');
     this.sound.hush(state === 'paused');
     hud.element.hidden = this.idle || state === 'result';
-    this.stage.portrait = state === 'workshop';
+    this.stage.portrait = state === 'workshop' || state === 'stable';
     document.body.dataset.state = state;
     if (state === 'title') {
       menus.title(this.saved.settings);
@@ -207,30 +211,57 @@ export class Game {
       this.sound.play(silentNight);
     } else if (state === 'workshop') {
       menus.workshop(this.saved);
-    } else if (state === 'paused') menus.pause(this.saved.settings);
+    } else if (state === 'stable') {
+      menus.stable(this.saved);
+    } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates());
     else if (state === 'result') {
       const { flight, night } = this;
       const result = rate(flight);
       const endless = night === ENDLESS;
       const before = structuredClone(this.saved.nights);
       const firstWreaths = result.allWreaths && !endless && !before[night.id]?.wreaths;
-      const best = record(this.saved.nights, night, result);
+      const wishes = granted(night.id, flight);
+      const best = record(this.saved.nights, night, result, wishes);
       const distance = endless ? Math.floor(flight.s) : null;
       const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
       this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
       const news = [
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
         ...(firstWreaths ? ['Every wreath of this night is yours!'] : []),
+        ...newTeams(before, this.saved.nights).slice(-1).map(({ name }) => `New in the stable: ${name}.`),
         ...newSleighs(before, this.saved.nights).slice(-1).map(({ name }) => `New in the workshop: ${name}.`),
       ];
       save(this.saved);
       const next = nightAfter(night);
       menus.result(night, result, {
+        wishes: wishesOf(night.id).map((wish, i) => ({
+          done: this.saved.nights[night.id]?.wishes?.includes(i) ?? false,
+          fresh: wishes.includes(i) && !before[night.id]?.wishes?.includes(i),
+          progress: flight.phase === 'arrived' && wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
+        })),
         wreaths: [flight.wreaths, endless ? null : flight.course.wreathCount], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
         newBest, news, distance, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       });
       for (let n = 1; n <= result.rating; n++) this.sound.award(n);
     } else menus.hide();
+  }
+
+  /** The letters of this night while the flight goes on. */
+  private wishStates(): WishState[] {
+    return wishesOf(this.night.id).map((wish, i) => ({
+      done: (this.saved.nights[this.night.id]?.wishes?.includes(i) ?? false) || isSure(wish, this.flight),
+      progress: wish.goal > 1 ? `${progressOf(wish, this.flight)}/${wish.goal}` : '',
+    }));
+  }
+
+  /** Tells the player once when a wish comes true, if it has not come true before. */
+  private grantWishes(): void {
+    wishesOf(this.night.id).forEach((wish, i) => {
+      if (this.heard.has(i) || !isSure(wish, this.flight)) return;
+      this.heard.add(i);
+      this.hud.wish(wish);
+      this.sound.wish();
+    });
   }
 
   /** Keeps the screen of a phone on during a flight. */
@@ -299,6 +330,7 @@ export class Game {
     if (this.state === 'flying') {
       const controls: Controls = this.auto ? autopilot(flight) : this.input.read();
       flight.step(controls, dt);
+      if (flight.events.length) this.grantWishes();
       for (const event of flight.drainEvents()) {
         this.stage.react(event);
         this.sound.react(event);

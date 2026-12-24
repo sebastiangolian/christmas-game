@@ -200,3 +200,29 @@ test('losing the graphics card pauses the flight', async ({ page }) => {
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.s)).toBeGreaterThan(3);
 });
+
+test('letters are granted, remembered and open a team', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() =>
+    localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9,"wishes":[2]},"pines":{"rating":1,"score":9,"wishes":[0,1,2]}}}'),
+  );
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /Snowy Hollow/ }).click();
+  await expect(page.getByText('Letters for this night')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('list', { name: 'Wishes' }).getByRole('listitem')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(120);
+  });
+  await expect(page.getByText(/New in the stable: Huskies/)).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  await page.getByRole('button', { name: 'Team' }).click();
+  await page.getByRole('button', { name: 'Huskies' }).click();
+  await expect(page.getByRole('button', { name: 'Huskies' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Unicorns' })).toHaveCount(0);
+});
