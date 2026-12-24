@@ -5,6 +5,8 @@ const port = Number(process.env.E2E_PORT ?? 4319);
 export default defineConfig({
   testDir: 'e2e',
   timeout: 90_000,
+  // Without a graphics card the game runs in slow motion.
+  expect: { timeout: process.env.CI ? 25_000 : 5_000 },
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],

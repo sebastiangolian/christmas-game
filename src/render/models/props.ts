@@ -1,0 +1,300 @@
+import * as THREE from 'three';
+import { Random } from '../../core/random';
+import { Builder, type Model } from '../builder';
+import type { LandLook, PropKind } from '../lands';
+
+const FAIRY = ['#ff4b4b', '#ffd34d', '#58e07c', '#5aa8ff', '#ff7ae0'];
+const SNOW: [string, string] = ['#c9d9ff', '#ffffff'];
+const WOOD: [string, string] = ['#4a2f24', '#6d4630'];
+
+/** A fir with snowy skirts. `height` is the tip above the ground. */
+export const fir = (b: Builder, height: number, width: number, layers: number, green: [string, string], lit = 0): void => {
+  b.tube(width * 0.09, width * 0.13, height * 0.2, { paint: WOOD, at: [0, height * 0.08, 0], snow: 0 }, 7);
+  const start = height * 0.12;
+  for (let i = 0; i < layers; i++) {
+    const t = i / layers;
+    const radius = width * (1 - t) ** 0.85 * 0.5 + width * 0.05;
+    const tall = ((height - start) / layers) * 1.75;
+    const y = start + (height - start) * t + tall / 2;
+    const cone = new THREE.ConeGeometry(radius, tall, 11, 2, true);
+    // Uneven hem: branches, not a paper cone.
+    const position = cone.getAttribute('position');
+    for (let v = 0; v < position.count; v++) {
+      if (position.getY(v) > -tall / 2 + 0.01) continue;
+      const wave = 1 + (v % 2 ? 0.13 : -0.1);
+      position.setXYZ(v, position.getX(v) * wave, position.getY(v) - (v % 2 ? tall * 0.07 : 0), position.getZ(v) * wave);
+    }
+    cone.computeVertexNormals();
+    b.add(cone, { paint: green, at: [0, Math.min(y, height - tall / 2), 0], turn: [0, i * 0.7, 0], sway: 0.12 * t + 0.02, snow: 0.3 });
+    // Snow lying on the upper half of every layer.
+    b.add(new THREE.ConeGeometry(radius * 0.66, tall * 0.62, 9, 1, true), {
+      paint: SNOW, at: [0, Math.min(y, height - tall / 2) + tall * 0.2, 0], turn: [0, i * 0.7, 0], sway: 0.12 * t + 0.02,
+    });
+    if (lit) {
+      const count = Math.max(5, Math.round(lit * (1 - t)));
+      for (let n = 0; n < count; n++) {
+        const angle = (n / count) * Math.PI * 2 + i;
+        b.ball(0.13, {
+          paint: FAIRY[(n + i) % 5]!, glow: 2.6, blink: 1 + ((n * 3 + i) % 5) * 1.3,
+          at: [Math.cos(angle) * radius * 1.02, y - tall * 0.47, Math.sin(angle) * radius * 1.02],
+        }, 5);
+      }
+    }
+  }
+};
+
+export const star = (b: Builder, at: [number, number, number], size: number, color = '#ffe27a', glow = 1.8): void => {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? size * 0.44 : size;
+    const angle = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    if (i) shape.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+    else shape.moveTo(Math.cos(angle) * r, Math.sin(angle) * r);
+  }
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: size * 0.16, bevelEnabled: true, bevelSize: size * 0.1, bevelThickness: size * 0.14, bevelSegments: 1 });
+  geometry.translate(0, 0, -size * 0.08);
+  b.add(geometry, { paint: color, at, glow });
+};
+
+export const present = (b: Builder, at: [number, number, number], size: number, paper: string, ribbon: string, turn = 0): void => {
+  const [x, y, z] = at;
+  const mid = y + size / 2;
+  b.box(size, size, size, { paint: paper, at: [x, mid, z], turn: [0, turn, 0], snow: 0.25 });
+  b.box(size * 1.03, size * 1.03, size * 0.2, { paint: ribbon, at: [x, mid, z], turn: [0, turn, 0], snow: 0 });
+  b.box(size * 0.2, size * 1.03, size * 1.03, { paint: ribbon, at: [x, mid, z], turn: [0, turn, 0], snow: 0 });
+  for (const side of [-1, 1]) {
+    b.ring(size * 0.17, size * 0.055, { paint: ribbon, at: [x + side * size * 0.15, y + size * 1.12, z], turn: [0, turn, side * 0.5], snow: 0 }, 8);
+  }
+};
+
+export const snowman = (b: Builder, scale = 1): void => {
+  const s = scale;
+  b.ball(1 * s, { paint: SNOW, at: [0, 0.8 * s, 0] }, 14);
+  b.ball(0.74 * s, { paint: SNOW, at: [0, 2.05 * s, 0] }, 14);
+  b.ball(0.52 * s, { paint: SNOW, at: [0, 3 * s, 0] }, 14);
+  b.add(new THREE.ConeGeometry(0.1 * s, 0.6 * s, 7), { paint: '#ff8a2b', at: [0, 3 * s, 0.75 * s], turn: [Math.PI / 2, 0, 0], snow: 0 });
+  for (const side of [-1, 1]) {
+    b.ball(0.07 * s, { paint: '#1c1c28', at: [side * 0.18 * s, 3.14 * s, 0.47 * s], snow: 0 }, 6);
+    b.pipe([[side * 0.6 * s, 2.2 * s, 0], [side * 1.2 * s, 2.6 * s, 0.1], [side * 1.6 * s, 3 * s, 0.1]], 0.06 * s, { paint: '#4a2f24', snow: 0 }, 4);
+  }
+  for (const y of [1.75, 2.05, 2.35]) b.ball(0.07 * s, { paint: '#1c1c28', at: [0, y * s, 0.73 * s], snow: 0 }, 6);
+  b.ring(0.46 * s, 0.13 * s, { paint: '#d8323c', at: [0, 2.6 * s, 0], turn: [Math.PI / 2, 0, 0], snow: 0.3 }, 14);
+  b.box(0.24 * s, 0.8 * s, 0.1 * s, { paint: '#d8323c', at: [0.26 * s, 2.2 * s, 0.66 * s], turn: [0.1, 0, 0.12], snow: 0 });
+  b.tube(0.55 * s, 0.55 * s, 0.08 * s, { paint: '#26263a', at: [0, 3.42 * s, 0] }, 14);
+  b.tube(0.36 * s, 0.38 * s, 0.6 * s, { paint: '#26263a', at: [0, 3.72 * s, 0] }, 14);
+  b.tube(0.385 * s, 0.385 * s, 0.12 * s, { paint: '#d8323c', at: [0, 3.54 * s, 0], snow: 0 }, 14);
+};
+
+const candyCane = (b: Builder): void => {
+  const points: [number, number, number][] = [];
+  for (let i = 0; i <= 18; i++) {
+    const t = i / 18;
+    if (t < 0.6) points.push([0, t * 5.2, 0]);
+    else {
+      const angle = ((t - 0.6) / 0.4) * Math.PI;
+      points.push([0.8 - Math.cos(angle) * 0.8, 3.12 + Math.sin(angle) * 0.9, 0]);
+    }
+  }
+  for (let i = 0; i < 18; i++) {
+    b.pipe([points[i]!, points[i + 1]!], 0.22, { paint: i % 2 ? '#ffffff' : '#e2304a', glow: 0.12, snow: 0.4 }, 1);
+  }
+};
+
+type Make = (b: Builder, random: Random, land: LandLook) => void;
+
+const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
+  pine: { variants: 3, make: (b, r) => fir(b, r.range(5.5, 8), r.range(3.6, 4.6), 5, ['#123c33', '#2f7658']) },
+  pineTall: { variants: 3, make: (b, r) => fir(b, r.range(10, 13.5), r.range(4.6, 5.6), 7, ['#0e332f', '#28694f']) },
+  pineLit: {
+    variants: 2,
+    make: (b, r) => {
+      const height = r.range(7.5, 9);
+      fir(b, height, 5, 6, ['#12402f', '#2f7a55'], 12);
+      star(b, [0, height + 0.5, 0], 0.7);
+      b.halo([0, height * 0.45, 0], '#ffb84a', 9);
+      b.halo([0, height + 0.5, 0], '#ffe27a', 4);
+    },
+  },
+  birch: {
+    variants: 2,
+    make: (b, r) => {
+      b.pipe([[0, -0.3, 0], [0.1, 2.4, 0], [-0.1, 5.4, 0.1]], 0.16, { paint: ['#8d93a8', '#d8dce8'], snow: 0.3 }, 5);
+      for (let i = 0; i < 11; i++) {
+        const angle = r.range(0, 6.28);
+        const y = 2 + i * 0.32;
+        const reach = 2.1 - i * 0.12;
+        b.pipe([[0, y, 0], [Math.cos(angle) * reach * 0.5, y + 0.7, Math.sin(angle) * reach * 0.5], [Math.cos(angle) * reach, y + 1.5, Math.sin(angle) * reach]], 0.05, { paint: '#dfe6f5', sway: 0.1 }, 3);
+      }
+    },
+  },
+  lamp: {
+    variants: 1,
+    make: (b, _r, land) => {
+      b.tube(0.09, 0.14, 4.2, { paint: '#1d2436', at: [0, 2.1, 0], snow: 0 }, 8);
+      b.tube(0.3, 0.4, 0.4, { paint: '#1d2436', at: [0, 0.2, 0] }, 8);
+      b.tube(0.36, 0.24, 0.75, { paint: land.lamps, at: [0, 4.6, 0], glow: 2.2 }, 6);
+      b.tube(0.05, 0.5, 0.32, { paint: '#1d2436', at: [0, 5.12, 0] }, 6);
+      b.ball(0.32, { paint: SNOW, at: [0, 5.2, 0], scale: [1.4, 0.6, 1.4] }, 8);
+      b.ring(0.3, 0.1, { paint: ['#1f6a3c', '#3fa05c'], at: [0, 3.6, 0.14], snow: 0.3 }, 10);
+      b.box(0.3, 0.16, 0.12, { paint: '#e2304a', at: [0, 3.3, 0.24], snow: 0 });
+      b.halo([0, 4.6, 0], land.lamps, 6);
+    },
+  },
+  snowmanCute: { variants: 1, make: (b) => snowman(b, 0.8) },
+  fence: {
+    variants: 1,
+    make: (b) => {
+      for (let i = 0; i < 7; i++) {
+        b.box(0.18, 1.1, 0.1, { paint: WOOD, at: [0, 0.5, -3 + i], snow: 0 });
+        b.ball(0.17, { paint: SNOW, at: [0, 1.1, -3 + i], scale: [1, 0.7, 1] }, 6);
+      }
+      for (const y of [0.4, 0.8]) b.box(0.08, 0.12, 6.4, { paint: WOOD, at: [0, y, 0] });
+      b.lights([[0.1, 1, -3], [0.1, 1, 3]], 13, FAIRY, 0.08, 0.2);
+    },
+  },
+  gifts: {
+    variants: 2,
+    make: (b, r) => {
+      const papers = [['#e2304a', '#ffe27a'], ['#2f8f5b', '#ffffff'], ['#3f6fd8', '#ffd34d'], ['#9a4fd0', '#a8ffe0']] as const;
+      papers.forEach(([paper, ribbon], i) => present(b, [((i % 2) - 0.5) * 1.6, 0, (i < 2 ? -0.7 : 0.8)], r.range(0.8, 1.3), paper, ribbon, r.range(0, 1.5)));
+      present(b, [0, 1.05, 0], 0.8, '#ffd34d', '#e2304a', 0.4);
+    },
+  },
+  candyCane: { variants: 1, make: candyCane },
+  rock: {
+    variants: 2,
+    make: (b, r) => {
+      for (let i = 0; i < 3; i++) {
+        b.add(new THREE.DodecahedronGeometry(r.range(0.8, 1.7), 0), { paint: ['#3c4668', '#66749c'], at: [r.range(-1.4, 1.4), 0.3, r.range(-1.2, 1.2)], turn: [r.range(0, 3), r.range(0, 3), 0], scale: [1, 0.8, 1] });
+      }
+    },
+  },
+  crystal: {
+    variants: 3,
+    make: (b, r) => {
+      const tones = [['#4fb8ff', '#e4f7ff'], ['#b06bff', '#f6e2ff'], ['#ff7ad0', '#ffe8f7']] as const;
+      const tone = r.pick(tones);
+      for (let i = 0; i < 6; i++) {
+        const tall = r.range(1.6, 4.6);
+        const lean = r.range(-0.5, 0.5);
+        const x = r.range(-1.2, 1.2);
+        b.add(new THREE.CylinderGeometry(0.02, 0.42, tall * 0.35, 6), { paint: tone[1], at: [x - Math.sin(lean) * tall * 0.67, Math.cos(lean) * tall * 0.67, i * 0.3 - 0.9], turn: [0, 0, lean], glow: 0.5 });
+        b.add(new THREE.CylinderGeometry(0.42, 0.3, tall, 6), { paint: [tone[0], tone[1]], at: [x, 0, i * 0.3 - 0.9], turn: [0, 0, lean], glow: 0.4 });
+      }
+      b.halo([0, 1.4, 0], tone[0], 6);
+    },
+  },
+  boat: {
+    variants: 2,
+    make: (b, r) => {
+      const hull = r.pick(['#b8433b', '#3f6fa8', '#d99a4e']);
+      const shape = new THREE.Shape();
+      shape.moveTo(-1.3, 0).quadraticCurveTo(-1.5, 3, 0, 5.2).quadraticCurveTo(1.5, 3, 1.3, 0).lineTo(-1.3, 0);
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1.4, bevelEnabled: true, bevelSize: 0.18, bevelThickness: 0.2, bevelSegments: 2 });
+      geometry.rotateX(Math.PI / 2).translate(0, 1.5, -2);
+      b.add(geometry, { paint: ['#5e2b2a', hull] });
+      b.block(1.7, 1.4, 1.7, 0.15, { paint: '#fff1de', at: [0, 2.2, -0.6] });
+      for (const side of [-1, 1]) b.box(0.06, 0.55, 0.9, { paint: '#ffc561', at: [side * 0.87, 2.35, -0.6], glow: 1.3 });
+      b.tube(0.07, 0.1, 6, { paint: WOOD, at: [0, 4.4, 0.9], snow: 0 }, 6);
+      b.lights([[0, 1.9, -2], [0, 7.3, 0.9]], 11, FAIRY);
+      b.lights([[0, 7.3, 0.9], [0, 1.9, 3.1]], 9, FAIRY);
+      star(b, [0, 7.6, 0.9], 0.45);
+      b.halo([0, 2.4, -0.6], '#ffb84a', 5);
+    },
+  },
+  lighthouse: {
+    variants: 1,
+    make: (b) => {
+      for (let i = 0; i < 6; i++) {
+        b.tube(1.9 - (i + 1) * 0.15, 1.9 - i * 0.15, 2.4, { paint: i % 2 ? '#fff6ec' : '#d23b3b', at: [0, 1.2 + i * 2.4, 0], snow: 0 }, 16);
+      }
+      b.tube(1.5, 1.5, 0.25, { paint: '#26304a', at: [0, 14.5, 0] }, 16);
+      b.tube(0.75, 0.75, 1.6, { paint: '#fff0b8', at: [0, 15.4, 0], glow: 3 }, 10);
+      b.tube(0.1, 1.2, 1.2, { paint: '#d23b3b', at: [0, 16.8, 0] }, 14);
+      for (const y of [3, 7, 11]) b.box(0.6, 0.9, 0.2, { paint: '#ffc561', at: [0, y, 1.75 - y * 0.065], glow: 1.4 });
+      b.halo([0, 15.4, 0], '#fff0b8', 18);
+    },
+  },
+  stall: {
+    variants: 2,
+    make: (b, r) => {
+      const stripe = r.pick(['#d8323c', '#2f8f5b', '#3f6fd8']);
+      b.box(3.6, 1.1, 1.8, { paint: WOOD, at: [0, 0.55, 0], snow: 0 });
+      b.box(3.6, 0.1, 2.1, { paint: '#a9764c', at: [0, 1.15, 0.1], snow: 0 });
+      for (const x of [-1.7, 1.7]) b.box(0.14, 3, 0.14, { paint: WOOD, at: [x, 1.5, 0.8], snow: 0 });
+      b.box(3.6, 2.2, 0.1, { paint: '#ffcf80', at: [0, 2, -0.8], glow: 0.6 });
+      for (let i = 0; i < 8; i++) b.box(0.48, 0.12, 2.6, { paint: i % 2 ? '#fff6ec' : stripe, at: [-1.68 + i * 0.48, 3.15, 0.2], turn: [0.28, 0, 0], snow: 0.55 });
+      for (let i = 0; i < 7; i++) b.ball(0.17, { paint: r.pick(['#ff7a3c', '#ffd34d', '#e2304a', '#fff6ec']), at: [-1.5 + i * 0.5, 1.33, 0.4], snow: 0 }, 7);
+      b.lights([[-1.8, 2.7, 1.5], [1.8, 2.7, 1.5]], 11, FAIRY, 0.1, 0.25);
+      b.halo([0, 2, 0.6], '#ffb04a', 6);
+    },
+  },
+  skyscraper: {
+    variants: 4,
+    make: (b, r) => {
+      const height = r.range(14, 30);
+      const w = r.range(7, 10);
+      const wall = r.pick(['#3a2f58', '#4a3350', '#2f3a5c', '#5a3a48']);
+      b.box(w, height, w, { paint: ['#241c3a', wall], at: [0, height / 2, 0], snow: 0 });
+      b.box(w * 0.6, 3, w * 0.6, { paint: wall, at: [0, height + 1.5, 0] });
+      for (let y = 2; y < height - 1; y += 2.1) {
+        for (let i = 0; i < 4; i++) {
+          const x = -w / 2 + (i + 0.5) * (w / 4);
+          for (const [px, pz, turn] of [[x, w / 2, 0], [w / 2, x, Math.PI / 2], [-w / 2, x, Math.PI / 2]] as const) {
+            const on = r.chance(0.62);
+            b.box(w * 0.14, 1.1, 0.08, { paint: on ? r.pick(['#ffc561', '#ffdb9a', '#ffb36b', '#9fd8ff']) : '#1a1530', at: [px, y, pz], turn: [0, turn, 0], glow: on ? 0.95 : 0.001 });
+          }
+        }
+      }
+      b.lights([[-w / 2, height, w / 2 + 0.1], [w / 2, height, w / 2 + 0.1]], 12, FAIRY, 0.16);
+      if (r.chance(0.6)) {
+        star(b, [0, height + 4.6, 0], 1.5);
+        b.halo([0, height + 4.6, 0], '#ffe27a', 9);
+      }
+    },
+  },
+  peak: {
+    variants: 3,
+    make: (b, r) => {
+      const height = r.range(24, 42);
+      const cone = new THREE.ConeGeometry(height * 0.5, height, 9, 5);
+      const position = cone.getAttribute('position');
+      for (let i = 0; i < position.count; i++) {
+        const k = Math.sin(position.getX(i) * 1.3 + position.getY(i) * 0.7) * Math.cos(position.getZ(i) * 1.1 + height) * height * 0.05;
+        position.setXYZ(i, position.getX(i) + k, position.getY(i), position.getZ(i) - k);
+      }
+      const jagged = cone.toNonIndexed();
+      jagged.computeVertexNormals();
+      b.add(jagged, { paint: ['#5a4688', '#b79be0'], at: [0, height / 2 - 3, 0] });
+    },
+  },
+  igloo: {
+    variants: 1,
+    make: (b) => {
+      b.add(new THREE.SphereGeometry(2.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), { paint: ['#a9c4ee', '#ffffff'] });
+      b.tube(1, 1, 1.6, { paint: SNOW, at: [0, 0.35, 2.4], turn: [Math.PI / 2, 0, 0] }, 12);
+      b.tube(0.72, 0.72, 1.7, { paint: '#ffb04a', at: [0, 0.35, 2.42], turn: [Math.PI / 2, 0, 0], glow: 1.2 }, 12);
+      b.lights([[-1.1, 0.4, 3.24], [0, 1.45, 3.24], [1.1, 0.4, 3.24]], 9, FAIRY);
+      b.halo([0, 0.8, 3.2], '#ffab4a', 5);
+    },
+  },
+  banner: {
+    variants: 1,
+    make: (b) => {
+      for (const x of [-3.4, 3.4]) b.tube(0.1, 0.14, 5.2, { paint: '#26304a', at: [x, 2.6, 0], snow: 0 }, 7);
+      b.lights([[-3.4, 5.1, 0], [3.4, 5.1, 0]], 19, FAIRY, 0.14, 0.9);
+      for (let i = 0; i < 7; i++) {
+        const t = (i + 0.5) / 7;
+        b.add(new THREE.ConeGeometry(0.34, 0.75, 3), { paint: ['#e2304a', '#ffd34d', '#2f8f5b', '#fff6ec'][i % 4]!, at: [-3.4 + t * 6.8, 4.55 - Math.sin(t * Math.PI) * 0.9, 0], turn: [Math.PI, 0, 0], scale: [1, 1, 0.15], sway: 0.05, snow: 0 });
+      }
+    },
+  },
+};
+
+export const propVariants = (kind: PropKind): number => MAKERS[kind].variants;
+
+export const buildProp = (kind: PropKind, variant: number, land: LandLook): Model => {
+  const b = new Builder();
+  MAKERS[kind].make(b, Random.for(17, kind.length, kind.charCodeAt(0), variant), land);
+  return b.build();
+};
