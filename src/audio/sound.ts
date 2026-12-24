@@ -39,6 +39,8 @@ export class Sound {
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private howl!: { gain: GainNode; filter: BiquadFilterNode };
   private carol: Carol | null = null;
+  /** All tones of the carol that plays go through this one. */
+  private voice: GainNode | null = null;
   /** Chords of the next and the last moments, so that the game sounds in tune with the music. */
   private harmony: { at: number; chord: Chord }[] = [];
   /** The carol to play. Remembered, because the first call comes before sound is allowed. */
@@ -75,7 +77,13 @@ export class Sound {
   play(song: Song): void {
     this.wanted = song;
     if (!this.context || this.carol?.song === song) return;
-    this.carol = new Carol(song, this.context.currentTime + 0.15);
+    const now = this.context.currentTime;
+    // The last tones of the old carol are in another key, so they fade before the new one begins.
+    this.voice?.gain.setTargetAtTime(0, now, 0.12);
+    this.voice = this.context.createGain();
+    this.voice.connect(this.music);
+    this.harmony = [];
+    this.carol = new Carol(song, now + (this.carol ? 0.45 : 0.15));
   }
 
   /** Pausing the game or hiding the page stops the clock of the sound as well. */
@@ -267,7 +275,7 @@ export class Sound {
       for (const note of notes) {
         const length = note.beats * beat;
         if (pipe) this.pipe(note.at, note.pitch, 0.13, length);
-        else this.bell(note.at, note.pitch + 12, 0.13, Math.max(0.6, length * 1.6), this.music);
+        else this.bell(note.at, note.pitch + 12, 0.13, Math.max(0.6, length * 1.6), this.voice!);
         this.pluck(note.at, note.pitch, pipe ? 0.05 : 0.12, length);
       }
       if (inBar === 0) {
@@ -278,7 +286,7 @@ export class Sound {
       if (inBar === 2 && meter === 4) this.bass(at, chord[2] - 12, beat);
       if (inBar % 1 === 0 && inBar > 0) for (const pitch of chord) this.pluck(at, pitch + 12, 0.03, beat * 0.6);
       if (inBar % 1 === 0) this.jingle(at, inBar === 0 ? 0.07 : 0.045);
-      if (this.energy > 0.45) this.ping(at, tonesFrom(chord, 79, 3)[(index * 2) % 3]!, 0.03, this.music);
+      if (this.energy > 0.45) this.ping(at, tonesFrom(chord, 79, 3)[(index * 2) % 3]!, 0.03, this.voice!);
     }
   }
 
@@ -344,17 +352,17 @@ export class Sound {
     gain.gain.linearRampToValueAtTime(volume, at + rise);
     gain.gain.setValueAtTime(volume, at + Math.max(rise, length - 0.08));
     gain.gain.linearRampToValueAtTime(0, at + Math.max(rise, length - 0.08) + 0.12);
-    gain.connect(this.music);
+    gain.connect(this.voice!);
     return gain;
   }
 
   private pluck(at: number, pitch: number, volume: number, length: number): void {
-    this.wave(at, 'triangle', frequency(pitch), length, this.envelope(at, volume, Math.max(0.15, length), this.music, 0.01));
+    this.wave(at, 'triangle', frequency(pitch), length, this.envelope(at, volume, Math.max(0.15, length), this.voice!, 0.01));
   }
 
   private bass(at: number, pitch: number, length: number): void {
-    this.wave(at, 'triangle', frequency(pitch), length, this.envelope(at, 0.24, length, this.music, 0.012));
-    this.wave(at, 'sine', frequency(pitch), length, this.envelope(at, 0.14, length, this.music, 0.012));
+    this.wave(at, 'triangle', frequency(pitch), length, this.envelope(at, 0.24, length, this.voice!, 0.012));
+    this.wave(at, 'sine', frequency(pitch), length, this.envelope(at, 0.14, length, this.voice!, 0.012));
   }
 
   private tone(at: number, hertz: number, volume: number, length: number, type: OscillatorType, end?: number): void {
@@ -386,7 +394,7 @@ export class Sound {
     filter.type = 'bandpass';
     filter.frequency.value = 8200;
     filter.Q.value = 5;
-    source.connect(filter).connect(this.envelope(at, volume * 2.2, 0.13, this.music));
+    source.connect(filter).connect(this.envelope(at, volume * 2.2, 0.13, this.voice!));
     source.start(at, Math.random());
     source.stop(at + 0.15);
   }
