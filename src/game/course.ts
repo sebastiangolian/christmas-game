@@ -1,7 +1,7 @@
 import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { HOUSES, type HouseKind } from './houses';
-import { difficulty, ramp, type HazardKind, type Night } from './nights';
+import { difficulty, landAt, ramp, type HazardKind, type Night } from './nights';
 
 /** Distances are in metres: x to the right, y up, s forward along the flight. */
 export const CHUNK = 80;
@@ -206,7 +206,8 @@ export class Course {
 
   private addHouses(chunk: Chunk, start: number, random: Random): void {
     const { night } = this;
-    const density = night.land === 'pines' || night.land === 'peaks' ? 0.3 : 0.72;
+    const { land } = landAt(night, start);
+    const density = land === 'pines' || land === 'peaks' ? 0.3 : 0.72;
     for (let row = 0; row < CHUNK / ROW; row++) {
       const s = start + (row + 0.5) * ROW;
       for (const side of [-1, 1] as const) {

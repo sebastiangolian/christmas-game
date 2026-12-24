@@ -1,8 +1,8 @@
-import { noise1, smoothstep } from '../core/math';
+import { lerp, noise1, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { CHUNK, ROW, type Chunk } from '../game/course';
 import type { HouseKind } from '../game/houses';
-import type { Land, Night } from '../game/nights';
+import { landAt, type Land, type Night } from '../game/nights';
 import { LANDS, type PropKind } from './lands';
 import { propVariants } from './models/props';
 
@@ -23,8 +23,7 @@ export interface PlacedHouse extends Placed {
   look: number;
 }
 
-/** Height of the snow. Level where houses stand, hills at the sides. */
-export const groundHeight = (x: number, s: number, land: Land): number => {
+const heightIn = (x: number, s: number, land: Land): number => {
   const side = Math.abs(x);
   const bumps = noise1(s * 0.09 + x * 0.21, 1) * 0.22;
   if (side < 17) return bumps - 0.1;
@@ -34,13 +33,20 @@ export const groundHeight = (x: number, s: number, land: Land): number => {
   return bumps - 0.1 + steep * hills * roll + smoothstep(17, 30, side) * noise1(side * 0.13 + s * 0.05, 4) * 1.4;
 };
 
+/** Height of the snow. Level where houses stand, hills at the sides. */
+export const groundHeight = (x: number, s: number, night: Night): number => {
+  const { land, next, mix } = landAt(night, s);
+  return mix ? lerp(heightIn(x, s, land), heightIn(x, s, next), mix) : heightIn(x, s, land);
+};
+
 /** Low things may stand under the flight path, between the rows of houses. */
 const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch']);
 const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse']);
 
 /** Decorations of one part of the valley. They never influence the rules. */
 export const decorate = (night: Night, seed: number, chunk: Chunk): { props: PlacedProp[]; houses: PlacedHouse[] } => {
-  const { props: weights } = LANDS[night.land];
+  const { land } = landAt(night, chunk.index * CHUNK);
+  const { props: weights } = LANDS[land];
   const random = Random.for(seed, 907, chunk.index);
   const props: PlacedProp[] = [];
   const houses: PlacedHouse[] = [];
@@ -49,7 +55,7 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
   const clear = (s: number): boolean => s < (night.giantAt ?? night.length) - 48 || (!night.giantAt && s > night.length + 120);
 
   // More houses climb the slopes.
-  if (night.land !== 'pines' && night.land !== 'peaks') {
+  if (land !== 'pines' && land !== 'peaks') {
     const kinds = Object.keys(night.houses) as HouseKind[];
     for (let row = 0; row < CHUNK / ROW; row++) {
       for (const side of [-1, 1]) {

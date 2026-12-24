@@ -126,7 +126,8 @@ export class Hud {
     if (giant && !giant.warm && giant.warmth < 2) {
       return giant.ready && flight.rules.autoThrow ? 'Fly in front of his heart' : 'He is only lonely. Throw presents at his heart!';
     }
-    if (flight.delivered > 1 || flight.phase !== 'flying') return '';
+    // Whoever has opened Endless Night knows how to throw.
+    if (flight.delivered > 1 || !Number.isFinite(flight.night.length) || flight.phase !== 'flying') return '';
     const hints = HINTS[device];
     if (flight.s < 75) return hints.steer;
     if (flight.rules.autoThrow) return 'Fly over the glowing chimneys';

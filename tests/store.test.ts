@@ -30,3 +30,10 @@ it('remembers results and repairs impossible ones', () => {
     hollow: { rating: 2, score: 1200 }, pines: { rating: 0, score: 0 }, peaks: { rating: 0, score: 0 },
   });
 });
+
+it('remembers the sleigh and the longest endless night', () => {
+  const storage = memory();
+  save({ ...load(storage), sleigh: 'ice', distance: 4321 }, storage);
+  expect(load(storage)).toMatchObject({ sleigh: 'ice', distance: 4321 });
+  expect(load(memory('{"sleigh":7,"distance":"far"}'))).toMatchObject({ sleigh: 'classic', distance: 0 });
+});

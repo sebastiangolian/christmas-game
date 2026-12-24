@@ -1,21 +1,21 @@
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
 import { Flight, RULES, STEP, type Controls } from './game/flight';
-import { NIGHTS, type Night } from './game/nights';
+import { ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
 import { autopilot } from './game/pilot';
 import { rate } from './game/rating';
 import { Input } from './input';
 import { Pace } from './pace';
-import { isOpen, nextNight, nightAfter, record } from './progress';
+import { currentSleigh, isOpen, nextNight, nightAfter, newSleighs, record, totalStars } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, PICTURES, save } from './store';
 import { Hud } from './ui/hud';
 import { Menus, type Action } from './ui/menus';
 
-type State = 'title' | 'map' | 'flying' | 'paused' | 'ending' | 'result';
+type State = 'title' | 'map' | 'workshop' | 'flying' | 'paused' | 'ending' | 'result';
 
-/** A night always has the same course, so a retry is a chance to learn it. */
-const seedOf = (night: Night): number => 1000 + NIGHTS.indexOf(night) * 37;
+/** A night always has the same course, so a retry is a chance to learn it. Endless flights differ. */
+const seedOf = (night: Night): number => (night === ENDLESS ? Date.now() % 1e6 : 1000 + NIGHTS.indexOf(night) * 37);
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
@@ -49,7 +49,7 @@ export class Game {
     this.surface = document.createElement('canvas');
     this.surface.className = 'scene';
     root.replaceChildren(this.surface);
-    this.stage = new Stage(this.surface, QUALITY[this.pace.quality]);
+    this.stage = new Stage(this.surface, QUALITY[this.pace.quality], currentSleigh(this.saved.nights, this.saved.sleigh));
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action, night) => this.act(action, night));
     this.input = new Input(this.surface, () => this.flight, () => this.back());
@@ -68,13 +68,12 @@ export class Game {
 
   /** Starts a night; tests may name one. */
   start(choice: Night | string = this.night): void {
-    const night = typeof choice === 'string' ? NIGHTS.find(({ id }) => id === choice)! : choice;
+    const night = typeof choice === 'string' ? [...NIGHTS, ENDLESS].find(({ id }) => id === choice)! : choice;
     this.night = night;
     this.flight = new Flight(night, seedOf(night), RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
     this.stage.show(this.flight);
     this.hud.reset();
     this.input.reset();
-    this.sound.play(SONGS[night.land]);
     this.enter('flying');
   }
 
@@ -91,11 +90,17 @@ export class Game {
     for (let t = 0; t < seconds; t += STEP) this.step(STEP);
   }
 
+  /** A menu is open and the autopilot flies behind it. */
+  private get idle(): boolean {
+    return this.state === 'title' || this.state === 'map' || this.state === 'workshop';
+  }
+
   /** Escape: one step back from wherever the player is. */
   private back(): void {
     if (this.state === 'flying') this.pause();
     else if (this.state === 'paused') this.resume();
     else if (this.state === 'map') this.act('title');
+    else if (this.state === 'workshop') this.act('map');
   }
 
   private act(action: Action, id?: string): void {
@@ -119,6 +124,14 @@ export class Game {
       return;
     }
     const { nights } = this.saved;
+    if (action === 'sleigh') {
+      const look = currentSleigh(nights, id!);
+      this.saved.sleigh = look.id;
+      save(this.saved);
+      this.stage.changeSleigh(look);
+      this.menus.showSleigh(look.id);
+      return;
+    }
     if (action === 'retry') this.start();
     else if (action === 'fly') this.start(id);
     else if (action === 'next') this.start(nightAfter(this.night));
@@ -126,8 +139,8 @@ export class Game {
     else if (action === 'play' && !Object.keys(nights).length) this.start(NIGHTS[0]);
     else if (action === 'resume') this.resume();
     else {
-      if (this.state !== 'title' && this.state !== 'map') this.flight = this.demo();
-      this.enter(action === 'title' ? 'title' : 'map');
+      if (!this.idle) this.flight = this.demo();
+      this.enter(action === 'title' || action === 'workshop' ? action : 'map');
     }
   }
 
@@ -152,24 +165,36 @@ export class Game {
     this.state = state;
     const { surface, hud, menus } = this;
     surface.dataset.active = String(state === 'flying');
-    hud.element.hidden = state === 'title' || state === 'map' || state === 'result';
+    hud.element.hidden = this.idle || state === 'result';
+    this.stage.portrait = state === 'workshop';
     document.body.dataset.state = state;
     if (state === 'title') {
       menus.title(this.saved.settings);
       this.sound.play(silentNight);
     } else if (state === 'map') {
-      menus.map(this.saved.nights, this.saved.settings);
+      menus.map(this.saved);
       this.sound.play(silentNight);
+    } else if (state === 'workshop') {
+      menus.workshop(this.saved);
     } else if (state === 'paused') menus.pause(this.saved.settings);
     else if (state === 'result') {
       const { flight, night } = this;
       const result = rate(flight);
-      const { newBest, opened } = record(this.saved.nights, night, result);
+      const endless = night === ENDLESS;
+      const starsBefore = totalStars(this.saved.nights);
+      const best = record(this.saved.nights, night, result);
+      const distance = endless ? Math.floor(flight.s) : null;
+      const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
+      this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
+      const news = [
+        ...(best.opened ? [`${best.opened.name} is open now.`] : []),
+        ...newSleighs(starsBefore, totalStars(this.saved.nights)).map(({ name }) => `New in the workshop: ${name}.`),
+      ];
       save(this.saved);
       const next = nightAfter(night);
       menus.result(night, result, {
         stars: flight.stars, bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
-        newBest, opened: opened?.name ?? null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+        newBest, news, distance, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       });
       for (let n = 1; n <= result.rating; n++) this.sound.award(n);
     } else menus.hide();
@@ -192,6 +217,7 @@ export class Game {
     const playing = this.state === 'flying' || this.state === 'paused';
     this.stage.render(this.time, this.state === 'paused' ? 0 : dt, playing);
     const flying = this.state === 'flying';
+    if (flying) this.sound.play(SONGS[landAt(this.flight.night, this.flight.s).land]);
     this.sound.air(flying ? this.flight.speed : 0, flying ? this.flight.gust : 0);
     this.sound.energy = !flying ? 0 : this.flight.giant ? 1 : (this.flight.multiplier - 1) / 4;
     if (!this.hud.element.hidden) this.hud.update(this.flight, this.input.device, dt);
@@ -199,7 +225,7 @@ export class Game {
 
   private step(dt: number): void {
     const { flight } = this;
-    if (this.state === 'title' || this.state === 'map') {
+    if (this.idle) {
       flight.step(autopilot(flight), dt);
       for (const event of flight.drainEvents()) this.stage.react(event);
       if (flight.phase !== 'flying') this.flight = this.demo();

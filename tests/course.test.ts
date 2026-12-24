@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, ROW, type Chunk } from '../src/game/course';
 import { HOUSES } from '../src/game/houses';
-import { ENDLESS, NIGHTS } from '../src/game/nights';
+import { ENDLESS, LAND_LENGTH, landAt, NIGHTS } from '../src/game/nights';
+import { groundHeight } from '../src/render/scenery';
 
 const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
 const chunksOf = (course: Course, length = course.night.length): Chunk[] =>
@@ -66,5 +67,16 @@ it('gives ids that do not repeat', () => {
   for (const kind of ['stars', 'hazards', 'pickups'] as const) {
     const ids = chunks.flatMap((chunk) => chunk[kind].map((thing) => thing.id));
     expect(new Set(ids).size).toBe(ids.length);
+  }
+});
+
+it('turns one land into the next on an endless flight', () => {
+  expect(landAt(ENDLESS, 100)).toMatchObject({ land: 'hollow', mix: 0 });
+  expect(landAt(ENDLESS, LAND_LENGTH - 1).mix).toBeGreaterThan(0.95);
+  expect(landAt(ENDLESS, LAND_LENGTH)).toMatchObject({ land: 'pines', mix: 0 });
+  expect(landAt(NIGHTS[2]!, 5000)).toEqual({ land: 'harbour', next: 'harbour', mix: 0 });
+  // No step in the ground where they meet.
+  for (let s = LAND_LENGTH - 200; s < LAND_LENGTH + 200; s++) {
+    for (const x of [0, 25, 60, 100]) expect(Math.abs(groundHeight(x, s, ENDLESS) - groundHeight(x, s + 1, ENDLESS))).toBeLessThan(1.4);
   }
 });

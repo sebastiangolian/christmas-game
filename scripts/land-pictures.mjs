@@ -22,4 +22,17 @@ for (const [land, seconds] of Object.entries(SCENES)) {
   await page.waitForTimeout(900);
   await page.screenshot({ path: `public/lands/${land}.jpg`, type: 'jpeg', quality: 72, scale: 'css' });
 }
+// A wide strip for Endless Night, where one land turns into the next.
+await page.setViewportSize({ width: 1280, height: 420 });
+await page.goto(`http://localhost:${port}/?test&quality=high`);
+await page.waitForFunction(() => window.sleigh);
+await page.evaluate(() => {
+  window.sleigh.auto = true;
+  window.sleigh.start('endless');
+  window.sleigh.flight.s = 3420;
+  window.sleigh.skip(1.5);
+});
+await page.addStyleTag({ content: '.hud, .menus { display: none !important; }' });
+await page.waitForTimeout(900);
+await page.screenshot({ path: 'public/lands/endless.jpg', type: 'jpeg', quality: 72, clip: { x: 0, y: 60, width: 1280, height: 250 } });
 await browser.close();

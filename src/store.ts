@@ -18,15 +18,21 @@ const KEY = 'starlight-sleigh';
 export interface Saved {
   settings: Settings;
   nights: Progress;
+  /** Id of the sleigh in use. */
+  sleigh: string;
+  /** Longest Endless Night, metres. */
+  distance: number;
 }
 
-const fresh = (): Saved => ({ settings: { music: true, effects: true, picture: 'auto', gentle: false }, nights: {} });
+const fresh = (): Saved => ({ settings: { music: true, effects: true, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', distance: 0 });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
   try {
     const data = JSON.parse(storage?.getItem(KEY) ?? '{}') as {
       settings?: Record<string, unknown>;
+      sleigh?: unknown;
+      distance?: unknown;
       nights?: Record<string, Partial<Record<keyof NightRecord, unknown>> | null>;
     } | null;
     for (const key of ['music', 'effects', 'gentle'] as const) {
@@ -35,6 +41,8 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     }
     const picture = PICTURES.find((name) => name === data?.settings?.picture);
     if (picture) saved.settings.picture = picture;
+    if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;
+    if (typeof data?.distance === 'number' && data.distance > 0) saved.distance = Math.floor(data.distance);
     for (const [id, night] of Object.entries(data?.nights ?? {})) {
       const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
       const score = typeof night?.score === 'number' && night.score > 0 ? Math.floor(night.score) : 0;

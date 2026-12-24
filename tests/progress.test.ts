@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
-import { isOpen, nextNight, record, totalStars, type Progress } from '../src/progress';
+import { SLEIGHS } from '../src/game/sleighs';
+import { currentSleigh, isOpen, isUnlocked, newSleighs, nextNight, record, totalStars, type Progress } from '../src/progress';
 
 const [first, second] = NIGHTS as [(typeof NIGHTS)[number], (typeof NIGHTS)[number]];
 const result = (rating: Result['rating'], score: number): Result => ({ rating, score, delivered: 1, targets: 2, share: 0.5 });
@@ -28,4 +29,16 @@ it('never loses a better result', () => {
 it('stays on the last night when all are done', () => {
   const progress: Progress = Object.fromEntries(NIGHTS.map((night) => [night.id, { rating: 1, score: 1 }]));
   expect(nextNight(progress)).toBe(NIGHTS.at(-1));
+});
+
+it('opens sleighs with stars, all of them with a perfect journey', () => {
+  const progress: Progress = {};
+  expect(SLEIGHS.filter((sleigh) => isUnlocked(progress, sleigh)).map(({ id }) => id)).toEqual(['classic']);
+  expect(currentSleigh(progress, 'gold').id).toBe('classic');
+  for (const night of NIGHTS) record(progress, night, result(3, 1));
+  expect(SLEIGHS.every((sleigh) => isUnlocked(progress, sleigh))).toBe(true);
+  expect(currentSleigh(progress, 'gold').id).toBe('gold');
+  expect(currentSleigh(progress, 'spaceship').id).toBe('classic');
+  expect(newSleighs(2, 5).map(({ id }) => id)).toEqual(['evergreen', 'midnight']);
+  expect(newSleighs(5, 5)).toEqual([]);
 });
