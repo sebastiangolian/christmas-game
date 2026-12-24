@@ -7,9 +7,9 @@ import { swirl } from './sweets';
 
 const SNOW: [string, string] = ['#c9d9ff', '#ffffff'];
 
-const cloud = (b: Builder): void => {
+const cloud = (b: Builder, tone: [string, string] = ['#4c5580', '#a9b4dc'], snow = 0.6): void => {
   const puffs = [[0, 0, 0, 1.75], [-1.5, -0.25, 0, 1.2], [1.5, -0.2, 0, 1.25], [-0.75, 0.95, -0.1, 1.15], [0.8, 0.9, -0.1, 1.2], [-2.35, -0.55, 0, 0.7], [2.4, -0.5, 0, 0.75], [0, -0.55, 0.5, 1.3]] as const;
-  for (const [x, y, z, r] of puffs) b.ball(r, { paint: ['#4c5580', '#a9b4dc'], at: [x, y, z], snow: 0.6 }, 14);
+  for (const [x, y, z, r] of puffs) b.ball(r, { paint: tone, at: [x, y, z], snow }, 14);
   // A grumpy face towards the player.
   for (const side of [-1, 1]) {
     b.ball(0.3, { paint: '#fff6d8', at: [side * 0.6, 0.35, 1.68], scale: [1, 1.15, 0.5], glow: 0.9 }, 10);
@@ -164,7 +164,50 @@ const puddle = (b: Builder): void => {
   }
 };
 
-const MODELS = { cloud, balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
+const thunder = (b: Builder): void => {
+  cloud(b, ['#1f2350', '#5b5f9c'], 0.15);
+  b.lights([[-2.6, -1, 0.6], [0, -1.8, 1.3], [2.6, -1, 0.6]], 9, ['#ffe45c', '#fff8d0'], 0.15);
+};
+
+/** Lightning from the cloud down to where nobody sees its end. The cloud is the origin. */
+const bolt = (b: Builder): void => {
+  const random = Random.for(3, 9);
+  const zigzag = (x: number, y: number, z: number, steps: number, size: number): void => {
+    for (let i = 0; i < steps; i++) {
+      const [nx, ny] = [x + (i % 2 ? 1 : -1) * random.range(0.6, 1.3) * (size / 0.3) ** 0.5, y - random.range(1.9, 2.9)];
+      b.pipe([[x, y, z], [nx, ny, z]], size, { paint: '#ffe07a', glow: 1.2, snow: 0 }, 1);
+      b.ball(size * 1.05, { paint: '#ffe07a', at: [nx, ny, z], glow: 1.2 }, 6);
+      if (i % 3 === 1 && size > 0.2) zigzag(nx, ny, z, 2, 0.12);
+      [x, y] = [nx, ny];
+    }
+  };
+  zigzag(0.3, -1.4, 0.4, 13, 0.3);
+  b.halo([0, -6, 0], '#ffe45c', 9);
+};
+
+/** A dark goose, so it stands out over clouds and snow, with a red scarf. It flies to the right. The wings are apart, so they can beat. */
+const goose = (b: Builder): void => {
+  b.ball(0.62, { paint: ['#e9ecfa', '#27305f'], at: [0, 0, 0], scale: [1.5, 0.85, 0.85], snow: 0, glow: 0.05 }, 12);
+  b.add(new THREE.ConeGeometry(0.42, 0.9, 7), { paint: '#27305f', at: [-1.05, 0.12, 0], turn: [0, 0, 1.75], scale: [1, 1, 0.6], snow: 0 });
+  b.pipe([[0.7, 0.15, 0], [1.15, 0.5, 0], [1.65, 0.75, 0]], 0.2, { paint: '#1d2450', snow: 0, glow: 0.05 }, 5);
+  b.ball(0.31, { paint: '#1d2450', at: [1.75, 0.85, 0], snow: 0, glow: 0.05 }, 9);
+  b.ball(0.24, { paint: '#ffffff', at: [1.7, 0.7, 0], scale: [0.8, 0.8, 1.32], snow: 0 }, 7);
+  // A lantern on the chest: something to look out for.
+  b.ball(0.26, { paint: '#ffc04a', at: [0.72, -0.62, 0], glow: 3 }, 8);
+  b.halo([0.72, -0.62, 0], '#ffb84a', 3);
+  b.add(new THREE.ConeGeometry(0.13, 0.5, 6), { paint: '#ff8a2b', at: [2.2, 0.82, 0], turn: [0, 0, -Math.PI / 2], snow: 0, glow: 0.3 });
+  for (const z of [-0.26, 0.26]) b.ball(0.06, { paint: '#ffffff', at: [1.88, 0.95, z], glow: 0.5 }, 5);
+  b.ring(0.24, 0.11, { paint: '#e2304a', at: [1.1, 0.46, 0], turn: [0, Math.PI / 2, 0.9], snow: 0, glow: 0.35 }, 10);
+  b.box(0.75, 0.2, 0.08, { paint: '#e2304a', at: [0.65, 0.62, 0.1], turn: [0, 0.2, 0.25], snow: 0, glow: 0.35, sway: 0.15 });
+};
+
+/** One wing; the joint is the origin and it reaches along +z. */
+const wing = (b: Builder): void => {
+  b.ball(0.5, { paint: ['#5b66a0', '#343e74'], at: [0, 0, 0.7], scale: [0.95, 0.16, 1.7], snow: 0, glow: 0.05 }, 10);
+  for (let i = 0; i < 4; i++) b.ball(0.3, { paint: '#141a3c', at: [-0.3 - i * 0.05, 0, 0.8 + i * 0.27], scale: [1.25, 0.14, 0.5], snow: 0 }, 7);
+};
+
+const MODELS = { thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
 
 export type HazardModel = keyof typeof MODELS;
 

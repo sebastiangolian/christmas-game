@@ -22,10 +22,16 @@ export interface PlacedProp extends Placed {
 export interface PlacedHouse extends Placed {
   kind: HouseKind;
   look: number;
+  /** Height of the place; without it the house stands on the ground. */
+  y?: number;
 }
 
 const heightIn = (x: number, s: number, land: Land): number => {
   const side = Math.abs(x);
+  if (land === 'clouds') {
+    // A sea of clouds far below the islands.
+    return noise1(s * 0.035 + x * 0.05, 21) * 2.4 + noise1(x * 0.13 - s * 0.07, 23) * 1.3 + smoothstep(20, 90, side) * LANDS.clouds.hills - 10;
+  }
   const bumps = noise1(s * 0.09 + x * 0.21, 1) * 0.22;
   if (side < 17) return bumps - 0.1;
   const { hills } = LANDS[land];
@@ -65,12 +71,12 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
     for (let row = 0; row < CHUNK / ROW; row++) {
       for (const side of [-1, 1]) {
         for (const distance of [23, 33]) {
-          if (random.chance(distance === 23 ? 0.34 : 0.55)) continue;
+          if (random.chance(land === 'clouds' ? 0.72 : distance === 23 ? 0.34 : 0.55)) continue;
           // The railway needs this place.
           if (side > 0 && distance === 23 && hasTrack(night, start)) continue;
           houses.push({
             kind: random.pick(kinds), look: random.int(0, 99), x: side * (distance + random.range(-2, 3)),
-            s: start + (row + 0.5) * ROW + random.range(-3, 3), turn: random.sign() > 0 ? 0 : Math.PI, scale: random.range(0.9, 1.1),
+            s: start + (row + 0.5) * ROW + random.range(-3, 3), ...(land === 'clouds' ? { y: random.range(-3, 7) } : {}), turn: random.sign() > 0 ? 0 : Math.PI, scale: random.range(0.9, 1.1),
           });
         }
       }
@@ -102,6 +108,21 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
         x = side * random.range(36, 56);
         turn = -side * 0.35;
         scale = 1;
+      } else if (kind === 'cloudPuff') {
+        x = side * random.next() * 88;
+        scale *= 1 + Math.abs(x) * 0.012;
+      } else if (kind === 'isle') {
+        x = side * random.range(24, 62);
+        scale = 1;
+      } else if (kind === 'castle') {
+        x = side * random.range(46, 70);
+        turn = -side * 0.4;
+      } else if (kind === 'rainbow') {
+        x = side * random.range(48, 66);
+        turn = -side * 0.5;
+      } else if (kind === 'airship') {
+        x = side * random.range(28, 58);
+        scale = 1;
       } else if (kind === 'iceCream') {
         x = side * random.range(27, 60);
         scale *= 1.25;
@@ -129,11 +150,11 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       }
       if (kind === 'fence' || kind === 'banner') turn = 0;
       if (kind === 'donut' && Math.abs(x) < 18) scale *= 0.6;
-      if (!clear(s) && Math.abs(x) < 34) continue;
+      if (!clear(s) && Math.abs(x) < 34 && kind !== 'cloudPuff') continue;
       if (inHill(x, s)) continue;
       if (hasTrack(night, start) && Math.abs(x - trackX(s)) < (BIG.has(kind) ? 9 : 4.2)) continue;
       const near = BIG.has(kind) ? (kind === 'ferrisWheel' ? 12 : 7) : 4.6;
-      if (houses.some((house) => Math.abs(house.s - s) < near && Math.abs(house.x - x) < near + 0.6)) continue;
+      if (kind !== 'cloudPuff' && houses.some((house) => Math.abs(house.s - s) < near && Math.abs(house.x - x) < near + 0.6)) continue;
       props.push({ kind, variant, x, s, turn, scale });
     }
   }

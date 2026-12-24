@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Hazard } from '../src/game/course';
-import { distanceTo, GEYSER, geyserHeight, hazardShapes } from '../src/game/hazards';
+import { distanceTo, geeseAt, GEYSER, geyserHeight, hazardShapes, thunderAt, THUNDER_PERIOD } from '../src/game/hazards';
 
 const geyser: Hazard = { id: 1, kind: 'geyser', x: 3, y: 0, s: 100, phase: 1 };
 const moments = Array.from({ length: 200 }, (_, i) => (i / 200) * GEYSER.period);
@@ -21,5 +21,22 @@ it('a geyser at its highest hits a sleigh at every height, but not one that pass
 it('a geyser does not jump between two moments, not even from one burst to the next', () => {
   for (let time = 0; time < GEYSER.period * 2; time += 1 / 60) {
     expect(Math.abs(geyserHeight(geyser, time + 1 / 60) - geyserHeight(geyser, time))).toBeLessThan(1.6);
+  }
+});
+
+it('lightning is announced before it strikes, and then only the cloud is in the way', () => {
+  const thunder: Hazard = { id: 2, kind: 'thunder', x: 0, y: 19, s: 100, phase: 2 };
+  for (let time = 0; time < THUNDER_PERIOD * 3; time += 1 / 60) {
+    if (!thunderAt(thunder, time).strike) expect(hazardShapes(thunder, time)).toHaveLength(1);
+    // Long enough for a move to the side.
+    else for (const before of [0.4, 0.7]) expect(thunderAt(thunder, time - before).warn > 0.1 || thunderAt(thunder, time - before).strike).toBe(true);
+  }
+});
+
+it('geese turn without a jump', () => {
+  const geese: Hazard = { id: 3, kind: 'geese', x: 0, y: 14, s: 100, phase: 0 };
+  for (let time = 0; time < 12; time += 1 / 60) {
+    const [now, next] = [geeseAt(geese, time), geeseAt(geese, time + 1 / 60)];
+    now.birds.forEach((bird, i) => expect(Math.abs(bird.x - next.birds[i]!.x)).toBeLessThan(0.25));
   }
 });

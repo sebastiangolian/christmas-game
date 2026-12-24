@@ -70,6 +70,9 @@ export interface Chunk {
   wreaths: Wreath[];
 }
 
+/** Hazards that touch no ground. */
+const FLOATING: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'thunder', 'geese']);
+
 /** How far before a chimney a present has to leave the sleigh, at cruising speed and medium height. */
 const throwLead = (night: Night, s: number): number => (ramp(night.speed, difficulty(night, s)) + 14) * 0.76;
 
@@ -223,7 +226,7 @@ export class Course {
   private addHouses(chunk: Chunk, start: number, random: Random): void {
     const { night } = this;
     const { land } = landAt(night, start);
-    const density = land === 'pines' || land === 'peaks' ? 0.3 : 0.72;
+    const density = land === 'pines' || land === 'peaks' ? 0.3 : land === 'clouds' ? 0.42 : 0.72;
     for (let row = 0; row < CHUNK / ROW; row++) {
       const s = start + (row + 0.5) * ROW;
       for (const side of [-1, 1] as const) {
@@ -268,11 +271,14 @@ export class Course {
       if (kind === 'pine') hazard.y = random.range(15, 19);
       if (kind === 'tower') hazard.y = 20;
       if (kind === 'lollipop') hazard.y = random.range(13, 19);
+      // High enough to fly under it between two flashes.
+      if (kind === 'thunder') hazard.y = random.range(17.5, 20.5);
+      if (kind === 'geese') hazard.y = clamp(path.y + random.range(-2.5, 2.5), 11, 21);
       // A trunk or a tower must not stand in a marked house or in front of its chimney.
       const nearTarget = chunk.houses.some(
         (house) => Math.abs(house.s - s) <= ROW && Math.abs(house.x - hazard.x) < HOUSES[house.kind].width / 2 + 2.2,
       );
-      if (nearTarget && kind !== 'cloud' && kind !== 'balloon' && kind !== 'arch') continue;
+      if (nearTarget && !FLOATING.has(kind) && kind !== 'arch') continue;
       chunk.hazards.push(hazard);
     }
   }

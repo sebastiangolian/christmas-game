@@ -19,6 +19,7 @@ export class Sky {
         uMoonColor: { value: new THREE.Color() },
         uMoon: { value: MOON },
         uMoonSize: { value: 1 },
+        uSun: { value: 0 },
         uAurora: { value: 0 },
         uAuroraLow: { value: new THREE.Color() },
         uAuroraHigh: { value: new THREE.Color() },
@@ -39,7 +40,7 @@ export class Sky {
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vDirection;
-        uniform float uTime, uMoonSize, uAurora, uPeaks, uShift, uStorm, uDawn;
+        uniform float uTime, uSun, uMoonSize, uAurora, uPeaks, uShift, uStorm, uDawn;
         uniform vec3 uZenith, uMiddle, uHorizon, uMoonColor, uMoon, uAuroraLow, uAuroraHigh, uNear, uFar;
         float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float noise(vec2 p) {
@@ -129,9 +130,11 @@ export class Sky {
           vec2 face = vec2(dot(dir, side), dot(dir, cross(side, uMoon))) / radius;
           float disc = smoothstep(radius, radius * 0.96, angle);
           float craters = 0.62 + 0.62 * smoothstep(0.3, 0.62, fbm(face * 1.9 + 4.0));
-          vec3 moon = uMoonColor * craters * (1.25 - 0.25 * length(face));
+          vec3 moon = mix(uMoonColor * craters * (1.25 - 0.25 * length(face)), vec3(1.35, 1.12, 0.72), uSun);
           float haze = exp(-max(0.0, angle - radius) * 11.0) * 0.42 + exp(-max(0.0, angle - radius) * 3.2) * 0.2;
-          color += uMoonColor * haze * (1.0 - uStorm * 0.6) * (1.0 - uDawn);
+          color += uMoonColor * haze * (1.0 - uStorm * 0.6) * (1.0 - uDawn) * (1.0 - uSun * 0.35);
+          // Rays around the rising sun.
+          color += uMoonColor * uSun * exp(-angle * 3.4) * 0.1 * (0.5 + 0.5 * noise(vec2(atan(face.y, face.x) * 5.0, uTime * 0.12)));
           color = mix(color, moon * 0.95, disc * (1.0 - uStorm * 0.85) * (1.0 - uDawn * 0.85));
 
           // Thin clouds.
@@ -173,6 +176,7 @@ export class Sky {
     uniforms.uHorizon!.value.set(look.sky.horizon);
     uniforms.uMoonColor!.value.set(look.moon.color);
     uniforms.uMoonSize!.value = look.moon.size;
+    uniforms.uSun!.value = look.moon.sun;
     uniforms.uAurora!.value = look.aurora.strength;
     uniforms.uAuroraLow!.value.set(look.aurora.low);
     uniforms.uAuroraHigh!.value.set(look.aurora.high);

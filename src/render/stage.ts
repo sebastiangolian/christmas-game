@@ -161,7 +161,7 @@ export class Stage {
     this.finale?.dispose();
     this.finale = null;
     if (Number.isFinite(flight.night.length)) {
-      this.finale = new Finale(this.treeGlow);
+      this.finale = new Finale(this.treeGlow, flight.night.land === 'clouds');
       this.scene.add(this.finale.group);
     }
     this.train?.dispose();

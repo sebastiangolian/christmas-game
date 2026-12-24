@@ -15,15 +15,43 @@ export const geyserHeight = ({ phase }: Pick<Hazard, 'phase'>, time: number): nu
   return GEYSER.height * smoothstep(0, 0.14, t) * (1 - smoothstep(0.42, 0.6, t));
 };
 
+/** Lightning under a thundercloud: seconds from one flash to the next. */
+export const THUNDER_PERIOD = 3.2;
+
+/** `warn` grows from 0 to 1 before the flash; `strike` is true while the lightning is there. */
+export const thunderAt = ({ phase }: Pick<Hazard, 'phase'>, time: number): { warn: number; strike: boolean } => {
+  const t = (((time / THUNDER_PERIOD + phase / (Math.PI * 2)) % 1) + 1) % 1;
+  return { warn: t < 0.68 ? smoothstep(0.36, 0.68, t) : 0, strike: t >= 0.68 && t < 0.88 };
+};
+
+/** A flock flies to and fro: how far to each side, and how fast. */
+const GEESE = { reach: 4, pace: 0.8 };
+
+/** Places of the geese in their flock, up and back. It stands upright, so it reads as a flock from behind. */
+const FLOCK = [[0, 0], [-1, 0.5], [1, 0.5], [-2, 1], [2, 1]] as const;
+
+/** How far a flock flies to each side, and where every goose is. `turn` is the way it flies, -1 to 1. */
+export const geeseAt = (hazard: Hazard, time: number): { turn: number; birds: { x: number; y: number; s: number }[] } => {
+  const turn = Math.cos(time * GEESE.pace + hazard.phase);
+  const { x } = hazardPosition(hazard, time);
+  return {
+    turn,
+    birds: FLOCK.map(([aside, back]) => ({ x: x - back * 1.9 * Math.sign(turn) * Math.min(1, Math.abs(turn) * 3), y: hazard.y + aside * 1.5 + Math.sin(time * 2 + aside) * 0.25, s: hazard.s - back })),
+  };
+};
+
 export const ARCH = { halfGap: 7.5, post: 1.7, lintel: 20.5 };
 
 /** Where a hazard is at a moment. The renderer uses the same position. */
 export const hazardPosition = (hazard: Hazard, time: number): { x: number; y: number } => {
   switch (hazard.kind) {
     case 'cloud':
+    case 'thunder':
       return { x: hazard.x + Math.sin(time * 0.8 + hazard.phase) * 1.6, y: hazard.y + Math.sin(time * 1.3 + hazard.phase) * 0.5 };
     case 'balloon':
       return { x: hazard.x + Math.sin(time * 0.4 + hazard.phase) * 1.2, y: hazard.y + Math.sin(time * 0.6 + hazard.phase) * 1.4 };
+    case 'geese':
+      return { x: hazard.x + Math.sin(time * GEESE.pace + hazard.phase) * GEESE.reach, y: hazard.y };
     default:
       return { x: hazard.x, y: hazard.y };
   }
@@ -58,6 +86,13 @@ export const hazardShapes = (hazard: Hazard, time: number): Shape[] => {
       const height = geyserHeight(hazard, time);
       return height < 1 ? [] : [{ type: 'post', x, s, height, bottom: 1.5, top: 1.3 }];
     }
+    case 'thunder':
+      return [
+        { type: 'ball', x, y, s, r: 2.3 },
+        ...(thunderAt(hazard, time).strike ? [{ type: 'post' as const, x, s, height: y, bottom: 0.8, top: 0.8 }] : []),
+      ];
+    case 'geese':
+      return geeseAt(hazard, time).birds.map((bird) => ({ type: 'ball', ...bird, r: 0.95 }));
     case 'snowman':
       return []; // Too low to hit. Its snowballs are the danger.
   }
