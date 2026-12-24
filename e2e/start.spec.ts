@@ -396,3 +396,21 @@ test('a result that has just come keeps the chosen button and ignores a throw wi
   await expect(journey).toBeEnabled();
   await expect(journey).toBeFocused();
 });
+
+test('the result names everything that a night has opened', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}}}'));
+  await open(page);
+  const fly = (night: string) =>
+    page.evaluate((id) => {
+      window.sleigh.auto = true;
+      window.sleigh.start(id);
+      for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+    }, night);
+  await fly('pines');
+  await expect(page.getByText('Frozen Harbour is open now.')).toBeVisible();
+  await expect(page.getByText('Endless Night is open now.')).toBeVisible();
+  await expect(page.getByText('New in the workshop: Midnight Express.')).toBeVisible();
+  await fly('harbour');
+  await expect(page.getByText('New in the workshop: Gingerbread and Candy Cane.')).toBeVisible();
+  await expect(page.getByText('Endless Night is open now.')).toBeHidden();
+});

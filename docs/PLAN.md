@@ -116,6 +116,7 @@ Each step was one pull request that left the game working.
 15. Sound and motion: carols that play on, volumes, a delivery the player can see, no flicker
 16. The way home: Candy Canyon, Cloud Kingdom, the North Pole
 17. Reasons to come back: the express, letters and teams, a flight for every day, postcards
+18. Fresh eyes: reviews and playtests by somebody who had not seen the game, and what they found
 
 ## Done means
 

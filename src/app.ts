@@ -9,7 +9,7 @@ import { Input } from './input';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { granted, isSure, progressOf, wishesOf } from './game/wishes';
-import { currentSleigh, currentTeam, isOpen, nextNight, nightAfter, newSleighs, newTeams, grant, record, type Progress } from './progress';
+import { currentSleigh, currentTeam, ENDLESS_STARS, isOpen, nextNight, nightAfter, newSleighs, newTeams, grant, record, totalStars, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
 import { Hud } from './ui/hud';
@@ -20,6 +20,8 @@ type State = 'title' | 'map' | 'workshop' | 'stable' | 'flying' | 'paused' | 'en
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
+
+const namesOf = (what: string, items: readonly { name: string }[]): string[] => (items.length ? [`${what}: ${items.map(({ name }) => name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`] : []);
 
 /** Connects the rules, the picture and the menus, and runs the clock. */
 export class Game {
@@ -324,8 +326,9 @@ export class Game {
         ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
         ...(firstWreaths ? ['Every wreath of this night is yours!'] : []),
-        ...newTeams(before, this.saved.nights).slice(-1).map(({ name }) => `New in the stable: ${name}.`),
-        ...newSleighs(before, this.saved.nights).slice(-1).map(({ name }) => `New in the workshop: ${name}.`),
+        ...(totalStars(before) < ENDLESS_STARS && totalStars(this.saved.nights) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
+        ...namesOf('New in the stable', newTeams(before, this.saved.nights)),
+        ...namesOf('New in the workshop', newSleighs(before, this.saved.nights)),
       ];
       save(this.saved);
       const next = nightAfter(night);

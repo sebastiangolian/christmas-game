@@ -16,6 +16,10 @@ const COLORS = ['#ff4b4b', '#ffd34d', '#58e07c', '#5aa8ff', '#ff7ae0', '#ffffff'
 
 /** Metres between the end of the flight and the tree. */
 export const TREE_AHEAD = 62;
+/** Radius of the laps that the sleigh flies around the tree. */
+export const LAP = 23;
+/** Where the Snow Giant stands, seen from the tree: in view next to it, but his arms stay out of the laps. */
+export const GIANT_PLACE = { x: -27, z: -32 };
 
 const treeShape = (): THREE.BufferGeometry => {
   const b = new Builder();
@@ -106,7 +110,7 @@ export class Finale {
   /** Path of the sleigh after the arrival: up and around the tree. */
   sleigh(from: { x: number; y: number }, speed: number): { x: number; y: number; z: number; vx: number; vy: number; speed: number; heading: number } {
     const t = this.clock;
-    const reach = 23;
+    const reach = LAP;
     // Straight on until it is next to the tree, then in circles.
     const straight = TREE_AHEAD / speed;
     const start = smoothstep(0, straight, t);

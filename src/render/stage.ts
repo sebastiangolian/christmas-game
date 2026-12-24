@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { Flight, FlightEvent } from '../game/flight';
 import { Actors, partyColors } from './actors';
-import { Finale, TREE_AHEAD } from './finale';
+import { GIANT_PLACE, Finale, TREE_AHEAD } from './finale';
 import { GiantView } from './giantView';
 import { CARS } from '../game/express';
 import { Giant } from '../game/giant';
@@ -243,12 +243,12 @@ export class Stage {
     if (this.giant && !giant && !flight.night.giantAt) {
       // The friend from the storm has walked ahead and waits at Santa's home.
       this.giant.group.visible = flight.finish - flight.s < 330;
-      if (this.giant.group.visible) this.giant.update(this.friend, flight.s, { x: -27, z: -flight.finish - TREE_AHEAD - 8 }, time, dt);
+      if (this.giant.group.visible) this.giant.update(this.friend, flight.s, { x: GIANT_PLACE.x, z: -flight.finish - TREE_AHEAD + GIANT_PLACE.z }, time, dt);
       return;
     }
     if (!giant || !this.giant) return;
     this.giant.group.visible = true;
-    this.giant.update(giant, flight.s, { x: -27, z: -flight.finish - TREE_AHEAD - 8 }, time, dt);
+    this.giant.update(giant, flight.s, { x: GIANT_PLACE.x, z: -flight.finish - TREE_AHEAD + GIANT_PLACE.z }, time, dt);
     if (!giant.warm || this.dawn === 1) return;
     this.dawn = Math.min(1, this.dawn + dt / 6);
     this.sky.storm = land.storm * (1 - this.dawn);
