@@ -12,6 +12,17 @@ describe.each([...Object.values(SONGS), silentNight])('$title', (song) => {
     });
   });
 
+  it('has chords that go with the tune', () => {
+    const chords = readChords(song);
+    readMelody(song).forEach((bar, i) => {
+      if (!bar.length) return;
+      const tones = chords[i]!.map((pitch) => pitch % 12);
+      const fitting = bar.filter(({ pitch }) => tones.includes(pitch % 12)).reduce((sum, { beats }) => sum + beats, 0);
+      const all = bar.reduce((sum, { beats }) => sum + beats, 0);
+      expect(fitting / all, `bar ${i + 1}`).toBeGreaterThan(0.24);
+    });
+  });
+
   it('stays in the range of a music box', () => {
     for (const note of readMelody(song).flat()) {
       expect(note.pitch).toBeGreaterThanOrEqual(60);

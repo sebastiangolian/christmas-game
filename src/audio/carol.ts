@@ -11,6 +11,8 @@ export interface Step {
   meter: 3 | 4;
   /** Counts half beats from the start of the song. */
   index: number;
+  /** Rounds played before this one, so that a repeat can sound different. */
+  round: number;
   chord: [number, number, number];
   /** Notes of the melody that start in this step, with their own times. */
   notes: { at: number; pitch: number; beats: number }[];
@@ -25,6 +27,7 @@ export class Carol {
   /** Time of the first beat of this round. */
   private origin: number;
   private next = 0;
+  private round = 0;
 
   constructor(readonly song: Song, start: number) {
     this.notes = readMelody(song).flat();
@@ -45,13 +48,14 @@ export class Carol {
       const { meter } = this.song;
       const position = this.next * 0.5;
       steps.push({
-        at, beat, meter, index: this.next, inBar: position % meter, chord: this.chords[Math.floor(position / meter)]!,
+        at, beat, meter, index: this.next, round: this.round, inBar: position % meter, chord: this.chords[Math.floor(position / meter)]!,
         notes: this.notes.filter((note) => note.at >= position && note.at < position + 0.5).map(({ at: start, pitch, beats }) => ({ at: at + (start - position) * beat, pitch, beats })),
       });
       this.next++;
       if (this.next === this.steps) {
         this.origin += this.steps * 0.5 * beat;
         this.next = 0;
+        this.round++;
       }
     }
     return steps;
