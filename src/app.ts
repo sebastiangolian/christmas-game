@@ -43,6 +43,8 @@ export class Game {
   private wait = 0;
   /** Wishes of this night that need no more news. */
   private heard = new Set<number>();
+  /** The day on which the flight began. It counts for that day, even when it ends after midnight. */
+  private day = '';
   private photo: HTMLCanvasElement | null = null;
   private greeting = 0;
   private card: HTMLCanvasElement | null = null;
@@ -92,8 +94,12 @@ export class Game {
 
   /** Starts a night; tests may name one. */
   start(choice: Night | string = this.night): void {
-    const today = dailyFlight(dayOf(new Date()));
-    const night = typeof choice === 'string' ? [...NIGHTS, ENDLESS, today.night].find(({ id }) => id === choice)! : choice;
+    const day = dayOf(new Date());
+    const today = dailyFlight(day);
+    const wanted = typeof choice === 'string' ? choice : choice.id;
+    // Another try after midnight is already the flight of the new day.
+    const night = wanted === 'daily' ? today.night : typeof choice === 'string' ? [...NIGHTS, ENDLESS].find(({ id }) => id === choice)! : choice;
+    this.day = day;
     this.night = night;
     this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
     this.stage.show(this.flight);
@@ -314,7 +320,7 @@ export class Game {
 
   /** Only flights that reach the tree count for the day. */
   private keepDaily({ score, rating }: Pick<DailyRecord, 'score' | 'rating'>): { newBest: boolean; streak: number } {
-    const today = dayOf(new Date());
+    const today = this.day;
     const before = this.saved.daily;
     if (this.flight.phase !== 'arrived') return { newBest: false, streak: 0 };
     this.saved.daily = recordDaily(before, today, { score, rating });

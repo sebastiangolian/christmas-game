@@ -145,6 +145,8 @@ export class World {
       const look = house.look % houseLooks(house.kind);
       put(`house ${house.kind} ${look}`, (simple) => buildHouse(house.kind, look, simple), house.x, house.s, house.facing > 0 ? 0 : Math.PI, 1, 0);
     }
+    // Snowmen of a snowball fight need something to stand on up here.
+    if (land === 'clouds') for (const { kind, x, s, id } of chunk.hazards) if (kind === 'snowman') put(`island ${id % 3}`, (simple) => buildIsland(5.1, id % 3, simple), x, s, id, 0.55, 0);
     const smoking = chunk.houses.filter((house) => !house.target && house.look % 3).map(chimneyOf);
     if (smoking.length) {
       const smoke = smokePoints(smoking.map(({ x, y, s }) => ({ x, y, z: -s })));
