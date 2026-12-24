@@ -1,6 +1,6 @@
 import { WAGONS } from '../game/express';
 import { HEART_SIZE } from '../game/giant';
-import type { Flight, FlightEvent } from '../game/flight';
+import type { Fault, Flight, FlightEvent } from '../game/flight';
 import type { Device } from '../input';
 import type { Wish } from '../game/wishes';
 import { icons } from './icons';
@@ -14,6 +14,9 @@ const HINTS: Record<Device, { steer: string; throw: string }> = {
 
 /** Long enough to read it twice; then the view is free again. */
 const HINT_TIME = 4;
+
+/** Says what to do better next time. */
+const FAULTS: Record<Fault, string> = { early: 'Too early', late: 'Too late', left: 'Too far left', right: 'Too far right' };
 
 const number = new Intl.NumberFormat('en-US');
 
@@ -148,7 +151,10 @@ export class Hud {
     } else if (event.type === 'close') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
     } else if (event.type === 'wasted') {
-      this.float(project(event.x, 1.5, event.s), 'Missed', 'bad');
+      const at = project(event.x, 1.5, event.s + 6);
+      // Beside the sleigh: the next throw is aimed right in front of it.
+      if (at) at.x += (event.fault === 'left' || (event.fault !== 'right' && at.x < window.innerWidth / 2) ? -1 : 1) * 115;
+      this.float(at, event.fault ? FAULTS[event.fault] : 'Missed', 'bad');
     } else if (event.type === 'pickup') {
       const text = { magnet: 'Star magnet!', comet: 'Comet!', cocoa: event.healed ? 'Hot cocoa: +1 heart' : 'Hot cocoa: +150' }[event.pickup.kind];
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.4 }, text, 'perfect');

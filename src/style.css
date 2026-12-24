@@ -96,7 +96,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .hud[data-device='touch'] .hint { left: max(1rem, env(safe-area-inset-left)); right: 7.6rem; bottom: 2rem; translate: none; width: auto; max-width: none; border-radius: 1.4rem; padding: 0.6rem 1rem; }
 .float { position: absolute; translate: -50% -50%; font-weight: 800; font-size: 1.25rem; white-space: nowrap; animation: float 0.95s ease-out forwards; }
 .float-perfect { color: var(--gold); font-size: 1.5rem; }
-.float-bad { color: #b9c8ee; font-size: 1.1rem; }
+.float-bad { color: #e4ebff; font-size: 1.25rem; animation-duration: 1.4s; }
 @keyframes float {
   0% { opacity: 0; transform: scale(0.5); }
   15% { opacity: 1; transform: scale(1.12); }
