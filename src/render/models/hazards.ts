@@ -57,12 +57,16 @@ const pine = (b: Builder): void => {
   fir(b, 17, 6.6, 8, ['#0c2f33', '#2c6f63']);
   star(b, [0, 17.4, 0], 0.55, '#ff5a4a', 2.4);
   b.halo([0, 17.4, 0], '#ff4a3a', 6);
-  for (let i = 0; i < 30; i++) {
-    const t = i / 30;
-    const angle = t * Math.PI * 9;
-    const r = 3.4 * (1 - t) + 0.25;
-    b.ball(0.13, { paint: i % 2 ? '#ff5a4a' : '#ffffff', at: [Math.cos(angle) * r, 2.6 + t * 13.6, Math.sin(angle) * r], glow: 2.4, blink: 1 + (i % 4) }, 5);
+  // A garland of lights around the tree, thick enough to be seen from far away, and gold baubles between.
+  const around = (t: number, angle: number, out: number): [number, number, number] => {
+    const radius = (3.3 * (1 - t) ** 0.85 + 0.33) * out;
+    return [Math.cos(angle) * radius, 2.3 + t * 14.2, Math.sin(angle) * radius];
+  };
+  for (let i = 0; i < 84; i++) {
+    const t = (i / 84) ** 1.12;
+    b.ball(0.15, { paint: i % 3 ? '#ff5148' : '#fff1d8', at: around(t, t * Math.PI * 13, 1.08), glow: 2.6, blink: 1 + (i % 4) * 1.4 }, 5);
   }
+  for (let i = 0; i < 16; i++) b.ball(0.27, { paint: ['#b9801f', '#ffe08a'], at: around(i / 17, i * 2.4, 1.05), glow: 0.3, snow: 0 }, 8);
 };
 
 /** Flat faces, so ice looks cut and not blown up. */

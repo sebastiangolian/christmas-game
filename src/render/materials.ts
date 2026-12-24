@@ -63,10 +63,12 @@ export interface SolidOptions {
   side?: THREE.Side;
   /** Scales the own light of all parts; keep the object to change it later. */
   glow?: { value: number };
+  /** Dissolves right in front of the camera, so an arch never covers the view on its way past. */
+  dissolves?: boolean;
 }
 
 /** The one material of houses, trees, the sleigh and everything else made with Builder. */
-export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim = 0.5, side = THREE.FrontSide, glow = { value: 1 } }: SolidOptions = {}): THREE.MeshStandardMaterial => {
+export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim = 0.5, side = THREE.FrontSide, glow = { value: 1 }, dissolves = false }: SolidOptions = {}): THREE.MeshStandardMaterial => {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side });
   material.onBeforeCompile = (shader) => {
     bindShared(shader);
@@ -115,6 +117,7 @@ export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim =
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
+        ${dissolves ? 'if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(5.0, 12.0, length(vViewPosition))) discard;' : ''}
         vec3 ownColor = diffuseColor.rgb;
         float settled = smoothstep(0.42, 0.72, normalize(vUp).y + (noise2(vPlace.xz * 2.2) - 0.5) * 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor, settled * uSnow * vEffect.w);`,
@@ -128,7 +131,7 @@ export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim =
         totalEmissiveRadiance += uRim * edge * uRimPower * (0.35 + 0.65 * max(0.0, vUp.y * 0.5 + 0.5)) * (vEffect.x > 0.0 ? 0.0 : 1.0);`,
       );
   };
-  material.customProgramCacheKey = () => 'solid';
+  material.customProgramCacheKey = () => (dissolves ? 'solid, dissolves' : 'solid');
   return material;
 };
 
