@@ -196,7 +196,8 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
 @media (max-width: 640px) {
   .menus[data-open='map'] { place-items: start center; }
   .map header { gap: 0.6rem; }
-  .map h2 { font-size: 1.75rem; white-space: nowrap; }
+  .map h2 { font-size: min(1.75rem, 5.6vw); min-width: 0; }
+  .map .stars-total { font-size: 1.1rem; }
   .map .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cards { grid-template-columns: 1fr; }
   .card img { height: 9.5rem; }
