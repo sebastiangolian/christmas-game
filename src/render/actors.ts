@@ -1,0 +1,287 @@
+import * as THREE from 'three';
+import { Random } from '../core/random';
+import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
+import type { Aim, Flight } from '../game/flight';
+import { hazardPosition } from '../game/hazards';
+import type { HazardKind } from '../game/nights';
+import { Builder } from './builder';
+import { BEND_GLSL, shared, solidMaterial } from './materials';
+import { buildHazard } from './models/hazards';
+import { star } from './models/props';
+import { buildPresent } from './models/sleigh';
+
+const MAX_STARS = 140;
+const PAPERS = [['#e2304a', '#ffe27a'], ['#2f9f62', '#fff6ec'], ['#3f7fe8', '#ffd34d'], ['#a650dc', '#b8ffe8'], ['#ff8a3c', '#fff6ec']] as const;
+
+const starShape = (): THREE.BufferGeometry => {
+  const b = new Builder();
+  star(b, [0, 0, 0], 0.62, '#ffd85e', 0.9);
+  return b.build().geometry;
+};
+
+const pickupShape = (kind: PickupKind): THREE.BufferGeometry => {
+  const b = new Builder();
+  if (kind === 'cocoa') {
+    b.tube(0.72, 0.6, 1.2, { paint: ['#b01e30', '#ef4055'], glow: 0.15 }, 18);
+    b.tube(0.62, 0.62, 0.1, { paint: '#6b3a22', at: [0, 0.6, 0] }, 16);
+    b.ring(0.36, 0.1, { paint: '#ef4055', at: [0.78, 0, 0], glow: 0.15 }, 14);
+    for (const [x, z] of [[-0.2, 0.1], [0.22, -0.12], [0.05, 0.3]] as const) b.block(0.3, 0.24, 0.3, 0.07, { paint: '#fff8ee', at: [x, 0.74, z] });
+    b.box(0.5, 0.5, 0.1, { paint: '#fff8ee', at: [0, 0, 0.66], turn: [0, 0, Math.PI / 4], glow: 0.4 });
+  } else if (kind === 'magnet') {
+    for (const side of [-1, 1]) {
+      b.box(0.42, 0.75, 0.42, { paint: '#e2304a', at: [side * 0.6, 0.1, 0], glow: 0.3 });
+      b.box(0.44, 0.36, 0.44, { paint: '#f4f7ff', at: [side * 0.6, 0.62, 0], glow: 0.5 });
+    }
+    b.add(new THREE.TorusGeometry(0.6, 0.21, 8, 16, Math.PI), { paint: '#e2304a', at: [0, -0.26, 0], turn: [0, 0, Math.PI], glow: 0.3 });
+  } else {
+    b.ball(0.62, { paint: '#fff3b0', glow: 2 }, 14);
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5) * Math.PI * 2;
+      b.tube(0.02, 0.26, 2.1, { paint: ['#ffb13c', '#ff5fa8'], at: [Math.cos(angle) * 0.28, 0.9 + (i % 2) * 0.2, Math.sin(angle) * 0.28], glow: 1.3 }, 6);
+    }
+  }
+  return b.build().geometry;
+};
+
+/** Column of light over a marked chimney. Rises from the chimney, brighter at the bottom. */
+const beamMaterial = (): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
+    uniforms: { uBend: shared.bend, uTime: shared.time, uColor: { value: new THREE.Color() }, uPower: { value: 1 } },
+    vertexShader: `varying vec2 vUv;\n${BEND_GLSL}\nvoid main() { vUv = uv; gl_Position = projectionMatrix * bendView(modelViewMatrix * vec4(position, 1.0)); }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform float uTime, uPower;
+      uniform vec3 uColor;
+      void main() {
+        float rise = 0.88 + 0.12 * sin(vUv.y * 22.0 - uTime * 5.0);
+        float light = pow(1.0 - vUv.y, 1.7) * rise * uPower;
+        gl_FragColor = vec4(uColor * light, 1.0);
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+/** Ring that shows where a present would land. Drawn over everything, so the reindeer never hide it. */
+const aimMaterial = (): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
+    uniforms: { uBend: shared.bend, uTime: shared.time, uColor: { value: new THREE.Color() }, uLock: { value: 0 } },
+    vertexShader: `varying vec2 vUv;\n${BEND_GLSL}\nvoid main() { vUv = uv; gl_Position = projectionMatrix * bendView(modelViewMatrix * vec4(position, 1.0)); }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform float uTime, uLock;
+      uniform vec3 uColor;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float d = length(p);
+        float angle = atan(p.y, p.x) + uTime * mix(0.7, 3.5, uLock);
+        float dashes = mix(smoothstep(-0.1, 0.1, sin(angle * 6.0)), 1.0, uLock);
+        float ring = smoothstep(0.1, 0.06, abs(d - 0.84)) * dashes;
+        float dot = smoothstep(0.17, 0.12, d);
+        // On target the ring also gets a cross, so the change does not depend on colour.
+        float cross = uLock * smoothstep(0.06, 0.03, min(abs(p.x), abs(p.y))) * step(0.3, d) * step(d, 0.72);
+        float alpha = max(max(ring, dot), cross) + smoothstep(0.9, 0.0, d) * 0.16;
+        gl_FragColor = vec4(uColor, alpha * step(d, 1.0));
+      }`,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+
+const GREEN = new THREE.Color('#5dffa0');
+const GOLD = new THREE.Color('#ffc53a');
+const WHITE = new THREE.Color('#ffffff');
+const WISH = new THREE.Color('#ff5a78');
+
+class Pool<T extends THREE.Object3D> {
+  private readonly items: T[] = [];
+  private used = 0;
+
+  constructor(private readonly make: () => T, private readonly parent: THREE.Object3D) {}
+
+  begin(): void {
+    this.used = 0;
+  }
+
+  take(): T {
+    let item = this.items[this.used];
+    if (!item) {
+      item = this.make();
+      this.items.push(item);
+      this.parent.add(item);
+    }
+    this.used++;
+    item.visible = true;
+    return item;
+  }
+
+  end(): void {
+    for (let i = this.used; i < this.items.length; i++) this.items[i]!.visible = false;
+  }
+}
+
+interface Beam extends THREE.Group {
+  userData: { material: THREE.ShaderMaterial; gift: THREE.Mesh };
+}
+
+/** Everything in a flight that moves or can be collected. Reads the flight every frame. */
+export class Actors {
+  readonly group = new THREE.Group();
+  private readonly material = solidMaterial({ snow: 0, roughness: 0.4, rim: 0.7 });
+  private readonly snowy = solidMaterial({ snow: 1 });
+  private readonly stars: THREE.InstancedMesh;
+  private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
+  private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
+  private readonly presents: Pool<THREE.Mesh>[];
+  private readonly snowballs: Pool<THREE.Mesh>;
+  private readonly beams: Pool<Beam>;
+  private readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly dummy = new THREE.Object3D();
+  private lock = 0;
+
+  constructor() {
+    this.stars = new THREE.InstancedMesh(starShape(), this.material, MAX_STARS);
+    this.stars.frustumCulled = false;
+    this.group.add(this.stars);
+    const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, shadow = true) => () => {
+      const result = new THREE.Mesh(geometry, material);
+      result.castShadow = shadow;
+      result.frustumCulled = false;
+      return result;
+    };
+    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch'] as const) {
+      this.hazards.set(kind, new Pool(mesh(buildHazard(kind).geometry, this.snowy), this.group));
+    }
+    for (const kind of ['cocoa', 'magnet', 'comet'] as const) {
+      this.pickups.set(kind, new Pool(mesh(pickupShape(kind), this.material, false), this.group));
+    }
+    this.presents = PAPERS.map(([paper, ribbon]) => new Pool(mesh(buildPresent(paper, ribbon), this.material), this.group));
+    this.snowballs = new Pool(mesh(new Builder().ball(0.7, { paint: ['#b9ccff', '#ffffff'], glow: 0.25 }, 12).build().geometry, this.material), this.group);
+    const column = new THREE.CylinderGeometry(1.25, 0.7, 11, 18, 1, true).translate(0, 5.5, 0);
+    const gift = buildPresent('#e2304a', '#ffe27a');
+    this.beams = new Pool<Beam>(() => {
+      const beam = new THREE.Group() as unknown as Beam;
+      const material = beamMaterial();
+      const light = new THREE.Mesh(column, material);
+      const icon = new THREE.Mesh(gift, this.material);
+      light.frustumCulled = icon.frustumCulled = false;
+      light.renderOrder = 3;
+      beam.add(light, icon);
+      beam.userData = { material, gift: icon };
+      return beam;
+    }, this.group);
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2), aimMaterial());
+    this.ring.renderOrder = 10;
+    this.ring.frustumCulled = false;
+    this.group.add(this.ring);
+  }
+
+  update(flight: Flight, time: number, dt: number, showAim: boolean): void {
+    const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
+    const to = Math.floor((flight.s + 260) / CHUNK);
+    const pools = [...this.hazards.values(), ...this.pickups.values(), ...this.presents, this.snowballs, this.beams];
+    pools.forEach((pool) => pool.begin());
+    let count = 0;
+    for (let index = from; index <= to; index++) {
+      const chunk = flight.course.chunk(index);
+      for (const item of chunk.stars) {
+        if (count >= MAX_STARS || item.s < flight.s - 12 || flight.takenStars.has(item.id)) continue;
+        this.placeStar(count++, item, time);
+      }
+      for (const hazard of chunk.hazards) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
+      for (const pickup of chunk.pickups) if (!flight.takenPickups.has(pickup.id)) this.placePickup(pickup, time);
+    }
+    this.stars.count = count;
+    this.stars.instanceMatrix.needsUpdate = true;
+    for (const present of flight.presents) {
+      const mesh = this.presents[present.id % this.presents.length]!.take();
+      mesh.position.set(present.x, present.y, -present.s);
+      mesh.rotation.set(present.age * 5, present.age * 3 + present.id, present.age * 2);
+      mesh.scale.setScalar(1.15);
+    }
+    for (const ball of flight.snowballs) {
+      const mesh = this.snowballs.take();
+      mesh.position.set(ball.x, ball.y, -ball.s);
+    }
+    for (const house of flight.course.targetsUpTo(flight.s + 230)) {
+      const target = house.target!;
+      if (target.s < flight.s - 6 || flight.deliveredIds.has(target.id)) continue;
+      if (target.s < flight.s + 230) this.placeBeam(target, flight.aim, time, target.s - flight.s);
+    }
+    pools.forEach((pool) => pool.end());
+    this.placeAim(flight.aim, dt, showAim && flight.phase === 'flying');
+  }
+
+  dispose(): void {
+    const seen = new Set<{ dispose(): void }>([this.material, this.snowy]);
+    this.group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      seen.add(object.geometry);
+      seen.add(object.material as THREE.Material);
+    });
+    seen.forEach((thing) => thing.dispose());
+    this.stars.dispose();
+    this.group.removeFromParent();
+  }
+
+  private placeStar(slot: number, item: Star, time: number): void {
+    this.dummy.position.set(item.x, item.y + Math.sin(time * 2.4 + item.s * 0.3) * 0.12, -item.s);
+    this.dummy.rotation.set(0, Math.sin(time * 1.8 + item.s * 0.12) * 0.9, 0);
+    this.dummy.scale.setScalar(1);
+    this.dummy.updateMatrix();
+    this.stars.setMatrixAt(slot, this.dummy.matrix);
+  }
+
+  private placeHazard(hazard: Hazard, flight: Flight): void {
+    if (hazard.s < flight.s - 20) return;
+    const mesh = this.hazards.get(hazard.kind)!.take();
+    const at = hazardPosition(hazard, flight.time);
+    const floats = hazard.kind === 'cloud' || hazard.kind === 'balloon';
+    mesh.position.set(at.x, floats ? at.y : -0.2, -hazard.s);
+    mesh.scale.setScalar(hazard.kind === 'pine' ? hazard.y / 17 : 1);
+    if (hazard.kind === 'balloon') mesh.rotation.y = flight.time * 0.2 + hazard.phase;
+    if (hazard.kind === 'snowman') {
+      // Winds up before the throw.
+      const ahead = hazard.s - flight.s;
+      mesh.rotation.set(ahead < 80 && ahead > 60 ? -0.25 : 0, Math.atan2(flight.x - hazard.x, ahead), 0);
+    }
+  }
+
+  private placePickup(pickup: Pickup, time: number): void {
+    const mesh = this.pickups.get(pickup.kind)!.take();
+    mesh.position.set(pickup.x, pickup.y + Math.sin(time * 2 + pickup.id) * 0.25, -pickup.s);
+    mesh.rotation.set(0.25, time * 1.8, pickup.kind === 'comet' ? 0.5 : 0);
+    mesh.scale.setScalar(1.25);
+  }
+
+  private placeBeam(target: Target, aim: Aim, time: number, ahead: number): void {
+    const beam = this.beams.take();
+    const locked = aim.target === target;
+    const { material, gift } = beam.userData;
+    beam.position.set(target.x, target.y, -target.s);
+    (material.uniforms.uColor!.value as THREE.Color).copy(locked ? GREEN : target.gold ? GOLD : WISH);
+    material.uniforms.uPower!.value = (locked ? 1.5 : target.gold ? 1.05 : 0.95) * Math.min(1, (230 - ahead) / 60);
+    gift.position.y = 3.1 + Math.sin(time * 3 + target.id) * 0.3;
+    gift.rotation.y = time * 1.6;
+    gift.scale.setScalar((target.gold ? 1.5 : 1.15) * (locked ? 1.2 : 1));
+  }
+
+  private placeAim(aim: Aim, dt: number, visible: boolean): void {
+    this.ring.visible = visible;
+    if (!visible) return;
+    this.lock += ((aim.target ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
+    this.ring.position.set(aim.x, aim.y + 0.35, -aim.s);
+    this.ring.scale.setScalar(1.05 - this.lock * 0.22 + (aim.perfect ? Math.sin(shared.time.value * 20) * 0.05 : 0));
+    const { uniforms } = this.ring.material;
+    uniforms.uLock!.value = this.lock;
+    (uniforms.uColor!.value as THREE.Color).lerpColors(WHITE, GREEN, this.lock);
+  }
+}
+
+/** Colours of sparkles for a delivered present. */
+export const partyColors = (seed: number): THREE.Color[] => {
+  const random = new Random(seed);
+  const base = random.next();
+  return [0, 0.12, 0.5, 0.62].map((shift) => new THREE.Color().setHSL((base + shift) % 1, 0.95, 0.62));
+};

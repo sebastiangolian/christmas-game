@@ -1,0 +1,153 @@
+import type { Flight, FlightEvent } from '../game/flight';
+import type { Device } from '../input';
+import { icons } from './icons';
+
+const HINTS: Record<Device, { steer: string; throw: string }> = {
+  keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present' },
+  mouse: { steer: 'Move the mouse to steer', throw: 'Click to throw a present' },
+  touch: { steer: 'Drag anywhere to steer', throw: 'Tap or press the button to throw' },
+  pad: { steer: 'The left stick steers', throw: 'Press A to throw a present' },
+};
+
+const number = new Intl.NumberFormat('en-US');
+
+/** The display during a flight. Writes to the page only when a value changes. */
+export class Hud {
+  readonly element = document.createElement('div');
+  private readonly shown = new Map<string, string>();
+  private readonly floats: HTMLElement[] = [];
+  private readonly spoken: HTMLElement;
+  private score = 0;
+
+  constructor(
+    onPause: () => void,
+    onThrow: () => void,
+  ) {
+    this.element.className = 'hud';
+    this.element.innerHTML = `
+      <div class="hud-left">
+        <div class="hearts" data-slot="hearts" role="img"></div>
+        <div class="score"><span class="sr">Score</span><b data-slot="score">0</b></div>
+      </div>
+      <div class="hud-middle">
+        <div class="route" aria-hidden="true"><i data-slot="route"></i><span class="route-sleigh" data-slot="sleigh">${icons.sleigh}</span><span class="route-tree">${icons.tree}</span></div>
+        <div class="distance" data-slot="distance"></div>
+      </div>
+      <div class="hud-right">
+        <div class="tally">${icons.gift}<span class="sr">Delivered</span><b data-slot="gifts"></b></div>
+        <div class="tally tally-star">${icons.star}<span class="sr">Stars</span><b data-slot="stars"></b></div>
+        <button type="button" class="round" data-pause aria-label="Pause">${icons.pause}</button>
+      </div>
+      <div class="combo" data-slot="combo"></div>
+      <div class="powers" data-slot="powers"></div>
+      <div class="hint" data-slot="hint"></div>
+      <button type="button" class="throw" data-throw aria-label="Throw a present">${icons.gift}</button>
+      <div class="floats" aria-hidden="true"></div>
+      <div class="hurt" aria-hidden="true"></div>
+      <div class="sr" aria-live="polite" data-spoken></div>`;
+    this.element.querySelector('[data-pause]')!.addEventListener('click', onPause);
+    const button = this.element.querySelector<HTMLElement>('[data-throw]')!;
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onThrow();
+    });
+    this.spoken = this.element.querySelector('[data-spoken]')!;
+  }
+
+  reset(): void {
+    this.shown.clear();
+    this.score = 0;
+    this.floats.splice(0).forEach((item) => item.remove());
+    this.element.classList.remove('is-hurt');
+  }
+
+  update(flight: Flight, device: Device, dt: number): void {
+    this.set('hearts', Array.from({ length: Math.max(flight.rules.hearts, flight.hearts) }, (_, i) => `<span class="${i < flight.hearts ? 'full' : 'empty'}">${icons.heart}</span>`).join(''), (slot) =>
+      slot.setAttribute('aria-label', `${flight.hearts} of ${flight.rules.hearts} hearts`),
+    );
+    const gap = flight.score - this.score;
+    this.score = Math.abs(gap) < 1 ? flight.score : this.score + gap * Math.min(1, dt * 9);
+    this.set('score', number.format(Math.round(this.score)));
+    this.set('stars', String(flight.stars));
+    if (Number.isFinite(flight.night.length)) {
+      this.set('gifts', `${flight.delivered}<small>/${flight.course.targetCount}</small>`);
+      const percent = (flight.progress * 100).toFixed(1);
+      this.style('route', 'width', `${percent}%`);
+      this.style('sleigh', 'left', `${percent}%`);
+    } else {
+      this.set('gifts', String(flight.delivered));
+      this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m`);
+    }
+    this.element.classList.toggle('is-endless', !Number.isFinite(flight.night.length));
+    this.set('combo', flight.combo > 1 ? `<b>x${flight.multiplier}</b><span>${flight.combo} in a row</span>` : '');
+    const powers = [
+      flight.comet > 0 ? `<span>${icons.comet}Comet ${Math.ceil(flight.comet)}</span>` : '',
+      flight.magnet > 0 ? `<span>${icons.magnet}Magnet ${Math.ceil(flight.magnet)}</span>` : '',
+    ];
+    this.set('powers', powers.join(''));
+    this.set('hint', this.hint(flight, device));
+    this.element.dataset.device = device;
+  }
+
+  react(event: FlightEvent, project: (x: number, y: number, s: number) => { x: number; y: number } | null): void {
+    if (event.type === 'delivered') {
+      const at = project(event.target.x, event.target.y + 2.5, event.target.s);
+      const word = event.perfect ? 'Perfect!' : event.target.gold ? 'Golden!' : '';
+      this.float(at, `${word} +${number.format(event.points)}`, event.perfect ? 'perfect' : 'good');
+      this.spoken.textContent = `Delivered. ${event.combo} in a row.`;
+    } else if (event.type === 'close') {
+      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
+    } else if (event.type === 'wasted') {
+      this.float(project(event.x, 1.5, event.s), 'Missed', 'bad');
+    } else if (event.type === 'pickup') {
+      const text = { magnet: 'Star magnet!', comet: 'Comet!', cocoa: event.healed ? 'Hot cocoa: +1 heart' : 'Hot cocoa: +150' }[event.pickup.kind];
+      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.4 }, text, 'perfect');
+    } else if (event.type === 'hit') {
+      this.element.classList.remove('is-hurt');
+      void this.element.offsetWidth; // Starts the flash again.
+      this.element.classList.add('is-hurt');
+      this.spoken.textContent = `Hit. ${event.hearts} hearts left.`;
+    }
+  }
+
+  private hint(flight: Flight, device: Device): string {
+    if (flight.delivered > 1 || flight.phase !== 'flying') return '';
+    const hints = HINTS[device];
+    if (flight.s < 75) return hints.steer;
+    if (flight.rules.autoThrow) return 'Fly over the glowing chimneys';
+    return flight.aim.target ? `<b>Now!</b> ${hints.throw}` : `Put the ring on a glowing chimney. ${hints.throw}`;
+  }
+
+  private set(name: string, html: string, after?: (slot: HTMLElement) => void): void {
+    if (this.shown.get(name) === html) return;
+    this.shown.set(name, html);
+    const slot = this.slot(name);
+    slot.innerHTML = html;
+    after?.(slot);
+  }
+
+  private style(name: string, property: string, value: string): void {
+    const key = `${name}.${property}`;
+    if (this.shown.get(key) === value) return;
+    this.shown.set(key, value);
+    this.slot(name).style.setProperty(property, value);
+  }
+
+  private slot(name: string): HTMLElement {
+    return this.element.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
+  }
+
+  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'bad'): void {
+    if (!at) return;
+    const item = document.createElement('span');
+    item.className = `float float-${tone}`;
+    item.textContent = text.trim();
+    item.style.left = `${Math.min(window.innerWidth - 80, Math.max(80, at.x))}px`;
+    item.style.top = `${Math.min(window.innerHeight - 60, Math.max(110, at.y))}px`;
+    this.element.querySelector('.floats')!.append(item);
+    this.floats.push(item);
+    item.addEventListener('animationend', () => item.remove());
+    if (this.floats.length > 6) this.floats.shift()!.remove();
+  }
+}

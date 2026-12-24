@@ -1,0 +1,246 @@
+import * as THREE from 'three';
+
+/** Values every shader of the scene shares. */
+export const shared = {
+  time: { value: 0 },
+  /** The world bends away from the camera: sideways and down. */
+  bend: { value: new THREE.Vector2(0, 0.00052) },
+  rim: { value: new THREE.Color('#7fa8ff') },
+  snowColor: { value: new THREE.Color('#dfeaff') },
+  wind: { value: 0 },
+};
+
+export const BEND_GLSL = /* glsl */ `
+uniform vec2 uBend;
+vec4 bendView(vec4 view) {
+  float far = max(0.0, -view.z - 12.0);
+  view.xy += vec2(uBend.x, -uBend.y) * far * far;
+  return view;
+}
+`;
+
+const NOISE_GLSL = /* glsl */ `
+float hash21(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float noise2(vec2 p) {
+  vec2 cell = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(cell), hash21(cell + vec2(1, 0)), f.x), mix(hash21(cell + vec2(0, 1)), hash21(cell + vec2(1, 1)), f.x), f.y);
+}
+`;
+
+const bindShared = (shader: { uniforms: Record<string, THREE.IUniform> }): void => {
+  shader.uniforms.uTime = shared.time;
+  shader.uniforms.uBend = shared.bend;
+  shader.uniforms.uRim = shared.rim;
+  shader.uniforms.uSnowColor = shared.snowColor;
+  shader.uniforms.uWind = shared.wind;
+};
+
+const PROJECT = /* glsl */ `
+vec4 mvPosition = vec4(transformed, 1.0);
+#ifdef USE_BATCHING
+  mvPosition = batchingMatrix * mvPosition;
+#endif
+#ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+#endif
+vec3 placed = (modelMatrix * mvPosition).xyz;
+mvPosition = bendView(modelViewMatrix * mvPosition);
+gl_Position = projectionMatrix * mvPosition;
+`;
+
+export interface SolidOptions {
+  /** How much snow settles on surfaces that face up. */
+  snow?: number;
+  roughness?: number;
+  metalness?: number;
+  /** Strength of the moonlit edge. */
+  rim?: number;
+  side?: THREE.Side;
+}
+
+/** The one material of houses, trees, the sleigh and everything else made with Builder. */
+export const solidMaterial = ({ snow = 1, roughness = 0.78, metalness = 0, rim = 0.5, side = THREE.FrontSide }: SolidOptions = {}): THREE.MeshStandardMaterial => {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side });
+  material.onBeforeCompile = (shader) => {
+    bindShared(shader);
+    shader.uniforms.uSnow = { value: snow };
+    shader.uniforms.uRimPower = { value: rim };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec4 effect;\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uWind;\n${BEND_GLSL}`)
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `#include <begin_vertex>
+        vEffect = effect;
+        vec3 root = vec3(0.0);
+        #ifdef USE_INSTANCING
+          root = instanceMatrix[3].xyz;
+        #endif
+        transformed.x += effect.z * (sin(uTime * 1.7 + root.x + root.z * 0.3) * 0.5 + uWind * 0.12);`,
+      )
+      .replace(
+        '#include <project_vertex>',
+        `${PROJECT}
+        vPlace = placed;
+        vec3 up = objectNormal;
+        #ifdef USE_INSTANCING
+          up = mat3(instanceMatrix) * up;
+        #endif
+        vUp = normalize(mat3(modelMatrix) * up);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec4 vEffect;\nvarying vec3 vUp;\nvarying vec3 vPlace;\nuniform float uTime;\nuniform float uSnow;\nuniform float uRimPower;\nuniform vec3 uRim;\nuniform vec3 uSnowColor;\n${NOISE_GLSL}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `#include <color_fragment>
+        vec3 ownColor = diffuseColor.rgb;
+        float settled = smoothstep(0.42, 0.72, normalize(vUp).y + (noise2(vPlace.xz * 2.2) - 0.5) * 0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor, settled * uSnow * vEffect.w);`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        /* glsl */ `#include <emissivemap_fragment>
+        float blinking = vEffect.y > 0.0 ? 0.55 + 0.45 * sin(uTime * 3.2 + vEffect.y * 2.4) : 1.0;
+        totalEmissiveRadiance += ownColor * vEffect.x * blinking;
+        float edge = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        totalEmissiveRadiance += uRim * edge * uRimPower * (0.35 + 0.65 * max(0.0, vUp.y * 0.5 + 0.5)) * (vEffect.x > 0.0 ? 0.0 : 1.0);`,
+      );
+  };
+  material.customProgramCacheKey = () => 'solid';
+  return material;
+};
+
+export interface GroundLook {
+  snow: THREE.ColorRepresentation;
+  shade: THREE.ColorRepresentation;
+  road: THREE.ColorRepresentation;
+  /** Width of the road in the middle, metres; 0 for none. */
+  roadWidth: number;
+  /** 0 snow, 1 a frozen lake between the shores. */
+  ice: number;
+}
+
+export const groundMaterial = (look: GroundLook): THREE.MeshStandardMaterial => {
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  material.onBeforeCompile = (shader) => {
+    bindShared(shader);
+    shader.uniforms.uSnowTone = { value: new THREE.Color(look.snow) };
+    shader.uniforms.uShade = { value: new THREE.Color(look.shade) };
+    shader.uniforms.uRoad = { value: new THREE.Color(look.road) };
+    shader.uniforms.uRoadWidth = { value: look.roadWidth };
+    shader.uniforms.uIce = { value: look.ice };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace;\n${BEND_GLSL}`)
+      .replace('#include <project_vertex>', `${PROJECT}\nvPlace = placed;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vPlace;\nuniform float uTime;\nuniform vec3 uSnowTone;\nuniform vec3 uShade;\nuniform vec3 uRoad;\nuniform float uRoadWidth;\nuniform float uIce;\nuniform vec3 uRim;\n${NOISE_GLSL}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `
+        vec2 spot = vPlace.xz;
+        float drift = noise2(spot * 0.13) * 0.6 + noise2(spot * 0.5) * 0.4;
+        vec3 tone = mix(uShade, uSnowTone, smoothstep(0.2, 0.75, drift));
+        float middle = abs(spot.x + sin(spot.y * 0.03) * 1.2);
+        float road = uRoadWidth > 0.0 ? 1.0 - smoothstep(uRoadWidth * 0.8, uRoadWidth * 1.15, middle + noise2(spot * 1.3) * 0.9) : 0.0;
+        // Two tracks left by sleighs.
+        float tracks = smoothstep(0.32, 0.1, abs(abs(middle) - 1.0)) * road;
+        tone = mix(tone, uRoad * (0.85 + 0.3 * noise2(spot * 3.0)), road * 0.75);
+        tone *= 1.0 - tracks * 0.22;
+        float ice = uIce * (1.0 - smoothstep(15.0, 21.0, abs(spot.x) + noise2(spot * 0.2) * 5.0));
+        float crack = smoothstep(0.035, 0.0, abs(noise2(spot * 0.32) - 0.5)) + smoothstep(0.02, 0.0, abs(noise2(spot * 0.9 + 7.0) - 0.5)) * 0.5;
+        vec3 iceTone = mix(vec3(0.03, 0.16, 0.24), vec3(0.16, 0.42, 0.52), noise2(spot * 0.11)) + crack * 0.35;
+        tone = mix(tone, iceTone, ice * (0.55 + 0.45 * smoothstep(0.35, 0.6, noise2(spot * 0.21 + 3.0))));
+        diffuseColor.rgb = tone;`,
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.28, ice);')
+      .replace(
+        '#include <emissivemap_fragment>',
+        /* glsl */ `#include <emissivemap_fragment>
+        // Snow crystals catch the moon as the camera moves.
+        vec2 grain = floor(spot * 9.0);
+        float spark = step(0.985, hash21(grain)) * pow(max(0.0, sin(hash21(grain + 5.0) * 40.0 + (cameraPosition.x + cameraPosition.z) * 0.9)), 12.0);
+        totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * spark * 0.9 * (1.0 - road) * smoothstep(90.0, 20.0, length(vViewPosition));`,
+      );
+  };
+  material.customProgramCacheKey = () => 'ground';
+  return material;
+};
+
+const GLOW_VERTEX = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vTint;
+varying float vFar;
+${BEND_GLSL}
+void main() {
+  vUv = uv;
+  vTint = vec3(1.0);
+  #ifdef USE_INSTANCING_COLOR
+    vTint = instanceColor;
+  #endif
+  vec4 view = modelViewMatrix *
+  #ifdef USE_INSTANCING
+    instanceMatrix *
+  #endif
+    vec4(position, 1.0);
+  vFar = -view.z;
+  gl_Position = projectionMatrix * bendView(view);
+}`;
+
+/** Additive light painted on a surface: a pool of light on snow. */
+export const poolMaterial = (): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
+    uniforms: { uBend: shared.bend },
+    vertexShader: GLOW_VERTEX,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vTint;
+      varying float vFar;
+      void main() {
+        float d = length(vUv - 0.5) * 2.0;
+        float light = pow(max(0.0, 1.0 - d), 2.0);
+        gl_FragColor = vec4(vTint * light * smoothstep(260.0, 120.0, vFar), 1.0);
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+
+/** Round additive points with their own size and colour. `size` is in metres. */
+export const pointMaterial = (scale: { value: number }): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
+    uniforms: { uBend: shared.bend, uScale: scale, uTime: shared.time },
+    vertexShader: /* glsl */ `
+      attribute float size;
+      attribute vec4 tint;
+      varying vec4 vTint;
+      uniform float uScale;
+      ${BEND_GLSL}
+      void main() {
+        vTint = tint;
+        vec4 view = bendView(modelViewMatrix * vec4(position, 1.0));
+        gl_Position = projectionMatrix * view;
+        gl_PointSize = min(256.0, size * uScale / max(1.0, -view.z));
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec4 vTint;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float light = pow(max(0.0, 1.0 - d), 2.2) + smoothstep(0.35, 0.0, d) * 0.6;
+        gl_FragColor = vec4(vTint.rgb * vTint.a * light, 1.0);
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });

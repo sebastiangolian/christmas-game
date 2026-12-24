@@ -1,0 +1,16 @@
+/** Small drawings for the interface. All are decorative; the text next to them carries the meaning. */
+const svg = (body: string, viewBox = '0 0 24 24'): string => `<svg viewBox="${viewBox}" aria-hidden="true" focusable="false">${body}</svg>`;
+
+export const icons = {
+  heart: svg('<path fill="currentColor" d="M12 21S2.5 14.8 2.5 8.4A5 5 0 0 1 12 6a5 5 0 0 1 9.5 2.4C21.5 14.8 12 21 12 21z"/>'),
+  star: svg('<path fill="currentColor" d="m12 1.8 3.1 6.6 7.1.9-5.2 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.2-5 7.1-.9z"/>'),
+  gift: svg('<path fill="#e2304a" d="M3 10h18v11H3z"/><path fill="#ff5a6e" d="M2 6h20v5H2z"/><path fill="#ffd45c" d="M10.2 6h3.6v15h-3.6z"/><path fill="none" stroke="#ffd45c" stroke-width="2" d="M12 6C10 1 4.5 1.5 5.5 4.5 6 6 12 6 12 6zm0 0c2-5 7.5-4.5 6.5-1.5C18 6 12 6 12 6z"/>'),
+  sleigh: svg('<path fill="#e2304a" d="M4 7c3 0 3 3 6 3h5c2 0 2-5 5-5 1.5 0 2 1 2 2 0 5-2 9-6 9H8c-3 0-4-3-4-9z"/><path fill="none" stroke="#ffd45c" stroke-width="1.8" stroke-linecap="round" d="M7 16v3m9-3v3M2 19h16c2 0 4-1 4-3"/>'),
+  tree: svg('<path fill="#2f9f62" d="m12 2 5 6h-2.5l4 5H15l5 6H4l5-6H5.5l4-5H7z"/><path fill="#8a5636" d="M10.5 19h3v3h-3z"/><circle cx="12" cy="3" r="1.8" fill="#ffd45c"/>'),
+  pause: svg('<path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/>'),
+  play: svg('<path fill="currentColor" d="M7 3.5v17l14-8.5z"/>'),
+  magnet: svg('<path fill="none" stroke="#ff5a6e" stroke-width="4.5" d="M6 4v8a6 6 0 0 0 12 0V4"/><path fill="#fff" d="M3.7 2h4.6v4H3.7zm12 0h4.6v4h-4.6z"/>'),
+  comet: svg('<circle cx="16" cy="8" r="4.5" fill="#fff3b0"/><path fill="none" stroke="#ffb13c" stroke-width="2.2" stroke-linecap="round" d="M11 9 3 17m9-5-6 9m9-8-2 8"/>'),
+};
+
+export type IconName = keyof typeof icons;

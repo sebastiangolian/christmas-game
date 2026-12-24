@@ -1,0 +1,145 @@
+import { clamp } from './core/math';
+import { HALF_WIDTH, MAX_Y, MIN_Y } from './game/course';
+import type { Controls } from './game/flight';
+
+const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'throw'> = {
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'throw', Enter: 'throw',
+};
+
+const TAP_TIME = 220;
+const TAP_MOVE = 14;
+
+export type Device = 'keys' | 'mouse' | 'touch' | 'pad';
+
+/** Turns keys, mouse, fingers and gamepads into controls for the flight. */
+export class Input {
+  /** What the player used last. */
+  device: Device = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  private readonly held = new Set<string>();
+  private wantsThrow = false;
+  private goal: { x: number; y: number } | null = null;
+  private drag: { id: number; x: number; y: number; from: { x: number; y: number }; at: number; moved: number } | null = null;
+  private padThrow = false;
+
+  constructor(
+    private readonly surface: HTMLElement,
+    /** Where the sleigh is, so a finger moves it from its place. */
+    private readonly position: () => { x: number; y: number },
+    private readonly onPause: () => void,
+  ) {
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', (event) => this.held.delete(event.code));
+    window.addEventListener('blur', () => this.held.clear());
+    surface.addEventListener('pointerdown', this.onDown);
+    surface.addEventListener('pointermove', this.onMove);
+    surface.addEventListener('pointerup', this.onUp);
+    surface.addEventListener('pointercancel', this.onUp);
+    surface.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
+  /** Forgets everything pressed, for the start of a flight. */
+  reset(): void {
+    this.held.clear();
+    this.goal = null;
+    this.drag = null;
+    this.wantsThrow = false;
+  }
+
+  throwNow(): void {
+    this.wantsThrow = true;
+  }
+
+  /** Controls for this frame. A throw is handed out once. */
+  read(): Controls {
+    const pad = this.readPad();
+    const throwing = this.wantsThrow || pad.throwing;
+    this.wantsThrow = false;
+    const on = (action: string): number => Number([...this.held].some((code) => KEYS[code] === action));
+    const x = on('right') - on('left') + pad.x;
+    const y = on('up') - on('down') + pad.y;
+    if (x || y) this.goal = null;
+    return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), goal: this.goal, throwing };
+  }
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code === 'Escape' || event.code === 'KeyP') {
+      if (!event.repeat) this.onPause();
+      return;
+    }
+    const action = KEYS[event.code];
+    if (!action || event.metaKey || event.ctrlKey || event.altKey) return;
+    // Menus keep the usual meaning of the keys.
+    if (this.surface.dataset.active !== 'true') return;
+    event.preventDefault();
+    this.device = 'keys';
+    if (action === 'throw') {
+      if (!event.repeat) this.wantsThrow = true;
+    } else {
+      this.held.add(event.code);
+    }
+  };
+
+  private readonly onDown = (event: PointerEvent): void => {
+    if (event.pointerType === 'mouse') {
+      this.device = 'mouse';
+      this.wantsThrow = true;
+      return;
+    }
+    this.device = 'touch';
+    if (this.drag) {
+      // A second finger anywhere throws.
+      this.wantsThrow = true;
+      return;
+    }
+    this.surface.setPointerCapture(event.pointerId);
+    this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: { ...this.position() }, at: event.timeStamp, moved: 0 };
+  };
+
+  private readonly onMove = (event: PointerEvent): void => {
+    const { clientWidth: width, clientHeight: height } = this.surface;
+    if (event.pointerType === 'mouse') {
+      if (Math.abs(event.movementX) + Math.abs(event.movementY) === 0) return;
+      this.device = 'mouse';
+      const x = (event.clientX / width) * 2 - 1;
+      const y = 1 - (event.clientY / height) * 2;
+      this.goal = {
+        x: clamp(x * HALF_WIDTH * 1.35, -HALF_WIDTH, HALF_WIDTH),
+        y: clamp((MIN_Y + MAX_Y) / 2 + y * (MAX_Y - MIN_Y) * 0.8, MIN_Y, MAX_Y),
+      };
+      return;
+    }
+    const { drag } = this;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    // About a third of the short side of the screen crosses the valley.
+    const reach = (HALF_WIDTH * 2) / (Math.min(width, height) * 0.62);
+    this.goal = {
+      x: clamp(drag.from.x + dx * reach, -HALF_WIDTH, HALF_WIDTH),
+      y: clamp(drag.from.y - dy * reach * 0.75, MIN_Y, MAX_Y),
+    };
+  };
+
+  private readonly onUp = (event: PointerEvent): void => {
+    const { drag } = this;
+    if (!drag || drag.id !== event.pointerId) return;
+    if (event.timeStamp - drag.at < TAP_TIME && drag.moved < TAP_MOVE) this.wantsThrow = true;
+    this.drag = null;
+  };
+
+  private readPad(): { x: number; y: number; throwing: boolean } {
+    const pad = navigator.getGamepads?.().find((item) => item?.connected);
+    if (!pad) return { x: 0, y: 0, throwing: false };
+    const stick = (value = 0): number => (Math.abs(value) < 0.18 ? 0 : value);
+    const pressed = (index: number): boolean => pad.buttons[index]?.pressed ?? false;
+    const x = stick(pad.axes[0]) + Number(pressed(15)) - Number(pressed(14));
+    const y = -stick(pad.axes[1]) + Number(pressed(12)) - Number(pressed(13));
+    const down = pressed(0) || pressed(1) || pressed(2) || pressed(7);
+    const throwing = down && !this.padThrow;
+    this.padThrow = down;
+    if (x || y || throwing) this.device = 'pad';
+    return { x, y, throwing };
+  }
+}

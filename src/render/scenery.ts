@@ -1,0 +1,106 @@
+import { noise1, smoothstep } from '../core/math';
+import { Random } from '../core/random';
+import { CHUNK, ROW, type Chunk } from '../game/course';
+import type { HouseKind } from '../game/houses';
+import type { Land, Night } from '../game/nights';
+import { LANDS, type PropKind } from './lands';
+import { propVariants } from './models/props';
+
+export interface Placed {
+  x: number;
+  s: number;
+  turn: number;
+  scale: number;
+}
+
+export interface PlacedProp extends Placed {
+  kind: PropKind;
+  variant: number;
+}
+
+export interface PlacedHouse extends Placed {
+  kind: HouseKind;
+  look: number;
+}
+
+/** Height of the snow. Level where houses stand, hills at the sides. */
+export const groundHeight = (x: number, s: number, land: Land): number => {
+  const side = Math.abs(x);
+  const bumps = noise1(s * 0.09 + x * 0.21, 1) * 0.22;
+  if (side < 17) return bumps - 0.1;
+  const { hills } = LANDS[land];
+  const steep = land === 'peaks' ? smoothstep(20, 62, side) : smoothstep(17, 78, side);
+  const roll = noise1(s * 0.024, x > 0 ? 5 : 9) * 0.5 + noise1(s * 0.06 + side * 0.07, 12) * 0.22 + 0.75;
+  return bumps - 0.1 + steep * hills * roll + smoothstep(17, 30, side) * noise1(side * 0.13 + s * 0.05, 4) * 1.4;
+};
+
+/** Low things may stand under the flight path, between the rows of houses. */
+const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch']);
+const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse']);
+
+/** Decorations of one part of the valley. They never influence the rules. */
+export const decorate = (night: Night, seed: number, chunk: Chunk): { props: PlacedProp[]; houses: PlacedHouse[] } => {
+  const { props: weights } = LANDS[night.land];
+  const random = Random.for(seed, 907, chunk.index);
+  const props: PlacedProp[] = [];
+  const houses: PlacedHouse[] = [];
+  const start = chunk.index * CHUNK;
+  const clear = (s: number): boolean => s < night.length - 48 || s > night.length + 40;
+
+  // More houses climb the slopes.
+  if (night.land !== 'pines' && night.land !== 'peaks') {
+    const kinds = Object.keys(night.houses) as HouseKind[];
+    for (let row = 0; row < CHUNK / ROW; row++) {
+      for (const side of [-1, 1]) {
+        for (const distance of [23, 33]) {
+          if (random.chance(distance === 23 ? 0.34 : 0.55)) continue;
+          houses.push({
+            kind: random.pick(kinds), look: random.int(0, 99), x: side * (distance + random.range(-2, 3)),
+            s: start + (row + 0.5) * ROW + random.range(-3, 3), turn: random.sign() > 0 ? 0 : Math.PI, scale: random.range(0.9, 1.1),
+          });
+        }
+      }
+    }
+  }
+
+  for (const [kind, amount] of Object.entries(weights) as [PropKind, number][]) {
+    const count = Math.floor(amount) + (random.chance(amount % 1) ? 1 : 0);
+    for (let i = 0; i < count; i++) {
+      const variant = random.int(0, propVariants(kind) - 1);
+      const side = random.sign();
+      let x: number;
+      let s = start + random.next() * CHUNK;
+      let turn = random.range(-0.5, 0.5);
+      let scale = random.range(0.85, 1.15);
+      if (kind === 'lamp') {
+        x = (i % 2 ? 1 : -1) * 4.6;
+        s = start + ((i + 0.5) * CHUNK) / Math.max(1, count);
+        s = Math.round(s / ROW) * ROW + (i % 2 ? 1.5 : -1.5);
+        turn = 0;
+        scale = 1;
+      } else if (kind === 'peak') {
+        x = side * random.range(62, 95);
+      } else if (kind === 'skyscraper') {
+        x = side * random.range(42, 74);
+        turn = 0;
+      } else if (kind === 'lighthouse') {
+        x = side * random.range(21, 30);
+      } else if (LOW.has(kind) && random.chance(kind === 'pine' ? 0.22 : 0.55)) {
+        // Between two rows.
+        x = side * random.range(5.6, 16);
+        s = start + random.int(0, CHUNK / ROW - 1) * ROW + random.range(-0.8, 0.8);
+        if (chunk.hazards.some((hazard) => Math.abs(hazard.s - s) < 5 && Math.abs(hazard.x - x) < 5)) continue;
+        if (kind === 'pine' || kind === 'birch') scale *= 0.8;
+      } else {
+        x = side * (19 + random.next() ** 1.4 * 62);
+        scale *= 1 + Math.abs(x) * 0.006;
+      }
+      if (kind === 'fence' || kind === 'banner') turn = 0;
+      if (!clear(s) && Math.abs(x) < 34) continue;
+      const near = BIG.has(kind) ? 7 : 4.6;
+      if (houses.some((house) => Math.abs(house.s - s) < near && Math.abs(house.x - x) < near + 0.6)) continue;
+      props.push({ kind, variant, x, s, turn, scale });
+    }
+  }
+  return { props, houses: houses.filter((house) => clear(house.s)) };
+};
