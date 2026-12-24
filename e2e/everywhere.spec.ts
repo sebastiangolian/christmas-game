@@ -15,6 +15,16 @@ const problems = async (page: Page) => {
   return violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(' ')}`);
 };
 
+/** Flies the first night to its end. */
+const finish = async (page: Page): Promise<void> => {
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(page.getByRole('button', { name: 'Postcard' })).toBeVisible();
+};
+
 test('no accessibility problems on any panel', async ({ page }) => {
   await open(page, SAVED);
   expect(await problems(page)).toEqual([]);
@@ -22,10 +32,51 @@ test('no accessibility problems on any panel', async ({ page }) => {
   expect(await problems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Workshop' }).click();
   expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Team' }).click();
+  expect(await problems(page)).toEqual([]);
   await page.evaluate(() => window.sleigh.start('hollow'));
   expect(await problems(page)).toEqual([]);
   await page.keyboard.press('Escape');
   expect(await problems(page)).toEqual([]);
+  await finish(page);
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Postcard' }).click();
+  await expect(page.getByRole('dialog', { name: 'Your postcard' })).toBeVisible();
+  expect(await problems(page)).toEqual([]);
+});
+
+test('every panel fits on the smallest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, SAVED);
+  const outside = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.menus *')]
+        .filter((item) => {
+          const box = item.getBoundingClientRect();
+          return box.width > 1 && (box.left < 0 || box.right > window.innerWidth);
+        })
+        .map((item) => `${item.tagName} ${item.textContent?.trim().slice(0, 30)}`),
+    );
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  expect(await outside()).toEqual([]);
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  expect(await outside()).toEqual([]);
+  await page.getByRole('button', { name: 'Team' }).click();
+  expect(await outside()).toEqual([]);
+  await finish(page);
+  expect(await outside()).toEqual([]);
+  // The numbers of a very good flight do not run into each other.
+  const spare = await page.evaluate(() => {
+    document.querySelector('.numbers dd')!.textContent = '1,234,567';
+    return [...document.querySelectorAll('.numbers dd')].map((item) => {
+      const text = document.createRange();
+      text.selectNodeContents(item);
+      return item.parentElement!.getBoundingClientRect().width - text.getBoundingClientRect().width;
+    });
+  });
+  expect(Math.min(...spare)).toBeGreaterThanOrEqual(0);
+  await page.getByRole('button', { name: 'Postcard' }).click();
+  expect(await outside()).toEqual([]);
 });
 
 test('arrow keys move through the map', async ({ page }) => {

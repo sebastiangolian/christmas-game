@@ -245,8 +245,8 @@ button.card:hover img { scale: 1.05; }
 .menus[data-open='workshop'] { place-items: center end; padding-right: 5vw; pointer-events: auto; }
 .menus[data-open='workshop'] .panel { width: min(30rem, 100%); text-align: left; }
 .menus[data-open='workshop'] header { display: flex; align-items: center; gap: 0.9rem; }
-.menus[data-open='workshop'] h2 { font-size: 2rem; margin: 0; }
-.sleighs { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.menus[data-open='workshop'] h2 { font-size: 2rem; margin: 0; min-width: 0; }
+.sleighs { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .sleigh { width: 100%; height: 100%; display: flex; justify-content: flex-start; align-items: center; gap: 0.7rem; min-height: 3.6rem; padding: 0.5rem 0.8rem; border-radius: 1rem; text-align: left; line-height: 1.2; }
 div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
 .sleigh[aria-pressed='true'] { border-color: var(--gold); background: rgb(255 212 92 / 0.16); }
@@ -288,9 +288,19 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .powers { top: 9.5rem; }
   .giant { top: 4.9rem; }
   .panel { padding: 1.3rem 1rem; }
-  .numbers { gap: 0.3rem; }
+  /* As wide as the number needs: a score has seven digits, a row two. */
+  .numbers { display: flex; gap: 0.3rem; }
+  .numbers div { flex: 1 1 auto; }
   .numbers dt { font-size: 0.75rem; }
   .numbers dd { font-size: 1.05rem; }
+}
+/* The smallest phones */
+@media (max-width: 360px) {
+  .numbers dt { font-size: 0.68rem; }
+  .numbers dd { font-size: 0.9rem; }
+  .menus[data-open='workshop'] h2 { font-size: 1.6rem; }
+  .sleigh { gap: 0.45rem; padding-inline: 0.5rem; font-size: 0.92rem; }
+  .swatch { width: 1.8rem; height: 1.8rem; }
 }
 
 /* A phone on its side */
@@ -326,6 +336,7 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .panel h2 { font-size: 1.7rem; }
   .rating svg { width: 2.8rem; height: 2.8rem; }
   .buttons { margin-top: 0.8rem; }
+  .sleighs { max-height: 25dvh; }
 }
 
 @media (max-height: 480px) {
