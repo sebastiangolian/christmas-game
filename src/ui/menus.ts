@@ -2,10 +2,13 @@ import { ENDLESS, NIGHTS, type Night } from '../game/nights';
 import { RATING_STEPS, type Result } from '../game/rating';
 import { SLEIGHS } from '../game/sleighs';
 import { currentSleigh, ENDLESS_STARS, isOpen, isUnlocked, nextNight, totalStars } from '../progress';
-import type { Saved, Settings } from '../store';
+import type { Saved, Settings, Volume } from '../store';
 import { icons } from './icons';
 
 const number = new Intl.NumberFormat('en-US');
+
+const VOLUMES = ['off', 'quiet', 'medium', 'loud'] as const;
+const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects' | 'gentle';
 
@@ -16,8 +19,11 @@ const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full'
 const toggle = (action: Switch, label: string, on: boolean): string =>
   `<button type="button" class="toggle" data-action="${action}" role="switch" aria-checked="${on}">${icons[action]}<span>${label}</span><i></i></button>`;
 
+const loudness = (action: keyof typeof LOUDNESS, volume: Volume): string =>
+  `<button type="button" class="toggle" data-action="${action}" aria-label="${LOUDNESS[action]}: ${VOLUMES[volume]}">${icons[action]}<span>${LOUDNESS[action]}</span><span class="bars" data-level="${volume}"><u></u><u></u><u></u></span></button>`;
+
 const switches = ({ music, effects, picture }: Settings): string =>
-  `<div class="toggles">${toggle('music', 'Music', music)}${toggle('effects', 'Sounds', effects)}
+  `<div class="toggles">${loudness('music', music)}${loudness('effects', effects)}
     <button type="button" class="toggle" data-action="picture">${icons.picture}<span>Picture: <b data-picture>${PICTURE[picture]}</b></span></button></div>`;
 
 const rating = (stars: number, label = `${stars} of 3 stars`): string => `
@@ -59,8 +65,11 @@ export class Menus {
 
   /** Updates the switches without rebuilding the panel, so the focus stays. */
   showSettings(settings: Settings): void {
-    for (const key of ['music', 'effects', 'gentle'] as const) {
-      this.element.querySelector(`[data-action="${key}"]`)?.setAttribute('aria-checked', String(settings[key]));
+    this.element.querySelector('[data-action="gentle"]')?.setAttribute('aria-checked', String(settings.gentle));
+    for (const key of ['music', 'effects'] as const) {
+      const button = this.element.querySelector(`[data-action="${key}"]`);
+      button?.setAttribute('aria-label', `${LOUDNESS[key]}: ${VOLUMES[settings[key]]}`);
+      button?.querySelector('.bars')?.setAttribute('data-level', String(settings[key]));
     }
     const picture = this.element.querySelector('[data-picture]');
     if (picture) picture.textContent = PICTURE[settings.picture];

@@ -4,9 +4,12 @@ import type { NightRecord, Progress } from './progress';
 export const PICTURES = ['auto', 'low', 'medium', 'high'] as const;
 export type Picture = (typeof PICTURES)[number];
 
+/** 0 is silence, 3 is loud. */
+export type Volume = 0 | 1 | 2 | 3;
+
 export interface Settings {
-  music: boolean;
-  effects: boolean;
+  music: Volume;
+  effects: Volume;
   /** `auto`: as much as the computer can draw smoothly. */
   picture: Picture;
   /** More hearts, and presents are thrown for the player. */
@@ -24,7 +27,7 @@ export interface Saved {
   distance: number;
 }
 
-const fresh = (): Saved => ({ settings: { music: true, effects: true, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', distance: 0 });
+const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', distance: 0 });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -35,10 +38,13 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       distance?: unknown;
       nights?: Record<string, Partial<Record<keyof NightRecord, unknown>> | null>;
     } | null;
-    for (const key of ['music', 'effects', 'gentle'] as const) {
+    for (const key of ['music', 'effects'] as const) {
       const value = data?.settings?.[key];
-      if (typeof value === 'boolean') saved.settings[key] = value;
+      // The first version only knew on and off.
+      const volume = typeof value === 'boolean' ? (value ? 3 : 0) : ([0, 1, 2, 3] as const).find((level) => level === value);
+      if (volume !== undefined) saved.settings[key] = volume;
     }
+    if (typeof data?.settings?.gentle === 'boolean') saved.settings.gentle = data.settings.gentle;
     const picture = PICTURES.find((name) => name === data?.settings?.picture);
     if (picture) saved.settings.picture = picture;
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;

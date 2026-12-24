@@ -9,7 +9,7 @@ import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { currentSleigh, isOpen, nextNight, nightAfter, newSleighs, record } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
-import { load, PICTURES, save } from './store';
+import { load, PICTURES, save, type Volume } from './store';
 import { Hud } from './ui/hud';
 import { Menus, type Action } from './ui/menus';
 
@@ -131,7 +131,9 @@ export class Game {
   private act(action: Action, id?: string): void {
     if (action === 'music' || action === 'effects' || action === 'gentle') {
       const { settings } = this.saved;
-      settings[action] = !settings[action];
+      if (action === 'gentle') settings.gentle = !settings.gentle;
+      // One step quieter with every press, and from silence back to loud.
+      else settings[action] = ((settings[action] + 3) % 4) as Volume;
       this.sound.set(settings.music, settings.effects);
       this.menus.showSettings(settings);
       save(this.saved);
@@ -193,6 +195,7 @@ export class Game {
     // Behind an open panel nothing can be focused.
     hud.element.inert = state !== 'flying';
     void this.keepAwake(state === 'flying');
+    this.sound.hush(state === 'paused');
     hud.element.hidden = this.idle || state === 'result';
     this.stage.portrait = state === 'workshop';
     document.body.dataset.state = state;

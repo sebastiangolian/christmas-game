@@ -85,16 +85,19 @@ test('the mouse steers and throws', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.presents.length)).toBe(1);
 });
 
-test('sound switches are remembered', async ({ page }) => {
+test('the volume goes down in steps and is remembered', async ({ page }) => {
   await open(page);
-  const music = page.getByRole('switch', { name: 'Music' });
-  await expect(music).toBeChecked();
-  await music.click();
-  await expect(music).not.toBeChecked();
+  const music = page.getByRole('button', { name: /^Music/ });
+  for (const step of ['loud', 'medium', 'quiet', 'off']) {
+    await expect(music).toHaveAccessibleName(`Music: ${step}`);
+    if (step !== 'off') await music.click();
+  }
   await expect(music).toBeFocused();
   await page.reload();
-  await expect(page.getByRole('switch', { name: 'Music' })).not.toBeChecked();
-  await expect(page.getByRole('switch', { name: 'Sounds' })).toBeChecked();
+  await expect(music).toHaveAccessibleName('Music: off');
+  await expect(page.getByRole('button', { name: /^Sounds/ })).toHaveAccessibleName('Sounds: loud');
+  await music.click();
+  await expect(music).toHaveAccessibleName('Music: loud');
 });
 
 test('a gentle flight throws for the player', async ({ page }) => {

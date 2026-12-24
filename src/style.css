@@ -130,6 +130,13 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .toggle[aria-checked='true'] i { background: #2f9f62; }
 .toggle[aria-checked='true'] i::after { translate: 1em; }
 .toggle[aria-checked='false'] { color: var(--dim); }
+.bars { display: flex; align-items: flex-end; gap: 0.18em; height: 1.1em; }
+.bars u { width: 0.32em; border-radius: 0.16em; background: rgb(255 255 255 / 0.22); transition: background 0.2s; }
+.bars u:nth-child(1) { height: 40%; }
+.bars u:nth-child(2) { height: 70%; }
+.bars u:nth-child(3) { height: 100%; }
+.bars[data-level='1'] u:nth-child(-n + 1), .bars[data-level='2'] u:nth-child(-n + 2), .bars[data-level='3'] u { background: #58e07c; }
+.toggle:has([data-level='0']) { color: var(--dim); }
 
 .rating { display: flex; justify-content: center; gap: 0.5rem; margin: 0.6rem 0; }
 .rating span { color: rgb(255 255 255 / 0.18); }
