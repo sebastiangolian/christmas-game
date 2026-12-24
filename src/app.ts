@@ -70,6 +70,8 @@ export class Game {
     });
     // The browser took the graphics card away, usually while the page was in the background.
     this.surface.addEventListener('webglcontextlost', () => this.pause());
+    // Another window took the keyboard, so nobody steers the sleigh.
+    window.addEventListener('blur', () => this.pause());
     window.addEventListener('resize', () => this.stage.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
