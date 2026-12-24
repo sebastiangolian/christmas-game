@@ -59,6 +59,15 @@ mvPosition = bendView(modelViewMatrix * mvPosition);
 gl_Position = projectionMatrix * mvPosition;
 `;
 
+/** One plain colour that bends with the world. The basic materials of Three.js would drift away from their place in the distance. */
+export const plainMaterial = (color: THREE.ColorRepresentation, side: THREE.Side = THREE.FrontSide): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
+    uniforms: { uBend: shared.bend, uColor: { value: new THREE.Color(color) } },
+    vertexShader: `${BEND_GLSL}\nvoid main() { gl_Position = projectionMatrix * bendView(modelViewMatrix * vec4(position, 1.0)); }`,
+    fragmentShader: 'uniform vec3 uColor;\nvoid main() {\n  gl_FragColor = vec4(uColor, 1.0);\n  #include <colorspace_fragment>\n}',
+    side,
+  });
+
 export interface SolidOptions {
   /** How much snow settles on surfaces that face up. */
   snow?: number;

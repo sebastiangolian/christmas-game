@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp } from '../core/math';
-import { solidMaterial } from './materials';
+import { solidMaterial, plainMaterial } from './materials';
 import type { SleighLook } from '../game/sleighs';
 import { buildSleigh, TEAM } from './models/sleigh';
 import type { Sparks } from './points';
@@ -75,7 +75,7 @@ export class SleighView {
     });
     const lines = new THREE.BufferGeometry();
     lines.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TEAM.length * 2 * 2 * 3), 3));
-    this.reins = new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#ffcf5a' }));
+    this.reins = new THREE.LineSegments(lines, plainMaterial('#ffcf5a'));
     this.reins.frustumCulled = false;
     this.group.add(this.reins);
     // The team is long; a slightly smaller sleigh keeps the view ahead open.
