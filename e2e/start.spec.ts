@@ -8,11 +8,11 @@ declare global {
 }
 
 /** Opens the game and fails the test on any error in the page. */
-const open = async (page: Page): Promise<string[]> => {
+const open = async (page: Page, quality = 'minimal'): Promise<string[]> => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-  await page.goto('/?test&quality=minimal');
+  await page.goto(`/?test&quality=${quality}`);
   await expect(page.getByRole('heading', { name: 'Starlight Sleigh' })).toBeVisible();
   return errors;
 };
@@ -129,23 +129,39 @@ test('stars open sleighs and Endless Night', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Evergreen' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('nothing has to be compiled in the middle of a night', async ({ page }) => {
-  await open(page);
-  const programs = () =>
-    page.evaluate(async () => {
-      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-      return window.sleigh.programs;
+for (const quality of ['minimal', 'medium']) {
+  test(`nothing has to be compiled in the middle of a night, ${quality} picture`, async ({ page }) => {
+    // A small picture, because a computer without a graphics card draws the glow slowly.
+    await page.setViewportSize({ width: 320, height: 180 });
+    await open(page, quality);
+    const programs = () =>
+      page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+        return window.sleigh.programs;
+      });
+    await page.evaluate(() => {
+      window.sleigh.auto = true;
+      window.sleigh.start('blizzard');
     });
-  await page.evaluate(() => {
-    window.sleigh.auto = true;
-    window.sleigh.start('blizzard');
+    const before = await programs();
+    // The first snowballs, a hit that makes the sleigh blink, the giant, the end.
+    await page.evaluate(() => {
+      for (let i = 0; i < 900 && !window.sleigh.flight.snowballs.length; i++) window.sleigh.skip(1 / 60);
+    });
+    expect(await programs()).toBe(before);
+    for (let i = 0; i < 4; i++) {
+      await page.evaluate(() => {
+        window.sleigh.flight.safe = 1;
+        window.sleigh.skip(0.05);
+      });
+      expect(await programs()).toBe(before);
+    }
+    await page.evaluate(() => window.sleigh.skip(60));
+    expect(await programs()).toBe(before);
+    await page.evaluate(() => window.sleigh.skip(38));
+    expect(await programs()).toBe(before);
   });
-  const before = await programs();
-  await page.evaluate(() => window.sleigh.skip(68));
-  expect(await programs()).toBe(before);
-  await page.evaluate(() => window.sleigh.skip(38));
-  expect(await programs()).toBe(before);
-});
+}
 
 test('losing the graphics card pauses the flight', async ({ page }) => {
   await open(page);

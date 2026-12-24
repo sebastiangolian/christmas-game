@@ -43,6 +43,11 @@ export class Post {
     this.composer.addPass(new OutputPass());
   }
 
+  /** What the scene is drawn into; materials are compiled for it and not for the screen. */
+  get target(): THREE.WebGLRenderTarget {
+    return this.composer.readBuffer;
+  }
+
   resize(width: number, height: number, ratio: number): void {
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(width, height);

@@ -147,6 +147,12 @@ class Pool<T extends THREE.Object3D> {
     return item;
   }
 
+  /** Makes the first one now, so its material is compiled before the flight and not in the middle of it. */
+  prepare(): void {
+    this.take();
+    this.end();
+  }
+
   end(): void {
     for (let i = this.used; i < this.items.length; i++) this.items[i]!.visible = false;
   }
@@ -227,6 +233,7 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
     this.ring.renderOrder = 10;
     this.ring.frustumCulled = false;
     this.group.add(this.ring);
+    [this.snowballs, this.warnings, this.beams, this.wreaths].forEach((pool) => pool.prepare());
   }
 
   /** `closeUp`: the camera is next to the sleigh, where a wreath would hide it. */
@@ -267,7 +274,8 @@ const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow
       mesh.position.set(ball.x, ball.y, -ball.s);
       mesh.rotation.x = -time * 9;
       const { eta, x, y } = crossing(ball, flight);
-      if (eta <= 0 || eta > WARN_TIME || flight.phase !== 'flying') continue;
+      // Nothing can hurt the sleigh during a comet.
+      if (eta <= 0 || eta > WARN_TIME || flight.phase !== 'flying' || flight.comet > eta) continue;
       const warning = this.warnings.take();
       // In front of the reindeer, on the line the snowball will take.
       warning.position.set(x, y, -flight.s - 9);

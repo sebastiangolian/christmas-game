@@ -160,7 +160,9 @@ export class Stage {
     }
     this.treeGlow.intensity = this.heartGlow.intensity = 0;
     // Everything of this night is ready before the first frame, so nothing stutters on the way.
+    this.renderer.setRenderTarget(this.post?.target ?? null);
     this.renderer.compile(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
     this.farewell = 0;
     this.dawn = 0;
     this.eye.set(flight.x * 0.7, flight.y + 7, -flight.s + 13);
