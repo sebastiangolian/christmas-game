@@ -27,9 +27,10 @@ describe("today's flight", () => {
     expect(new Set(flights.map(({ night }) => night.land)).size).toBeGreaterThanOrEqual(8);
   });
 
-  it('can be finished with stars on every day of a year', () => {
-    for (let i = 0; i < 365; i++) {
-      const day = dayOf(new Date(2026, 11, 24 + i));
+  // A whole year. Month by month, because a busy computer needs its time for so many flights.
+  it.each(Array.from({ length: 12 }, (_, month) => month))('can be finished with stars on every day, month %i', (month) => {
+    for (let i = 0; i < 31; i++) {
+      const day = dayOf(new Date(2026, 11 + month, 1 + i));
       const { night, twist } = dailyFlight(day);
       // The autopilot is no master of snowballs; then a person has to show that it can be done.
       const done = [autopilot, human(SKILLS.regular, 1), human(SKILLS.regular, 2)].some((player) => {
@@ -41,16 +42,14 @@ describe("today's flight", () => {
     }
   });
 
-  it('can be won by a child on a gentle flight, whatever the twist', () => {
-    for (const twist of TWISTS) {
-      const nights = Array.from({ length: 168 }, (_, i) => dailyFlight(dayOf(new Date(2026, 11, 24 + i)))).filter((flight) => flight.twist === twist);
-      const lost = nights.filter(({ night }, i) => {
-        const flight = new Flight(night, night.seed, RULES.gentle);
-        fly(flight, human(SKILLS.child, i));
-        return flight.phase === 'lost';
-      });
-      expect(lost.length / nights.length, twist.name).toBeLessThanOrEqual(0.25);
-    }
+  it.each(TWISTS)('can be won by a child on a gentle flight: $name', (twist) => {
+    const nights = Array.from({ length: 168 }, (_, i) => dailyFlight(dayOf(new Date(2026, 11, 24 + i)))).filter((flight) => flight.twist === twist);
+    const lost = nights.filter(({ night }, i) => {
+      const flight = new Flight(night, night.seed, RULES.gentle);
+      fly(flight, human(SKILLS.child, i));
+      return flight.phase === 'lost';
+    });
+    expect(lost.length / nights.length, twist.name).toBeLessThanOrEqual(0.25);
   });
 
   it('has only golden chimneys on a golden night', () => {
