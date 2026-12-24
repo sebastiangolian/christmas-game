@@ -11,7 +11,7 @@ import { Pace } from './pace';
 import { granted, isSure, progressOf, wishesOf } from './game/wishes';
 import { currentSleigh, currentTeam, isOpen, nextNight, nightAfter, newSleighs, newTeams, grant, record, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
-import { load, PICTURES, save, type Volume } from './store';
+import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
 import { Hud } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Menus, type Action, type WishState } from './ui/menus';
@@ -89,9 +89,19 @@ export class Game {
       if (document.hidden && this.state === 'ending') this.enter('result');
       this.sound.hold(document.hidden);
     });
+    onSavedElsewhere((saved) => this.adopt(saved));
     this.flight = this.demo();
     this.enter('title');
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
+  }
+
+  /** Another tab went on; this one must not write over it with what it remembers. */
+  private adopt(saved: Saved): void {
+    const { sleigh, team } = this.saved;
+    Object.assign(this.saved, saved);
+    this.sound.set(saved.settings.music, saved.settings.effects);
+    if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh), currentTeam(saved.nights, saved.team));
+    if (this.idle || this.state === 'paused') this.enter(this.state);
   }
 
   /** Starts a night; tests may name one. */
@@ -342,9 +352,10 @@ export class Game {
   private grantWishes(): void {
     wishesOf(this.night.id).forEach((wish, i) => {
       if (!isSure(wish, this.flight) || this.saved.nights[this.night.id]?.wishes?.includes(i)) return;
+      const before = structuredClone(this.saved.nights);
       grant(this.saved.nights, this.night, [i]);
       save(this.saved);
-      this.hud.wish(wish);
+      this.hud.wish(wish, newTeams(before, this.saved.nights)[0]?.name);
       this.sound.wish();
     });
   }

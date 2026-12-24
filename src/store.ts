@@ -81,6 +81,13 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
   return saved;
 };
 
+/** Tells when another tab or the installed app has saved something newer. */
+export const onSavedElsewhere = (adopt: (saved: Saved) => void): void => {
+  window.addEventListener('storage', ({ key, newValue }) => key === KEY && newValue !== null && adopt(load()));
+  // A page that slept in the history has heard nothing.
+  window.addEventListener('pageshow', ({ persisted }) => persisted && adopt(load()));
+};
+
 export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> | undefined = safeStorage()): void => {
   try {
     storage?.setItem(KEY, JSON.stringify(saved));
