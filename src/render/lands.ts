@@ -19,6 +19,8 @@ export interface LandLook {
   /** Height of the hills at the sides, metres. */
   hills: number;
   snowfall: { amount: number; fall: number };
+  /** 0 clear, 1 nothing but clouds in the sky. */
+  storm: number;
   lamps: string;
   props: Partial<Record<PropKind, number>>;
 }
@@ -35,6 +37,7 @@ export const LANDS: Record<Land, LandLook> = {
     ground: { snow: '#e6efff', shade: '#a9bff0', road: '#8fa0cc', roadWidth: 3.2, ice: 0 },
     hills: 15,
     snowfall: { amount: 0.45, fall: 2.2 },
+    storm: 0,
     lamps: '#ffb45e',
     props: { pine: 16, pineTall: 8, pineLit: 1.6, lamp: 5, snowmanCute: 1.2, fence: 3, gifts: 0.8, candyCane: 1.5, birch: 2 },
   },
@@ -49,6 +52,7 @@ export const LANDS: Record<Land, LandLook> = {
     ground: { snow: '#e2f3f3', shade: '#98c2cc', road: '#7fa5a8', roadWidth: 2.4, ice: 0 },
     hills: 20,
     snowfall: { amount: 0.35, fall: 1.8 },
+    storm: 0,
     lamps: '#ffc46b',
     props: { pine: 34, pineTall: 26, pineLit: 1, lamp: 2, snowmanCute: 0.6, rock: 4, birch: 4, fence: 1.5 },
   },
@@ -63,6 +67,7 @@ export const LANDS: Record<Land, LandLook> = {
     ground: { snow: '#e2f3f5', shade: '#a9cdd4', road: '#9fc0c8', roadWidth: 0, ice: 1 },
     hills: 7,
     snowfall: { amount: 0.6, fall: 1.6 },
+    storm: 0.25,
     lamps: '#ffd08a',
     props: { boat: 2.4, lighthouse: 0.45, lamp: 4, pine: 8, rock: 5, igloo: 1, fence: 1, banner: 1, gifts: 0.6 },
   },
@@ -77,6 +82,7 @@ export const LANDS: Record<Land, LandLook> = {
     ground: { snow: '#efeafa', shade: '#b3a9dc', road: '#9a90c4', roadWidth: 2.2, ice: 0 },
     hills: 46,
     snowfall: { amount: 0.5, fall: 2.6 },
+    storm: 0,
     lamps: '#ffb170',
     props: { peak: 3, crystal: 7, pine: 12, pineTall: 6, rock: 8, lamp: 2, igloo: 0.6 },
   },
@@ -91,6 +97,7 @@ export const LANDS: Record<Land, LandLook> = {
     ground: { snow: '#f0e8ee', shade: '#aea2cc', road: '#6e5a78', roadWidth: 4, ice: 0 },
     hills: 4,
     snowfall: { amount: 0.4, fall: 2 },
+    storm: 0,
     lamps: '#ffbf5a',
     props: { skyscraper: 9, lamp: 9, stall: 3, pineLit: 4, banner: 3, gifts: 2, candyCane: 2, pine: 4, snowmanCute: 1 },
   },
@@ -105,6 +112,7 @@ export const LANDS: Record<Land, LandLook> = {
     ground: { snow: '#eaf0fa', shade: '#b3c1d8', road: '#a5b3ca', roadWidth: 2.6, ice: 0 },
     hills: 18,
     snowfall: { amount: 1, fall: 5 },
+    storm: 0.8,
     lamps: '#ff9d5c',
     props: { candyCane: 6, igloo: 1.6, pine: 14, crystal: 4, lamp: 5, gifts: 1.4, banner: 1.4, rock: 3, pineLit: 1 },
   },

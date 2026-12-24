@@ -69,6 +69,13 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .combo { grid-column: 1; align-self: start; padding-top: 0.4rem; }
 .combo b { display: inline-block; font-size: 2.6rem; line-height: 1; color: var(--gold); margin-right: 0.5rem; font-style: italic; }
 .combo span { font-weight: 600; }
+/* The meeting with the giant */
+.giant { position: absolute; left: 50%; top: max(1rem, env(safe-area-inset-top)); translate: -50%; display: grid; justify-items: center; gap: 0.3rem; }
+.giant-name { font-family: var(--display); font-weight: 700; font-size: 1.5rem; line-height: 1; }
+.warmth { display: flex; gap: 3px; }
+.warmth i { width: clamp(0.75rem, 1.6vw, 1.5rem); height: 0.8rem; border-radius: 3px; background: rgb(8 16 48 / 0.6); border: 1px solid #7fc4ff; transition: background 0.3s; }
+.warmth i.on { background: linear-gradient(#ff8fa0, #ff3352); border-color: #ffc1cb; }
+.is-giant .hud-middle { visibility: hidden; }
 .powers { position: absolute; left: 50%; top: 4.6rem; translate: -50%; display: flex; gap: 0.6rem; }
 .powers span { display: flex; align-items: center; gap: 0.4rem; background: var(--glass); border: 1px solid var(--edge); border-radius: 99px; padding: 0.35rem 0.9rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .hint { position: absolute; left: 50%; bottom: max(8%, 2rem); translate: -50%; width: max-content; max-width: min(92vw, 34rem); text-align: center; font-size: 1.15rem; font-weight: 600; padding: 0.6rem 1.3rem; border-radius: 99px; background: var(--glass); border: 1px solid var(--edge); }
@@ -173,6 +180,7 @@ button.card:hover img { scale: 1.05; }
   .hud-middle { grid-column: 1 / -1; grid-row: 2; }
   .combo { grid-row: 3; }
   .powers { top: 9.5rem; }
+  .giant { top: 4.9rem; }
   .panel { padding: 1.3rem 1rem; }
   .numbers { gap: 0.3rem; }
   .numbers dt { font-size: 0.75rem; }

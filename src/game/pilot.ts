@@ -1,12 +1,15 @@
 import { clamp } from '../core/math';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from './course';
 import type { Controls, Flight } from './flight';
+import { GIANT_FLIGHT } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 
 /** Flies by itself: for the scene behind the menu and to check that every night can be finished. */
 export const autopilot = (flight: Flight): Controls => {
   const path = flight.course.guide(flight.s + flight.speed * 0.12);
   const goal = { x: path.x - flight.gust / 5.5, y: path.y };
+  const { giant } = flight;
+  if (giant && !giant.warm) goal.x = giant.x(GIANT_FLIGHT + 0.15);
   const lookAhead = flight.s + flight.speed * 0.9;
   for (const index of [0, 1]) {
     for (const hazard of flight.course.chunk(Math.floor(flight.s / 80) + index).hazards) {
@@ -29,6 +32,6 @@ export const autopilot = (flight: Flight): Controls => {
     x: 0,
     y: 0,
     goal: { x: clamp(goal.x, -HALF_WIDTH, HALF_WIDTH), y: clamp(goal.y, MIN_Y, MAX_Y) },
-    throwing: target !== null && (perfect || s >= target.s),
+    throwing: flight.aim.giant ?? (target !== null && (perfect || s >= target.s)),
   };
 };

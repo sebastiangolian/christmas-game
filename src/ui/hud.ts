@@ -1,3 +1,4 @@
+import { HEART_SIZE } from '../game/giant';
 import type { Flight, FlightEvent } from '../game/flight';
 import type { Device } from '../input';
 import { icons } from './icons';
@@ -39,6 +40,7 @@ export class Hud {
         <button type="button" class="round" data-pause aria-label="Pause">${icons.pause}</button>
       </div>
       <div class="combo" data-slot="combo"></div>
+      <div class="giant" data-slot="giant"></div>
       <div class="powers" data-slot="powers"></div>
       <div class="hint" data-slot="hint"></div>
       <button type="button" class="throw" data-throw aria-label="Throw a present">${icons.gift}</button>
@@ -71,7 +73,7 @@ export class Hud {
     this.set('score', number.format(Math.round(this.score)));
     this.set('stars', String(flight.stars));
     if (Number.isFinite(flight.night.length)) {
-      this.set('gifts', `${flight.delivered}<small>/${flight.course.targetCount}</small>`);
+      this.set('gifts', `${flight.delivered}<small>/${flight.presentCount}</small>`);
       const percent = (flight.progress * 100).toFixed(1);
       this.style('route', 'width', `${percent}%`);
       this.style('sleigh', 'left', `${percent}%`);
@@ -81,6 +83,9 @@ export class Hud {
     }
     this.element.classList.toggle('is-endless', !Number.isFinite(flight.night.length));
     this.set('combo', flight.combo > 1 ? `<b>x${flight.multiplier}</b><span>${flight.combo} in a row</span>` : '');
+    const { giant } = flight;
+    this.set('giant', giant && !giant.warm ? `<span class="giant-name">Snow Giant</span><span class="warmth" role="img" aria-label="His heart: ${giant.warmth} of ${HEART_SIZE}">${Array.from({ length: HEART_SIZE }, (_, i) => `<i class="${i < giant.warmth ? 'on' : ''}"></i>`).join('')}</span>` : '');
+    this.element.classList.toggle('is-giant', giant !== null && !giant.warm);
     const powers = [
       flight.comet > 0 ? `<span>${icons.comet}Comet ${Math.ceil(flight.comet)}</span>` : '',
       flight.magnet > 0 ? `<span>${icons.magnet}Magnet ${Math.ceil(flight.magnet)}</span>` : '',
@@ -96,6 +101,11 @@ export class Hud {
       const word = event.perfect ? 'Perfect!' : event.target.gold ? 'Golden!' : '';
       this.float(at, `${word} +${number.format(event.points)}`, event.perfect ? 'perfect' : 'good');
       this.spoken.textContent = `Delivered. ${event.combo} in a row.`;
+    } else if (event.type === 'heart') {
+      this.float(project(event.x, event.y + 16, event.s), `+${number.format(event.points)}`, 'perfect');
+    } else if (event.type === 'warm') {
+      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.36 }, 'His heart is warm!', 'perfect');
+      this.spoken.textContent = 'The heart of the Snow Giant is warm. The storm is over.';
     } else if (event.type === 'close') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
     } else if (event.type === 'wasted') {
@@ -112,6 +122,10 @@ export class Hud {
   }
 
   private hint(flight: Flight, device: Device): string {
+    const { giant } = flight;
+    if (giant && !giant.warm && giant.warmth < 2) {
+      return giant.ready && flight.rules.autoThrow ? 'Fly in front of his heart' : 'He is only lonely. Throw presents at his heart!';
+    }
     if (flight.delivered > 1 || flight.phase !== 'flying') return '';
     const hints = HINTS[device];
     if (flight.s < 75) return hints.steer;

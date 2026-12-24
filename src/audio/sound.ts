@@ -126,6 +126,19 @@ export class Sound {
       case 'snowball':
         this.tone(now, 320, 0.14, 0.18, 'sine', 620);
         break;
+      case 'giant':
+        this.thump(now, 1, 70, 28);
+        this.tone(now + 0.1, 55, 0.4, 1.8, 'sawtooth', 38);
+        this.hiss(now, 1.8, 200, 900, 0.5);
+        break;
+      case 'heart':
+        this.thump(now, 0.6, 110, 55);
+        [0, 4, 7, 12].forEach((step, i) => this.bell(now + i * 0.06, 62 + event.warmth + step, 0.26, 0.9, this.effects));
+        break;
+      case 'warm':
+        [48, 55, 60, 64, 67, 72, 76, 79, 84, 88].forEach((pitch, i) => this.bell(now + i * 0.09, pitch, 0.3, 2.4, this.effects));
+        this.hiss(now, 2.4, 4000, 300, 0.35);
+        break;
       case 'arrived':
         [60, 64, 67, 72, 76, 79, 84].forEach((pitch, i) => this.bell(now + i * 0.11, pitch, 0.3, 2, this.effects));
         break;

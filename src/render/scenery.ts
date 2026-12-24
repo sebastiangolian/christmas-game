@@ -45,7 +45,8 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
   const props: PlacedProp[] = [];
   const houses: PlacedHouse[] = [];
   const start = chunk.index * CHUNK;
-  const clear = (s: number): boolean => s < night.length - 48 || s > night.length + 120;
+  // Nothing stands on the square with the tree or on the plain of the giant.
+  const clear = (s: number): boolean => s < (night.giantAt ?? night.length) - 48 || (!night.giantAt && s > night.length + 120);
 
   // More houses climb the slopes.
   if (night.land !== 'pines' && night.land !== 'peaks') {

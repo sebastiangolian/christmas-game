@@ -270,8 +270,10 @@ export class Actors {
   private placeAim(aim: Aim, dt: number, visible: boolean): void {
     this.ring.visible = visible;
     if (!visible) return;
-    this.lock += ((aim.target ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
+    this.lock += ((aim.target || aim.giant ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
     this.ring.position.set(aim.x, aim.y + 0.35, -aim.s);
+    // In front of the giant the ring stands upright.
+    this.ring.rotation.x = aim.giant === null ? 0 : Math.PI / 2;
     this.ring.scale.setScalar(1.05 - this.lock * 0.22 + (aim.perfect ? Math.sin(shared.time.value * 20) * 0.05 : 0));
     const { uniforms } = this.ring.material;
     uniforms.uLock!.value = this.lock;

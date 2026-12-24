@@ -105,7 +105,7 @@ export class Course {
   /** Marked houses in order, at least up to the given distance. */
   targetsUpTo(s: number): readonly House[] {
     const { night, random, targetHouses } = this;
-    const last = night.length - OUTRO;
+    const last = this.openFrom - OUTRO;
     while (!this.complete && (targetHouses.at(-1)?.s ?? 0) <= s) {
       const previous = targetHouses.at(-1);
       const gap = previous ? ramp(night.gap, difficulty(night, previous.s)) * random.range(0.85, 1.15) : INTRO;
@@ -126,6 +126,11 @@ export class Course {
       targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold } });
     }
     return targetHouses;
+  }
+
+  /** From here on there are no houses and hazards: the square with the tree, or the plain of the giant. */
+  get openFrom(): number {
+    return this.night.giantAt ?? this.night.length;
   }
 
   /** Number of marked chimneys in a night that ends. */
@@ -185,12 +190,16 @@ export class Course {
     this.addHouses(chunk, start, Random.for(seed, 211, index));
     this.addStars(chunk, start, end);
     // Nothing to collect or to avoid around the tree at the end.
-    if (end > night.length - 40) {
-      const open = (thing: { s: number }) => thing.s < night.length - 60;
-      chunk.stars = chunk.stars.filter(open);
-      chunk.pickups = chunk.pickups.filter(open);
-      chunk.hazards = chunk.hazards.filter(open);
-      chunk.houses = chunk.houses.filter((house) => house.s < night.length - 40);
+    const { openFrom } = this;
+    if (end > openFrom - 60) {
+      const before = (thing: { s: number }) => thing.s < openFrom - 60;
+      // The giant's plain keeps its stars and pick-ups; they are the only help there.
+      if (!night.giantAt) {
+        chunk.stars = chunk.stars.filter(before);
+        chunk.pickups = chunk.pickups.filter(before);
+      }
+      chunk.hazards = chunk.hazards.filter(before);
+      chunk.houses = chunk.houses.filter((house) => house.s < openFrom - 40);
     }
     return chunk;
   }
