@@ -1,0 +1,27 @@
+import { defineConfig } from '@playwright/test';
+
+const port = Number(process.env.E2E_PORT ?? 4319);
+
+export default defineConfig({
+  testDir: 'e2e',
+  timeout: 90_000,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [['list']],
+  use: {
+    baseURL: `http://localhost:${port}`,
+    viewport: { width: 960, height: 540 },
+    screenshot: 'only-on-failure',
+    launchOptions: {
+      // CI has no GPU: WebGL runs on the software renderer there.
+      args: process.env.CI
+        ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+        : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
+    },
+  },
+  webServer: {
+    command: `npx vite preview --port ${port} --strictPort`,
+    port,
+    reuseExistingServer: false,
+  },
+});
