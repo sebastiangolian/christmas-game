@@ -4,6 +4,7 @@ import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night } from './nights';
 
+/** The longest step. Shorter ones give the same flight. */
 export const STEP = 1 / 60;
 
 const SIDE_SPEED = 19;
@@ -100,7 +101,7 @@ export type FlightEvent =
 
 export type Phase = 'flying' | 'arrived' | 'lost';
 
-/** One flight over one night. Advances in fixed steps and reports what happened as events. */
+/** One flight over one night. Advances in small steps and reports what happened as events. */
 export class Flight {
   readonly course: Course;
   phase: Phase = 'flying';

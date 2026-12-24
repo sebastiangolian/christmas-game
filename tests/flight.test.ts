@@ -122,6 +122,28 @@ describe('a careful pilot', () => {
     }
   });
 
+  it.each([75, 120, 144, 240])('has the same chances on a display with %i Hz', (hertz) => {
+    for (const night of NIGHTS) {
+      const flight = new Flight(night, night.seed);
+      fly(flight, autopilot, 200, 1 / hertz);
+      expect(flight.phase, night.name).toBe('arrived');
+      expect(rate(flight).rating, night.name).toBe(3);
+    }
+  });
+
+  it('flies the same way in short and in long steps', () => {
+    const path = (step: number): number[] => {
+      const flight = new Flight(calm, 1);
+      fly(flight, (f) => ({ ...still, x: Math.sin(f.time * 2), y: Math.cos(f.time * 3) }), 10, step);
+      return [flight.x, flight.y, flight.s / 10];
+    };
+    const [x, y, s] = path(1 / 60) as [number, number, number];
+    const fine = path(1 / 240) as [number, number, number];
+    expect(Math.abs(fine[0] - x)).toBeLessThan(0.25);
+    expect(Math.abs(fine[1] - y)).toBeLessThan(0.25);
+    expect(Math.abs(fine[2] - s)).toBeLessThan(0.15);
+  });
+
   it('gets far into Endless Night', () => {
     const flight = new Flight(ENDLESS, 5);
     fly(flight, autopilot, 240);
