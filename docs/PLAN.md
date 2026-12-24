@@ -65,7 +65,7 @@ played by a small music-box and bell synthesiser, plus effects. Music and effect
 
 ```
 src/core     random numbers, maths                         no DOM, no Three.js
-src/game     rules: world generation, flight, scoring      no DOM, no Three.js, fixed 60 Hz step
+src/game     rules: world generation, flight, scoring      no DOM, no Three.js, small time steps
 src/render   Three.js scene that reads the game state
 src/audio    synthesiser and songs
 src/ui       menus and HUD in HTML and CSS

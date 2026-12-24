@@ -46,8 +46,8 @@ are taken by the game itself.
 | `tests` | Unit tests of the rules |
 | `e2e` | Browser tests |
 
-The rules run in fixed steps of 1/60 second and give the same result for the same input. That lets
-the tests fly: an autopilot has to earn three stars on every night, and simulated players of
+The rules advance in small steps, do not depend on the display and give the same result for the same
+input. That lets the tests fly: an autopilot has to earn three stars on every night, and simulated players of
 different skill (`tests/human.ts`) check that children, beginners and regular players each get the
 difficulty they should.
 

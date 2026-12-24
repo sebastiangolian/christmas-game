@@ -37,7 +37,6 @@ export class Game {
   private awake: WakeLockSentinel | null = null;
   private time = 0;
   private last = 0;
-  private rest = 0;
   private wait = 0;
 
   constructor(
@@ -261,8 +260,10 @@ export class Game {
     this.last = now;
     if (this.state !== 'paused') {
       this.time += dt;
-      this.rest += dt;
-      for (; this.rest >= STEP; this.rest -= STEP) this.step(STEP);
+      // The rules follow the display exactly. Fixed steps would sometimes give a frame two of them and
+      // sometimes none, which shows as trembling, most of all on displays with 120 or 144 Hz.
+      const steps = Math.max(1, Math.ceil(dt / STEP - 0.05));
+      for (let i = 0; i < steps; i++) this.step(dt / steps);
     }
     const playing = this.state === 'flying' || this.state === 'paused';
     this.stage.render(this.time, this.state === 'paused' ? 0 : dt, playing);
