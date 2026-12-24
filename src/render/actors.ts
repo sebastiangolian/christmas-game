@@ -5,7 +5,7 @@ import { crossing, type Aim, type Flight } from '../game/flight';
 import { hazardPosition } from '../game/hazards';
 import type { HazardKind } from '../game/nights';
 import { Builder } from './builder';
-import { BEND_GLSL, shared, solidMaterial } from './materials';
+import { BEND_GLSL, shared, solidMaterial, plainMaterial } from './materials';
 import { buildHazard } from './models/hazards';
 import { star, wreathRing } from './models/props';
 import { buildPresent } from './models/sleigh';
@@ -198,7 +198,7 @@ export class Actors {
     this.presents = PAPERS.map(([paper, ribbon]) => new Pool(mesh(buildPresent(paper, ribbon), this.material), this.group));
 const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow: 0.25 }, 14).build().geometry;
     // A dark outline, because white snow flies over white snow.
-    const outline = new THREE.MeshBasicMaterial({ color: '#0d1838', side: THREE.BackSide, fog: false });
+    const outline = plainMaterial('#0d1838', THREE.BackSide);
     this.snowballs = new Pool(() => {
       const ball = new THREE.Group();
       const shell = new THREE.Mesh(ballShape, outline);
