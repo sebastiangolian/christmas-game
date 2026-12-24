@@ -49,10 +49,11 @@ export class Sound {
   private volume: { music: Volume; effects: Volume } = { music: 3, effects: 3 };
   private hushed = false;
 
-  /** Call from a click or key press. */
+  /** Call from a click, a key or a button of a gamepad. */
   unlock(): void {
     if (!this.context) this.build();
-    if (this.context!.state === 'suspended' && !document.hidden) void this.context!.resume();
+    // After a phone call an iPhone says "interrupted".
+    if (this.context!.state !== 'running' && !document.hidden) void this.context!.resume();
   }
 
   set(music: Volume, effects: Volume): void {

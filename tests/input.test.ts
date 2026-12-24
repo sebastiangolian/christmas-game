@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HALF_WIDTH } from '../src/game/course';
+import { Input } from '../src/input';
+
+type Handler = (event: unknown) => void;
+
+const setup = () => {
+  const page: Record<string, Handler> = {};
+  const scene: Record<string, Handler> = {};
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), addEventListener: (type: string, handler: Handler) => (page[type] = handler) });
+  vi.stubGlobal('HTMLInputElement', class {});
+  const surface = { dataset: { active: 'true' }, clientWidth: 390, clientHeight: 844, addEventListener: (type: string, handler: Handler) => (scene[type] = handler), setPointerCapture: () => undefined };
+  const onPause = vi.fn();
+  const input = new Input(surface as unknown as HTMLElement, () => ({ x: 0, y: 14 }), onPause);
+  const finger = (type: 'down' | 'move' | 'up', pointerId: number, clientX: number, timeStamp: number) =>
+    scene[`pointer${type}`]!({ pointerType: 'touch', pointerId, clientX, clientY: 400, timeStamp });
+  const key = (type: 'down' | 'up', code: string, more = {}) =>
+    page[`key${type}`]!({ code, target: {}, preventDefault: () => undefined, metaKey: false, ctrlKey: false, altKey: false, repeat: false, ...more });
+  return { input, finger, key, onPause };
+};
+
+const pad = (over: { axes?: number[]; button?: number } = {}) => ({
+  connected: true, axes: over.axes ?? [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === over.button })),
+});
+const plugIn = (...pads: unknown[]) => vi.stubGlobal('navigator', { getGamepads: () => pads });
+
+beforeEach(() => plugIn());
+
+describe('fingers', () => {
+  it('hand the steering over to the one that stays', () => {
+    const { input, finger } = setup();
+    finger('down', 1, 200, 0);
+    finger('move', 1, 230, 300);
+    finger('down', 2, 100, 400);
+    expect(input.read().throwing).toBe(true);
+    finger('up', 1, 230, 500);
+    finger('move', 2, 100, 600);
+    finger('move', 2, 150, 700);
+    expect(input.read().goal!.x).toBeGreaterThan(4);
+    finger('up', 2, 150, 710);
+    expect(input.read().throwing).toBe(false);
+  });
+
+  it('turn back at once after going past the edge', () => {
+    const { input, finger } = setup();
+    finger('down', 1, 100, 0);
+    finger('move', 1, 300, 300);
+    expect(input.read().goal!.x).toBe(HALF_WIDTH);
+    finger('move', 1, 260, 400);
+    expect(input.read().goal!.x).toBeLessThan(HALF_WIDTH - 4);
+  });
+
+  it('go on steering when they stayed down during a pause', () => {
+    const { input, finger } = setup();
+    finger('down', 1, 100, 0);
+    input.reset();
+    finger('move', 1, 100, 300);
+    finger('move', 1, 150, 350);
+    expect(input.read().goal!.x).toBeGreaterThan(4);
+  });
+});
+
+describe('keys', () => {
+  it('are let go together with Cmd, because a Mac keeps quiet about them', () => {
+    const { input, key } = setup();
+    key('down', 'ArrowLeft');
+    expect(input.read().x).toBe(-1);
+    key('down', 'MetaLeft', { metaKey: true });
+    key('up', 'MetaLeft');
+    expect(input.read().x).toBe(0);
+  });
+
+  it('leave Ctrl+P to the browser', () => {
+    const { key, onPause } = setup();
+    key('down', 'KeyP', { ctrlKey: true });
+    key('down', 'KeyP', { metaKey: true });
+    expect(onPause).not.toHaveBeenCalled();
+    key('down', 'KeyP');
+    expect(onPause).toHaveBeenCalledOnce();
+  });
+});
+
+describe('gamepads', () => {
+  it('listens to the one that is used, not to the first one', () => {
+    const { input } = setup();
+    plugIn(pad(), null, pad({ axes: [1, 0] }));
+    expect(input.read().x).toBe(1);
+    plugIn(pad({ axes: [-1, 0] }), null, pad({ button: 0 }));
+    expect(input.read().throwing).toBe(true);
+    // Its button is up again; it stays the one in the hands.
+    plugIn(pad({ axes: [-1, 0] }), null, pad({ axes: [0.5, 0] }));
+    expect(input.read().x).toBe(0.5);
+    plugIn(pad({ axes: [-1, 0] }));
+    expect(input.read().x).toBe(-1);
+  });
+});

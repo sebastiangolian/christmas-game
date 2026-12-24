@@ -1,3 +1,5 @@
+import { activePad } from './pads';
+
 /** Moves the focus to the nearest button in a direction, for arrow keys and gamepads. */
 export const moveFocus = (root: HTMLElement, dx: number, dy: number): void => {
   const buttons = [...root.querySelectorAll<HTMLElement>('button, input')];
@@ -36,7 +38,7 @@ export class PadMenu {
 
   read(): { move: readonly [number, number] | null; press: boolean; back: boolean; start: boolean } {
     const nothing = { move: null, press: false, back: false, start: false };
-    const pad = navigator.getGamepads?.().find((item) => item?.connected);
+    const pad = activePad();
     if (!pad) return nothing;
     const down = (index: number): boolean => pad.buttons[index]?.pressed ?? false;
     const [x = 0, y = 0] = pad.axes;

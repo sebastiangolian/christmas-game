@@ -1,6 +1,7 @@
 import { clamp } from './core/math';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from './game/course';
 import type { Controls } from './game/flight';
+import { activePad } from './pads';
 
 const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'throw'> = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -29,7 +30,7 @@ export class Input {
     private readonly onPause: () => void,
   ) {
     window.addEventListener('keydown', this.onKeyDown);
-    window.addEventListener('keyup', (event) => this.held.delete(event.code));
+    window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', () => this.held.clear());
     surface.addEventListener('pointerdown', this.onDown);
     surface.addEventListener('pointermove', this.onMove);
@@ -67,12 +68,14 @@ export class Input {
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     // Letters in a text field are letters.
     if (event.target instanceof HTMLInputElement && event.code !== 'Escape') return;
+    // Together with Ctrl or Cmd the keys belong to the browser.
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.code === 'Escape' || event.code === 'KeyP') {
       if (!event.repeat) this.onPause();
       return;
     }
     const action = KEYS[event.code];
-    if (!action || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!action) return;
     // Menus keep the usual meaning of the keys.
     if (this.surface.dataset.active !== 'true') return;
     event.preventDefault();
@@ -82,6 +85,12 @@ export class Input {
     } else {
       this.held.add(event.code);
     }
+  };
+
+  private readonly onKeyUp = ({ code }: KeyboardEvent): void => {
+    this.held.delete(code);
+    // A Mac does not tell about keys that are let go while Cmd is down. Those still held repeat soon.
+    if (code.startsWith('Meta')) this.held.clear();
   };
 
   private readonly onDown = (event: PointerEvent): void => {
@@ -97,8 +106,13 @@ export class Input {
       return;
     }
     this.surface.setPointerCapture(event.pointerId);
-    this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: { ...this.position() }, at: event.timeStamp, moved: 0 };
+    this.startDrag(event, event.timeStamp);
   };
+
+  private startDrag(event: PointerEvent, at: number): void {
+    const { x, y } = this.position();
+    this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: { x, y }, at, moved: 0 };
+  }
 
   private readonly onMove = (event: PointerEvent): void => {
     const { clientWidth: width, clientHeight: height } = this.surface;
@@ -113,17 +127,23 @@ export class Input {
       };
       return;
     }
-    const { drag } = this;
-    if (!drag || drag.id !== event.pointerId) return;
+    // The steering finger has left and another one is still there, or the finger was down all through a pause.
+    // A pen in the air moves too, but presses nothing.
+    if (!this.drag && event.buttons === 0) return;
+    if (!this.drag) this.startDrag(event, -Infinity);
+    const drag = this.drag!;
+    if (drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
     // About a third of the short side of the screen crosses the valley.
     const reach = (HALF_WIDTH * 2) / (Math.min(width, height) * 0.62);
-    this.goal = {
-      x: clamp(drag.from.x + dx * reach, -HALF_WIDTH, HALF_WIDTH),
-      y: clamp(drag.from.y - dy * reach * 0.75, MIN_Y, MAX_Y),
-    };
+    const x = drag.from.x + dx * reach;
+    const y = drag.from.y - dy * reach * 0.75;
+    this.goal = { x: clamp(x, -HALF_WIDTH, HALF_WIDTH), y: clamp(y, MIN_Y, MAX_Y) };
+    // A finger that went too far has nothing to take back: the way back counts at once.
+    drag.from.x += this.goal.x - x;
+    drag.from.y += this.goal.y - y;
   };
 
   private readonly onUp = (event: PointerEvent): void => {
@@ -134,7 +154,7 @@ export class Input {
   };
 
   private readPad(): { x: number; y: number; throwing: boolean } {
-    const pad = navigator.getGamepads?.().find((item) => item?.connected);
+    const pad = activePad();
     if (!pad) return { x: 0, y: 0, throwing: false };
     const stick = (value = 0): number => (Math.abs(value) < 0.18 ? 0 : value);
     const pressed = (index: number): boolean => pad.buttons[index]?.pressed ?? false;
