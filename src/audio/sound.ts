@@ -27,6 +27,7 @@ export class Sound {
   private room!: ConvolverNode;
   private noise!: AudioBuffer;
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
+  private howl!: { gain: GainNode; filter: BiquadFilterNode };
   private playing: Playing | null = null;
   private wanted: { song: Song; tempo: number } | null = null;
   private timer = 0;
@@ -71,13 +72,16 @@ export class Sound {
     else void this.context.resume();
   }
 
-  /** Air around the sleigh; louder when it is fast or the wind blows. */
-  air(speed: number, gust: number): void {
+  /** Air around the sleigh; louder when it is fast or the wind blows. A `storm` (0 to 1) howls up and down. */
+  air(speed: number, gust: number, storm = 0): void {
     if (!this.context) return;
     const now = this.context.currentTime;
     const force = Math.min(1, speed / 50 + Math.abs(gust) / 8);
     this.wind.gain.gain.setTargetAtTime(force * 0.11, now, 0.2);
     this.wind.filter.frequency.setTargetAtTime(280 + force * 900 + Math.abs(gust) * 90, now, 0.2);
+    const howl = 0.5 + 0.3 * Math.sin(now * 0.9) + 0.2 * Math.sin(now * 2.3 + 1);
+    this.howl.gain.gain.setTargetAtTime(storm * (0.05 + howl * 0.13), now, 0.3);
+    this.howl.filter.frequency.setTargetAtTime(330 + howl * 420, now, 0.3);
   }
 
   react(event: FlightEvent): void {
@@ -179,9 +183,15 @@ export class Sound {
     const master = context.createDynamicsCompressor();
     master.threshold.value = -14;
     master.ratio.value = 5;
-    master.connect(context.destination);
+    // The compressor lifts sudden notes above full scale. This curve bends them back instead of cutting them.
+    const half = context.createGain();
+    half.gain.value = 0.5;
+    const limit = context.createWaveShaper();
+    limit.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2));
+    master.connect(half).connect(limit).connect(context.destination);
     this.music = context.createGain();
     this.effects = context.createGain();
+    this.music.gain.value = this.effects.gain.value = 0;
     this.music.connect(master);
     this.effects.connect(master);
     this.noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
@@ -201,23 +211,30 @@ export class Sound {
     this.effects.connect(this.room);
     this.room.connect(wet).connect(master);
 
-    const wind = context.createBufferSource();
-    wind.buffer = this.noise;
-    wind.loop = true;
-    const filter = context.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 0.7;
-    const gain = context.createGain();
-    gain.gain.value = 0;
-    wind.connect(filter).connect(gain).connect(this.effects);
-    wind.start();
-    this.wind = { gain, filter };
+    this.wind = this.blow(context, 0.7);
+    // A narrow band of the same noise whistles like wind around a chimney.
+    this.howl = this.blow(context, 9);
 
     this.set(this.musicOn, this.effectsOn);
     this.music.gain.value = this.musicOn ? 0.5 : 0;
     this.effects.gain.value = this.effectsOn ? 0.75 : 0;
     if (this.wanted) this.play(this.wanted.song, this.wanted.tempo);
     this.timer = window.setInterval(() => this.schedule(), 60);
+  }
+
+  /** Endless noise through a filter; silent until its gain goes up. */
+  private blow(context: AudioContext, narrow: number): { gain: GainNode; filter: BiquadFilterNode } {
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = narrow;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(this.effects);
+    source.start();
+    return { gain, filter };
   }
 
   dispose(): void {
@@ -233,7 +250,8 @@ export class Sound {
     const beat = 60 / song.tempo;
     // After a long break start from here instead of playing everything that was missed.
     const due = playing.origin + playing.next * 0.5 * beat;
-    if (due < context.currentTime - 0.3) playing.origin += context.currentTime - due + 0.05;
+    // After a busy moment the song goes on a little later. Late notes would all sound at once.
+    if (due < context.currentTime) playing.origin += context.currentTime - due + 0.02;
     while (playing.origin + playing.next * 0.5 * beat < context.currentTime + 0.25) {
       const position = playing.next * 0.5;
       const at = playing.origin + position * beat;
