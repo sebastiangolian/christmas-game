@@ -1,0 +1,98 @@
+# Starlight Sleigh: game plan
+
+## The game in one paragraph
+
+It is Christmas Eve and dawn is close. You fly Santa's sleigh over snowy villages, line up with
+glowing chimneys and toss presents into them. Each night is a flight of about 90 seconds through a
+new land. At the end the whole valley watches its Christmas tree light up, and how much of it
+lights up depends on how many presents you delivered.
+
+## What makes it fun
+
+1. **A throw you can feel.** A target ring on the ground shows where a present thrown now would
+   land. Ring over chimney, throw, wait a second, and the house lights up. Delivering in a row
+   raises a combo.
+2. **Always something to steer for.** Trails of stars lead from one chimney to the next and pull
+   you through the risky line between clouds, balloons and church towers.
+3. **A picture worth looking at.** A curved little planet, aurora, warm windows, snow in the
+   moonlight. The reward for playing well is visual: lights, fireworks and a bigger tree.
+4. **Short.** One night takes less than two minutes and a retry takes one key.
+
+## Rules
+
+| Thing | Rule |
+|---|---|
+| Flight | The sleigh flies forward by itself. The player steers left, right, up and down |
+| Present | Flies forward and falls. In a marked chimney: delivered. Dead centre: "Perfect" bonus |
+| Combo | Every 3 deliveries in a row raise the multiplier, up to x5. A miss or a hit resets it |
+| Hearts | Three. A hit costs one, then the sleigh blinks and is safe for a moment |
+| Rating | 1, 2 or 3 stars for 50, 75 and 90 percent of the marked chimneys |
+| Progress | One star opens the next night |
+
+Pick-ups: star (points), cocoa (one heart), magnet (pulls stars in), comet (speed, no damage).
+Hazards: grumpy snow clouds, hot-air balloons, tall pines, church towers, snowmen with snowballs.
+
+## The journey
+
+| Night | Land | Look | New idea |
+|---|---|---|---|
+| 1 | Snowy Hollow | Deep blue, big moon | Steering, throwing |
+| 2 | Whispering Pines | Green aurora, forest | Trees as obstacles, snowmen |
+| 3 | Frozen Harbour | Teal fog, ice, lighthouse | Balloons, low visibility |
+| 4 | Crystal Peaks | Violet, ice arches | Narrow passages, wind |
+| 5 | Lantern City | Warm towers, neon | Dense targets at different heights |
+| 6 | The Great Blizzard | Storm, then dawn | Finale: warm the heart of the Snow Giant |
+
+After the journey: Endless Night (survive as long as you can) and Santa's workshop, where stars
+unlock new sleighs.
+
+## Look
+
+- Stylised 3D with soft shapes, thick snow on everything, cold night against warm windows.
+- All art is made in code: geometry from primitives, sky and aurora from shaders, icons from SVG.
+  No downloads means no licences to track and a game of well under 1 MB.
+- The world bends down towards the horizon, so houses rise over the edge of a small planet.
+- Three quality levels. The game measures its frame rate and lowers the level by itself.
+
+## Sound
+
+Web Audio only. Old carols in the public domain (Jingle Bells, Deck the Halls, Silent Night...)
+played by a small music-box and bell synthesiser, plus effects. Music and effects can be muted.
+
+## Architecture
+
+```
+src/core     random numbers, maths                         no DOM, no Three.js
+src/game     rules: world generation, flight, scoring      no DOM, no Three.js, fixed 60 Hz step
+src/render   Three.js scene that reads the game state
+src/audio    synthesiser and songs
+src/ui       menus and HUD in HTML and CSS
+src/main.ts  wires them together
+```
+
+The rules never touch the screen. They run in unit tests at full speed, so a test can fly a whole
+night with a scripted pilot and check that every night can be finished.
+
+## Steps
+
+Each step is one pull request that leaves the game working. Every merge to `main` is published to
+GitHub Pages.
+
+1. Plan, tooling, CI, publishing
+2. Rules: world generation, flight, presents, scoring
+3. First playable night: scene, sleigh, HUD, menus
+4. Music and sound effects
+5. Effects: glow, stardust, fireworks, the tree that lights up, quality levels
+6. Pick-ups and moving hazards
+7. The journey: lands 2 to 5, map, saved progress
+8. The Great Blizzard
+9. Endless Night and the workshop
+10. Phones, gamepads, accessibility, offline play
+11. Balance pass with a scripted pilot, README with pictures
+
+## Done means
+
+- 60 frames per second on a laptop, 30 on a mid-range phone.
+- Playable with a keyboard, a mouse, a finger or a gamepad.
+- A child can finish night 1; night 6 takes an adult a few tries.
+- Reduced-motion setting respected, no information given by colour alone.
