@@ -2,7 +2,7 @@ import { noise1, smoothstep } from '../core/math';
 import { CHUNK } from '../game/course';
 import { landAt, type Land, type Night } from '../game/nights';
 
-const WITH_TRAIN: ReadonlySet<Land> = new Set(['hollow', 'pines', 'city', 'peaks']);
+const WITH_TRAIN: ReadonlySet<Land> = new Set(['hollow', 'pines', 'city', 'peaks', 'pole']);
 
 /** The railway goes into a tunnel shortly before the square with the tree. */
 export const trackEnd = (night: Night): number => Math.floor((night.length - 60) / CHUNK) * CHUNK;

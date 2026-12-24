@@ -48,6 +48,14 @@ export class Giant {
     this.random = Random.for(seed, 666);
   }
 
+  /** After the storm: his heart is warm and he waves. */
+  static friend(): Giant {
+    const giant = new Giant(1);
+    giant.warmth = HEART_SIZE;
+    giant.since = 60;
+    return giant;
+  }
+
   get warm(): boolean {
     return this.warmth >= HEART_SIZE;
   }

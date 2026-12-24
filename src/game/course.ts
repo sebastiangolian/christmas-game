@@ -71,7 +71,7 @@ export interface Chunk {
 }
 
 /** Hazards that touch no ground. */
-const FLOATING: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'thunder', 'geese']);
+const FLOATING: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'thunder', 'geese', 'plane']);
 
 /** How far before a chimney a present has to leave the sleigh, at cruising speed and medium height. */
 const throwLead = (night: Night, s: number): number => (ramp(night.speed, difficulty(night, s)) + 14) * 0.76;
@@ -273,6 +273,7 @@ export class Course {
       if (kind === 'lollipop') hazard.y = random.range(13, 19);
       // High enough to fly under it between two flashes.
       if (kind === 'thunder') hazard.y = random.range(17.5, 20.5);
+      if (kind === 'plane') hazard.y = clamp(path.y + random.range(-2, 3), 12.5, 20);
       if (kind === 'geese') hazard.y = clamp(path.y + random.range(-2.5, 2.5), 11, 21);
       // A trunk or a tower must not stand in a marked house or in front of its chimney.
       const nearTarget = chunk.houses.some(

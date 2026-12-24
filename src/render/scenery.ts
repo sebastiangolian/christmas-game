@@ -49,8 +49,8 @@ export const groundHeight = (x: number, s: number, night: Night): number => {
 };
 
 /** Low things may stand under the flight path, between the rows of houses. */
-const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch', 'carousel', 'gumdrop', 'cookie', 'gingerMan', 'donut']);
-const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel', 'iceCream']);
+const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch', 'carousel', 'gumdrop', 'cookie', 'gingerMan', 'donut', 'teddy', 'blocks', 'bauble', 'elves', 'penguins']);
+const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel', 'iceCream', 'workshop', 'northPole']);
 
 /** Decorations of one part of the valley. They never influence the rules. */
 export const decorate = (night: Night, seed: number, chunk: Chunk): { props: PlacedProp[]; houses: PlacedHouse[] } => {
@@ -108,6 +108,19 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
         x = side * random.range(36, 56);
         turn = -side * 0.35;
         scale = 1;
+      } else if (kind === 'nutcracker') {
+        // Guards stand on both sides of the red carpet.
+        x = (i % 2 ? 1 : -1) * 4.8;
+        s = start + Math.round((((i >> 1) + 0.5) * CHUNK) / Math.ceil(count / 2) / ROW) * ROW;
+        turn = (i % 2 ? -1 : 1) * 0.5;
+        scale = 1;
+        if (chunk.hazards.some((hazard) => Math.abs(hazard.s - s) < 4 && Math.abs(hazard.x - x) < 5)) continue;
+      } else if (kind === 'workshop') {
+        x = side * random.range(38, 54);
+        turn = -side * 0.35;
+        scale = 1.1;
+      } else if (kind === 'northPole') {
+        x = side * random.range(26, 40);
       } else if (kind === 'cloudPuff') {
         x = side * random.next() * 88;
         scale *= 1 + Math.abs(x) * 0.012;
@@ -153,7 +166,7 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       if (!clear(s) && Math.abs(x) < 34 && kind !== 'cloudPuff') continue;
       if (inHill(x, s)) continue;
       if (hasTrack(night, start) && Math.abs(x - trackX(s)) < (BIG.has(kind) ? 9 : 4.2)) continue;
-      const near = BIG.has(kind) ? (kind === 'ferrisWheel' ? 12 : 7) : 4.6;
+      const near = BIG.has(kind) ? (kind === 'ferrisWheel' || kind === 'workshop' ? 12 : 7) : 4.6;
       if (kind !== 'cloudPuff' && houses.some((house) => Math.abs(house.s - s) < near && Math.abs(house.x - x) < near + 0.6)) continue;
       props.push({ kind, variant, x, s, turn, scale });
     }

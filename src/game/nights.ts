@@ -1,7 +1,7 @@
 import type { HouseKind } from './houses';
 
-export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy' | 'clouds';
-export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese';
+export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy' | 'clouds' | 'pole';
+export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese' | 'jack' | 'plane';
 
 /** A value that changes from the start of a night to its end. */
 export type Ramp = readonly [start: number, end: number];
@@ -30,6 +30,8 @@ export interface Night {
   houses: Partial<Record<HouseKind, number>>;
   /** The Snow Giant waits after this many metres. The night ends when his heart is warm. */
   giantAt?: number;
+  /** Headline after a night that ends a part of the story. */
+  ending?: string;
   /** Strength of side gusts, metres per second. */
   wind: number;
 }
@@ -118,6 +120,7 @@ export const NIGHTS: readonly Night[] = [
     hint: 'Somebody enormous is lonely.',
     length: 2300,
     giantAt: 1640,
+    ending: 'Christmas morning',
     speed: [26, 30],
     gap: [60, 44],
     hazardGap: [62, 36],
@@ -156,6 +159,22 @@ export const NIGHTS: readonly Night[] = [
     hazards: { thunder: 4, geese: 2, balloon: 3, cloud: 1 },
     houses: { cottage: 3, townhouse: 2, lodge: 1, cabin: 1 },
     wind: 2,
+  },
+  {
+    id: 'pole',
+    name: 'The North Pole',
+    seed: 3,
+    land: 'pole',
+    hint: 'Home at last. The toys are out to play.',
+    length: 2600,
+    ending: 'Home for Christmas',
+    speed: [27, 31],
+    gap: [58, 41],
+    hazardGap: [62, 35],
+    daring: 2.2,
+    hazards: { jack: 4, plane: 3, pine: 2, snowman: 1 },
+    houses: { elfhouse: 4, giftbox: 3 },
+    wind: 1,
   },
 ];
 

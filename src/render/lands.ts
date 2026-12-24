@@ -4,10 +4,11 @@ import type { Land } from '../game/nights';
 import type { GroundLook } from './materials';
 import type { CloudKind } from './models/clouds';
 import type { SweetKind } from './models/sweets';
+import type { ToyKind } from './models/toys';
 
 /** Decorations next to the flight path and how many of them stand in 80 metres. */
 export type PropKind =
-  | SweetKind | CloudKind
+  | SweetKind | CloudKind | ToyKind
   | 'pine' | 'pineTall' | 'pineLit' | 'birch' | 'lamp' | 'snowmanCute' | 'fence' | 'gifts' | 'candyCane'
   | 'rock' | 'crystal' | 'boat' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner'
   | 'people' | 'skaters' | 'carousel' | 'ferrisWheel' | 'windmill';
@@ -163,6 +164,22 @@ export const LANDS: Record<Land, LandLook> = {
     lamps: '#ffc46b',
     beam: '#ff5a78',
     props: { cloudPuff: 15, isle: 4, castle: 0.6, rainbow: 0.55, airship: 0.7 },
+  },
+  pole: {
+    sky: { zenith: '#050a2a', middle: '#1b2470', horizon: '#6a4fc0' },
+    fog: { color: '#33449c', near: 65, far: 300 },
+    moon: { color: '#eaf0ff', intensity: 1.65, size: 0.85, sun: 0 },
+    ambient: { sky: '#9cb8ff', ground: '#37386c', intensity: 0.6 },
+    aurora: { strength: 1.35, low: '#4dffb0', high: '#ff5fd0' },
+    mountains: { near: '#262a6c', far: '#33449c', height: 0.13 },
+    rim: '#a8b8ff',
+    ground: { snow: '#eef4ff', shade: '#b0c2f2', road: '#c81f34', roadWidth: 3.6, ice: 0, cake: 0 },
+    hills: 14,
+    snowfall: { amount: 0.55, fall: 1.9, side: 0.6, sugar: 0 },
+    storm: 0,
+    lamps: '#ffb45e',
+    beam: '#ff5a78',
+    props: { nutcracker: 5, workshop: 1.7, northPole: 0.45, teddy: 1.8, blocks: 2.2, bauble: 2.4, elves: 3.2, penguins: 1.8, pine: 13, pineLit: 3, candyCane: 3, gifts: 2.4, lamp: 3, carousel: 0.25 },
   },
 };
 

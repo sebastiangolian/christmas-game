@@ -125,6 +125,17 @@ const angels: Song = {
   chords: 'F F C F F F C F F Gm F C F C F Gm F C F C F',
 };
 
+const comeAllYe: Song = {
+  title: 'O Come, All Ye Faithful (J. F. Wade, 1743)',
+  tempo: 160,
+  meter: 4,
+  melody: `
+    -:3 G4 | G4:2 D4 G4 | A4:2 D4:2 | B4 A4 B4 C5 | B4:2 A4 G4 | G4:2 F#4 E4 | F#4 G4 A4 B4 | F#4:2 E4:1.5 D4:.5 | D4:4 |
+    D5:2 C5 B4 | C5:2 B4:2 | A4 B4 G4 A4 | F#4:1.5 E4:.5 D4 G4 | G4 F#4 G4 A4 | G4:2 D4 B4 | B4 A4 B4 C5 | B4:2 A4 B4 |
+    C5 B4 A4 G4 | F#4:2 G4 C5 | B4:2 A4:1.5 G4:.5 | G4:4`,
+  chords: 'G G D G G Em D A D G C D D G G G G Am D D G',
+};
+
 export const SONGS: Record<Land, Song> = {
   hollow: jingleBells,
   pines: christmasTree,
@@ -134,6 +145,7 @@ export const SONGS: Record<Land, Song> = {
   blizzard: godRestYe,
   candy: sugarPlum,
   clouds: angels,
+  pole: comeAllYe,
 };
 
 export interface Note {

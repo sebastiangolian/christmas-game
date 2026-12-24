@@ -4,6 +4,7 @@ import type { Flight, FlightEvent } from '../game/flight';
 import { Actors, partyColors } from './actors';
 import { Finale, TREE_AHEAD } from './finale';
 import { GiantView } from './giantView';
+import { Giant } from '../game/giant';
 import { landAt } from '../game/nights';
 import { landBetween, type LandLook } from './lands';
 import { shared } from './materials';
@@ -72,6 +73,7 @@ export class Stage {
   private flight: Flight | null = null;
   private finale: Finale | null = null;
   private giant: GiantView | null = null;
+  private readonly friend = Giant.friend();
   private train: Train | null = null;
   private landKey = '';
   private landLook: LandLook | null = null;
@@ -161,7 +163,7 @@ export class Stage {
     this.finale?.dispose();
     this.finale = null;
     if (Number.isFinite(flight.night.length)) {
-      this.finale = new Finale(this.treeGlow, flight.night.land === 'clouds');
+      this.finale = new Finale(this.treeGlow, flight.night.land);
       this.scene.add(this.finale.group);
     }
     this.train?.dispose();
@@ -169,7 +171,7 @@ export class Stage {
     if (this.train) this.scene.add(this.train.group);
     this.giant?.dispose();
     this.giant = null;
-    if (flight.night.giantAt) {
+    if (flight.night.giantAt || flight.night.land === 'pole') {
       this.giant = new GiantView(this.heartGlow);
       this.giant.group.visible = false;
       this.scene.add(this.giant.group);
@@ -232,6 +234,12 @@ export class Stage {
 
   private meetGiant(flight: Flight, land: LandLook, time: number, dt: number): void {
     const { giant } = flight;
+    if (this.giant && !giant && !flight.night.giantAt) {
+      // The friend from the storm has walked ahead and waits at Santa's home.
+      this.giant.group.visible = flight.finish - flight.s < 330;
+      if (this.giant.group.visible) this.giant.update(this.friend, flight.s, { x: -27, z: -flight.finish - TREE_AHEAD - 8 }, time, dt);
+      return;
+    }
     if (!giant || !this.giant) return;
     this.giant.group.visible = true;
     this.giant.update(giant, flight.s, { x: -27, z: -flight.finish - TREE_AHEAD - 8 }, time, dt);

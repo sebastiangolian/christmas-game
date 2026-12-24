@@ -4,6 +4,7 @@ import { Builder, type Model } from '../builder';
 import type { LandLook, PropKind } from '../lands';
 import { CLOUDS } from './clouds';
 import { SWEETS } from './sweets';
+import { TOYS } from './toys';
 
 const FAIRY = ['#ff4b4b', '#ffd34d', '#58e07c', '#5aa8ff', '#ff7ae0'];
 const SNOW: [string, string] = ['#c9d9ff', '#ffffff'];
@@ -131,6 +132,7 @@ type Make = (b: Builder, random: Random, land: LandLook) => void;
 const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
   ...SWEETS,
   ...CLOUDS,
+  ...TOYS,
   pine: { variants: 3, make: (b, r) => fir(b, r.range(5.5, 8), r.range(3.6, 4.6), 5, ['#123c33', '#2f7658']) },
   pineTall: { variants: 3, make: (b, r) => fir(b, r.range(10, 13.5), r.range(4.6, 5.6), 7, ['#0e332f', '#28694f']) },
   pineLit: {

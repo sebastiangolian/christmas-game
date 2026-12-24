@@ -199,7 +199,16 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
 .swatch { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--dust), transparent 45%), linear-gradient(135deg, var(--body) 45%, var(--dark)); border: 3px solid var(--trim); }
 .is-locked .swatch { filter: grayscale(0.6) brightness(0.6); }
 
-@media (max-width: 820px) { .menus[data-open='workshop'] { place-items: end center; padding-right: 1rem; } }
+@media (max-height: 800px) {
+  .menus[data-open='workshop'] .panel { padding-block: 1.1rem; }
+  .sleighs { gap: 0.45rem; margin-top: 0.7rem; }
+  .sleigh { min-height: 3.2rem; padding-block: 0.3rem; }
+}
+@media (max-width: 820px) {
+  .menus[data-open='workshop'] { place-items: end center; padding-right: 1rem; }
+  /* Half of the picture stays free for the sleigh. */
+  .sleighs { max-height: 36dvh; overflow-y: auto; margin-inline: -0.4rem; padding: 0.4rem; }
+}
 
 @media (max-width: 820px) { .cards { grid-template-columns: repeat(2, 1fr); gap: 0.7rem; } }
 

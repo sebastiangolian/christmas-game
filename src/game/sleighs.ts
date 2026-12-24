@@ -33,6 +33,7 @@ export const SLEIGHS: readonly [SleighLook, ...SleighLook[]] = [
   { id: 'gold', name: 'Solid Gold', stars: 18, body: '#ffc93f', dark: '#b0700f', trim: '#fff3c4', cushion: '#8c1f3c', coat: RED, dust: '#ffe88a', dustEnd: '#ffb02e', pattern: 'crown', glow: 0.18 },
   { id: 'floss', name: 'Candy Floss', stars: 20, body: '#ff9ccb', dark: '#b8558f', trim: '#fff6fb', cushion: '#6fc7e8', coat: '#e86aa6', dust: '#ffc2e2', dustEnd: '#8fdcff', pattern: 'icing', glow: 0.14 },
   { id: 'sunrise', name: 'Sunrise', stars: 23, body: '#ff9d5c', dark: '#a8407c', trim: '#fff0cf', cushion: '#4a4fa8', coat: '#d8486a', dust: '#ffe2a0', dustEnd: '#ff7a9a', pattern: 'waves', glow: 0.2 },
+  { id: 'polar', name: 'Polar Star', stars: 26, body: '#f3f6ff', dark: '#6f86d8', trim: '#ffcf5a', cushion: '#c22a3c', coat: RED, dust: '#8fffd0', dustEnd: '#ff7ae0', pattern: 'star', glow: 0.16 },
   { id: 'forest', name: 'Heart of the Forest', stars: 0, wreaths: 6, body: '#6b2f2a', dark: '#2c4a33', trim: '#9fe0a0', cushion: '#d8323c', coat: '#2c7a48', dust: '#ff8f8f', dustEnd: '#7dff9a', pattern: 'wreath', glow: 0.08 },
 ];
 
