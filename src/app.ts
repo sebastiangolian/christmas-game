@@ -400,7 +400,9 @@ export class Game {
   private readPadMenu(): void {
     const { move, press, back, start } = this.padMenu.read();
     if (press || back || start) this.sound.unlock();
-    if (press) this.menus.pressed();
+    // A present can be thrown with this button too, so it is no way back from a result that has just come.
+    const early = back && this.menus.waiting;
+    if (press || back) this.menus.pressed();
     if (this.state === 'flying') {
       if (start) this.pause();
       return;
@@ -408,7 +410,7 @@ export class Game {
     if (move) moveFocus(this.menus.element, ...move);
     const focused = document.activeElement;
     if (press && focused instanceof HTMLButtonElement && this.menus.element.contains(focused)) focused.click();
-    if (back || (start && this.state === 'paused')) this.back();
+    if ((back && !early) || (start && this.state === 'paused')) this.back();
   }
 
   private frame(now: number): void {

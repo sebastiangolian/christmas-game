@@ -70,19 +70,20 @@ export const drawnHeight = (x: number, s: number, night: Night): number => {
   return d + (c - d) * (1 - u) + (b - d) * (1 - v);
 };
 
-/** Lowest and highest snow under something round. */
-export const underFoot = (x: number, s: number, radius: number, night: Night): { low: number; high: number } => {
-  let low = drawnHeight(x, s, night);
-  let high = low;
+/** Lowest and highest snow under something round, and the one in its middle. */
+export const underFoot = (x: number, s: number, radius: number, night: Night): { low: number; high: number; middle: number } => {
+  const middle = drawnHeight(x, s, night);
+  let low = middle;
+  let high = middle;
   // The valley floor is level.
-  if (Math.abs(x) + radius < 17) return { low, high };
+  if (Math.abs(x) + radius < 17) return { low, high, middle };
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2;
     const height = drawnHeight(x + Math.cos(angle) * radius, s + Math.sin(angle) * radius, night);
     low = Math.min(low, height);
     high = Math.max(high, height);
   }
-  return { low, high };
+  return { low, high, middle };
 };
 
 /** Radius of the ground that a house needs. */
