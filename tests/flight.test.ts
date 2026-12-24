@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
-import { Flight, RULES, STEP } from '../src/game/flight';
+import { crossing, Flight, RULES, STEP } from '../src/game/flight';
 import { HEART_SIZE } from '../src/game/giant';
 import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
@@ -172,6 +172,30 @@ describe('a careful pilot', () => {
     fly(flight, autopilot, 240);
     expect(flight.s).toBeGreaterThan(4000);
     expect(flight.passed).toBeGreaterThan(50);
+  });
+});
+
+describe('the warning about a snowball', () => {
+  it('shows where it really passes', () => {
+    const snowy: Night = { ...NIGHTS[1]!, length: 3000, hazards: { snowman: 1 }, hazardGap: [60, 60], wind: 0 };
+    const flight = new Flight(snowy, 2);
+    let warned: { x: number; y: number } | null = null;
+    let checked = 0;
+    for (let t = 0; t < 60; t += STEP) {
+      flight.safe = 1;
+      // They aim at the sleigh, so it moves away once it is warned.
+      flight.step({ ...still, goal: { x: warned ? -8 : 8, y: 12 } });
+      const ball = flight.snowballs[0];
+      if (!ball) continue;
+      const { eta, x, y } = crossing(ball, flight);
+      if (eta > 0.8 && eta < 0.85) warned = { x, y };
+      if (warned && eta > 0 && eta < 0.02) {
+        expect(Math.hypot(ball.x - warned.x, ball.y - warned.y)).toBeLessThan(0.5);
+        checked++;
+        warned = null;
+      }
+    }
+    expect(checked).toBeGreaterThan(3);
   });
 });
 

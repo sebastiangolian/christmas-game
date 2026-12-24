@@ -1,6 +1,6 @@
 import { clamp } from '../core/math';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from './course';
-import type { Controls, Flight } from './flight';
+import { crossing, type Controls, type Flight } from './flight';
 import { GIANT_FLIGHT } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 
@@ -21,9 +21,8 @@ export const autopilot = (flight: Flight): Controls => {
     }
   }
   for (const ball of flight.snowballs) {
-    const eta = (ball.s - flight.s) / (flight.speed - ball.vs);
+    const { eta, x: side } = crossing(ball, flight);
     if (eta < 0 || eta > 1) continue;
-    const side = ball.x + ball.vx * eta;
     const room = Math.abs(side - goal.x);
     if (room < 2.6) goal.x += (goal.x >= side && side < HALF_WIDTH - 2.6 ? 1 : -1) * (2.6 - room);
   }

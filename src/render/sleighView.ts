@@ -35,6 +35,7 @@ export class SleighView {
   private readonly material = solidMaterial({ snow: 0, roughness: 0.5, rim: 0.9 });
   private readonly dust = new THREE.Color();
   private readonly dustEnd = new THREE.Color();
+  private readonly meshes: THREE.Mesh[] = [];
   private readonly nose = new THREE.PointLight('#ff3a2a', 14, 14, 1.6);
   private gallop = 0;
   private lean = 0;
@@ -79,6 +80,9 @@ export class SleighView {
     this.group.add(this.reins);
     // The team is long; a slightly smaller sleigh keeps the view ahead open.
     this.group.scale.setScalar(0.78);
+    this.group.traverse((object) => {
+      if (object instanceof THREE.Mesh) this.meshes.push(object);
+    });
   }
 
   /** Santa throws his arms up. */
@@ -89,7 +93,9 @@ export class SleighView {
   update(motion: Motion, time: number, dt: number, sparks: Sparks, blink: boolean, comet: boolean): void {
     const { x, y, z, vx, vy, speed, heading = 0 } = motion;
     this.group.position.set(x, y + Math.sin(time * 2.1) * 0.12, z);
-    this.group.visible = !blink || Math.sin(time * 34) > -0.2;
+    // Only the meshes blink. Without the light of the nose every material would be compiled again.
+    const shown = !blink || Math.sin(time * 34) > -0.2;
+    for (const mesh of this.meshes) mesh.visible = shown;
     this.lean = damp(this.lean, clamp(vx / 19, -1, 1), 8, dt);
     this.pitch = damp(this.pitch, clamp(vy / 13, -1, 1), 7, dt);
     this.group.rotation.set(this.pitch * 0.2, heading - this.lean * 0.3, -this.lean * 0.42, 'YXZ');
