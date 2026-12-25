@@ -4,6 +4,7 @@ import { isDamaged, nightOf, readChallenge, verdict, writeChallenge, type Challe
 import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { HANGING, KEEPSAKES, keepsakeName, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
+import { enter, milestone } from './game/logbook';
 import { daringNight, ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot } from './game/pilot';
@@ -551,6 +552,8 @@ export class Game {
     const result = rate(flight);
     this.trace.close(flight);
     this.landed = flight;
+    const book = this.saved.logbook;
+    this.saved.logbook = enter(book, flight);
     if (party) {
       party.land(this.trace);
       this.saved.party = party.over ? null : party.toSaved();
@@ -560,6 +563,10 @@ export class Game {
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
     const { newBest, news } = this.counts ? this.keep(result, wishes) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
+    // A flight for fun is in the logbook too.
+    if (!this.counts) save(this.saved);
+    const round = milestone(book, this.saved.logbook);
+    if (round) news.push(`${round.toLocaleString('en-US')} presents delivered since your first flight!`);
     const distance = night === ENDLESS ? Math.floor(flight.s) : null;
     // Whoever wins a challenge goes on with the journey, if the flight was a part of it.
     const next = challenge && !(race?.won && this.counts) ? undefined : nightAfter(night);

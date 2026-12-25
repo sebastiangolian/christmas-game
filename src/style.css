@@ -134,7 +134,7 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
   --edge-right: max(1rem, env(safe-area-inset-right));
   --edge-bottom: max(1rem, env(safe-area-inset-bottom));
   --edge-left: max(1rem, env(safe-area-inset-left));
-  position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left); overflow-y: auto;
+  position: fixed; inset: 0; display: grid; place-items: safe center center; pointer-events: none; padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left); overflow-y: auto;
 }
 .menus > * { pointer-events: auto; }
 .menus[data-open='pause'], .menus[data-open='result'] { pointer-events: auto; }
@@ -146,7 +146,7 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .menus[data-open='pause'] { background: rgb(6 12 38 / 0.5); backdrop-filter: blur(5px); }
 /* The tree stays in view next to the result, or above it on a phone. */
 .menus[data-open='result'] { place-items: end center; }
-@media (min-width: 900px) { .menus[data-open='result'] { place-items: center end; padding-right: max(6vw, var(--edge-right)); } }
+@media (min-width: 900px) { .menus[data-open='result'] { place-items: safe center end; padding-right: max(6vw, var(--edge-right)); } }
 .menus[data-open='title'] { background: radial-gradient(ellipse 75% 65% at 50% 42%, rgb(8 16 52 / 0.74), transparent); }
 
 .eyebrow { margin: 0; color: var(--gold); font-weight: 650; }
@@ -325,12 +325,14 @@ button.card:hover img { scale: 1.05; }
 .swatch-huskies { --body: #dfe6f2; --dark: #5a6480; --trim: #3f7fe8; --dust: #ffffff; }
 .swatch-unicorns { --body: #ffb0d8; --dark: #8fb8ff; --trim: #ffd34d; --dust: #ffffff; }
 .swatch-bears { --body: #ffffff; --dark: #b9c8e6; --trim: #2f9f62; --dust: #ffffff; }
-.menus[data-open='workshop'] { place-items: center end; padding-right: max(5vw, var(--edge-right)); pointer-events: auto; }
+.menus[data-open='workshop'] { place-items: safe center end; padding-right: max(5vw, var(--edge-right)); pointer-events: auto; }
 .menus[data-open='workshop'] .panel { width: min(30rem, 100%); text-align: left; }
 .menus[data-open='workshop'] header { display: flex; align-items: center; gap: 0.9rem; }
 .menus[data-open='workshop'] h2 { font-size: 2rem; margin: 0; min-width: 0; }
 .sleighs { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .sleigh { width: 100%; height: 100%; display: flex; justify-content: flex-start; align-items: center; gap: 0.7rem; min-height: 3.6rem; padding: 0.5rem 0.8rem; border-radius: 1rem; text-align: left; line-height: 1.2; }
+.logbook { color: var(--dim); }
+.logbook b { color: var(--gold); font-variant-numeric: tabular-nums; }
 img.swatch { object-fit: cover; }
 div.sleigh.is-hung { color: var(--ink); }
 div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
@@ -411,7 +413,7 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .numbers { margin-top: 0.5rem; }
   .numbers div { padding: 0.25rem 0.3rem; }
   .menus { --edge-top: max(0.5rem, env(safe-area-inset-top)); --edge-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
-  .menus[data-open='result'] { place-items: center end; padding-right: var(--edge-right); }
+  .menus[data-open='result'] { place-items: safe center end; padding-right: var(--edge-right); }
   .menus[data-open='result'] .panel { width: min(27rem, 60%); }
   .letters { gap: 0.25rem; }
   .letters li { padding: 0.25rem 0.7rem; }
@@ -420,10 +422,11 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   /* The letters may be below the edge, the way on never is. */
   .menus[data-open='result'] .buttons button { padding-inline: 0.8em; white-space: nowrap; }
   .menus[data-open='result'] .buttons { position: sticky; bottom: calc(var(--edge-bottom) - 1rem); margin-inline: -1.2rem; padding: 0.9rem 0.5rem 0.6rem; flex-wrap: nowrap; gap: 0.4rem; background: linear-gradient(transparent, rgb(13 22 58 / 0.97) 22%); border-radius: 0 0 1.2rem 1.2rem; }
-  .sleighs { margin-top: 0.5rem; gap: 0.4rem; }
-  .sleigh { min-height: 0; padding: 0.35rem 0.7rem; }
+  /* The way back and the tabs stay in view. */
+  .sleighs { margin: 0.5rem -0.4rem 0; padding: 0.4rem; gap: 0.4rem; max-height: calc(100dvh - 15.5rem); overflow-y: auto; }
+  .sleigh { min-height: 2.6rem; padding: 0.3rem 0.7rem; }
   .swatch { width: 1.9rem; height: 1.9rem; }
-  .menus[data-open='workshop'] { place-items: center end; }
+  .menus[data-open='workshop'] { place-items: safe center end; }
   .menus[data-open='workshop'] .panel { width: min(27rem, 58%); }
 }
 

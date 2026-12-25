@@ -6,6 +6,7 @@ import { WISH_COUNT } from '../../game/wishes';
 import { currentSleigh, currentTeam, hasTeam, isUnlocked, totalStars, totalWishes } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
+import { number } from './parts';
 
 const tabs = (open: 'workshop' | 'stable' | 'tree'): string => `
   <div class="tabs">${([['workshop', 'Sleighs'], ['stable', 'Team'], ['tree', 'Tree']] as const)
@@ -56,7 +57,7 @@ export const stable = ({ nights: progress, team }: Saved): string => {
 };
 
 /** What the player has brought home. The tree itself is shown by the scene. */
-export const tree = ({ nights: progress }: Saved): string => {
+export const tree = ({ nights: progress, logbook }: Saved): string => {
   const pieces = keepsakes(progress);
   const items = NIGHTS.map(({ id, name, land }) => {
     const piece = pieces.find((item) => item.id === id);
@@ -70,6 +71,7 @@ export const tree = ({ nights: progress }: Saved): string => {
       </header>
       ${tabs('tree')}
       <p>${pieces.length === NIGHTS.length ? 'A keepsake from every night! Now the whole tree shines.' : `Every night with a star gives your tree a keepsake and more light. You have ${pieces.length} of ${NIGHTS.length}.`} A crown adds a golden ring.</p>
+      ${logbook.flights ? `<p class="logbook"><b>${number.format(logbook.presents)}</b> presents delivered, <b>${number.format(Math.round(logbook.metres / 1000))} km</b> flown</p>` : ''}
       <ul class="sleighs" tabindex="0" aria-label="Keepsakes">${items.join('')}</ul>
     </section>`;
 };
