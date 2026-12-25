@@ -1,0 +1,112 @@
+import { DuelInput } from './duelInput';
+import { Duel, DUEL_LANDS, duelNight, type Racer } from './game/duel';
+import type { FlightEvent } from './game/events';
+import type { Controls, Flight } from './game/flight';
+import type { Night } from './game/nights';
+import { autopilot } from './game/pilot';
+import { isOpen, type Progress } from './progress';
+import type { Player } from './game/party';
+import { DuelHud, howTo } from './ui/duelHud';
+import { escape } from './ui/text';
+
+/** The autopilot sees the right half. The first player sees everything in a mirror. */
+const pilot = (flight: Flight, turn: 1 | -1): Controls => {
+  const { goal, ...rest } = autopilot(flight);
+  return { ...rest, goal: goal && { x: goal.x * turn, y: goal.y } };
+};
+
+/** Everything that only exists while two fly side by side: their hands, their display, and who has won how often. */
+export class Race {
+  duel: Duel | null = null;
+  private readonly input: DuelInput;
+  private readonly hud: DuelHud;
+  /** Races won today by the two on the left and on the right, as long as they are the same two. */
+  private wins: { who: string; count: [number, number] } = { who: '', count: [0, 0] };
+
+  constructor(surface: HTMLElement, isFlying: () => boolean, onPause: () => void) {
+    this.input = new DuelInput(surface, (player) => this.duel?.placeOf(player) ?? { x: 0, y: 14 }, () => this.duel !== null && isFlying());
+    this.hud = new DuelHud(onPause);
+  }
+
+  /** The first two of the list, over a land that is open and that they have not just seen. */
+  plan(players: readonly Player[], nights: Progress): { night: Night; racers: [Racer, Racer] } {
+    const racer = (i: number): Racer => ({ name: players[i]?.name || `Player ${i + 1}`, gentle: players[i]?.gentle ?? false });
+    const lands = DUEL_LANDS.filter((night, i) => i < 2 || isOpen(nights, night)).filter(({ land }) => land !== this.duel?.night.land);
+    const seed = 1 + (Date.now() % 999_999);
+    return { night: duelNight(lands[seed % lands.length]!.land, seed), racers: [racer(0), racer(1)] };
+  }
+
+  /** `colors`: of the two sleighs. */
+  begin(night: Night, racers: Duel['racers'], colors: readonly [string, string]): Duel {
+    this.duel = new Duel(night, racers);
+    this.hud.begin(this.duel, colors);
+    this.input.begin();
+    return this.duel;
+  }
+
+  /** After a pause. */
+  resume(): void {
+    this.input.reset();
+  }
+
+  /** Puts the display behind the usual one. It is only there during a race. */
+  show(beside: HTMLElement, isVisible: boolean, isFlying: boolean): void {
+    const { element } = this.hud;
+    if (!this.duel) return element.remove();
+    if (!element.isConnected) beside.after(element);
+    element.inert = !isFlying;
+    element.hidden = !isVisible;
+  }
+
+  /** Who does what, for the pause. */
+  get roles(): string {
+    return (this.duel?.racers ?? []).map(({ name, gentle }, i) => `${escape(name)}: ${howTo(this.input.hands[i]!, i as 0 | 1, gentle)}`).join('<br />');
+  }
+
+  /** Somebody steers with this gamepad. */
+  isUsed(gamepad: Gamepad): boolean {
+    return this.input.isUsed(gamepad.index);
+  }
+
+  /** What a player has in the hands, and which gamepad if it is one. */
+  handsOf(player: 0 | 1): { device: DuelInput['hands'][number]; pad: Gamepad | undefined } {
+    return { device: this.input.hands[player], pad: this.input.padOf(player) };
+  }
+
+  /** Before the start: whoever steers already keeps steering, a throw would come too early. */
+  wait(): void {
+    this.input.read();
+  }
+
+  /** `auto`: both fly by themselves. */
+  step(auto: boolean, dt: number): { player: 0 | 1; event: FlightEvent }[] {
+    const { duel } = this;
+    if (!duel) return [];
+    duel.step(auto ? [pilot(duel.flights[0], -1), pilot(duel.flights[1], 1)] : this.input.read(), dt);
+    return duel.drainEvents();
+  }
+
+  react(player: 0 | 1, event: FlightEvent, project: Parameters<DuelHud['react']>[2]): void {
+    this.hud.react(player, event, project);
+  }
+
+  /** `count`: seconds to the start as they are said, 0 during the flight. */
+  update(count: number, dt: number): void {
+    if (!this.duel || this.hud.element.hidden) return;
+    this.hud.countIn(count);
+    this.hud.update(this.duel, this.input.hands, dt);
+  }
+
+  /** It is over: races won by both so far. */
+  finish(): void {
+    if (!this.duel) return;
+    const { racers, winner } = this.duel;
+    const who = racers.map(({ name }) => name).join('\n');
+    if (this.wins.who !== who) this.wins = { who, count: [0, 0] };
+    if (winner !== null) this.wins.count[winner]++;
+  }
+
+  get won(): readonly [number, number] {
+    return this.wins.count;
+  }
+}
