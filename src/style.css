@@ -112,9 +112,12 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .hud.is-gentle[data-device='touch'] .hint { right: max(1rem, env(safe-area-inset-right)); }
 .float { position: absolute; translate: -50% -50%; font-weight: 800; font-size: 1.25rem; white-space: nowrap; animation: float 0.95s ease-out forwards; }
 .float-perfect { color: var(--gold); font-size: 1.5rem; }
+/* Seldom and worth reading: it stays longer, and does not rise into the magnet or the comet above it. */
+.float-wish { color: var(--gold); font-size: 1.5rem; animation: wish 2.4s ease-out forwards; }
 .float-count { color: #fff3c4; font-family: var(--display); font-size: clamp(3rem, 9vw, 6rem); animation-duration: 1.2s; }
 .float-midnight { color: #fff3c4; font-family: var(--display); font-size: min(6rem, 8.6vw); animation-duration: 3s; }
 .float-bad { color: #e4ebff; font-size: 1.25rem; animation-duration: 1.4s; }
+@keyframes wish { 0% { opacity: 0; transform: scale(0.5); } 8% { opacity: 1; transform: scale(1.12); } 14% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes float {
   0% { opacity: 0; transform: scale(0.5); }
   15% { opacity: 1; transform: scale(1.12); }
