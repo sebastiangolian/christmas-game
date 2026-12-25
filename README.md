@@ -36,7 +36,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - Blue stars lead close past a cloud, a tower or a balloon. Catch all five: points, and every present counts one time more. The yellow stars stay the safe way.
 - A magpie comes by with stolen presents and loses them on her way. Fly through them; none of them costs a star.
 - Three children write to Santa from every land. Their wishes can come true on different flights, and bring new animals to pull the sleigh.
-- The last present of a night is for the star of the big tree. Balloons carry it to and fro: throw when the ring is green, and it pays for all the others once more. A miss costs nothing.
+- The last present of a night is for the star of the big tree. Balloons carry it to and fro: steer until it is in the ring, and throw. It pays like a golden chimney, and a miss costs nothing.
 - 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.
 - **Today's flight** is a new course with a surprise for every day, the same for everybody.
 - A day that was missed is not lost: in the **calendar** its flight waits behind a window, like in an Advent calendar. Open windows bring two sleighs.
