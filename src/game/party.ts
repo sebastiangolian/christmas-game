@@ -30,14 +30,14 @@ export interface Standing {
   points: number;
 }
 
-/** 0: even all the way. 1: with a rhythm, and the gallop was another one. 2: with curtains. 3: with the countdown on New Year's Eve. 4: with something in the middle of the way. */
-type Made = 0 | 1 | 2 | 3 | 4;
+/** 0: even all the way. 1: with a rhythm, and the gallop was another one. 2: with curtains. 3: with the countdown on New Year's Eve. 4: with something in the middle of the way. 5: with jellies and buoys. */
+type Made = 0 | 1 | 2 | 3 | 4 | 5;
 const FIRST_GALLOP = [0.6, 1.2, 0.6, 1.6];
 
 /** A course over a land for one evening. */
-export const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, made: Made = 4): Night => {
+export const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, made: Made = 5): Night => {
   const rhythm = made ? rhythmFor(seed, night.land) : undefined;
-  return { ...night, rhythm: made === 1 && rhythm === RHYTHMS.gallop ? FIRST_GALLOP : rhythm, curtains: made >= 2 ? night.curtains : undefined, blockers: made === 4 ? night.blockers : undefined, drifting: made === 4 ? night.drifting : undefined, feasts: made === 4 ? night.feasts : undefined, jellies: made === 4 ? night.jellies : undefined, buoys: made === 4 ? night.buoys : undefined, countdown: made >= 3 ? night.countdown : undefined, id: 'party', seed, length: 1800 };
+  return { ...night, rhythm: made === 1 && rhythm === RHYTHMS.gallop ? FIRST_GALLOP : rhythm, curtains: made >= 2 ? night.curtains : undefined, blockers: made >= 4 ? night.blockers : undefined, drifting: made >= 4 ? night.drifting : undefined, feasts: made >= 4 ? night.feasts : undefined, jellies: made >= 5 ? night.jellies : undefined, buoys: made >= 5 ? night.buoys : undefined, countdown: made >= 3 ? night.countdown : undefined, id: 'party', seed, length: 1800 };
 };
 
 /** Courses for one evening, from easy to hard. Nobody has flown them before, not even the owner of the game. */
@@ -61,7 +61,7 @@ export class Party {
   constructor(
     public players: readonly Player[],
     readonly nights: readonly Night[],
-    private readonly made: Made = 4,
+    private readonly made: Made = 5,
   ) {}
 
   /** Flights so far. */
@@ -161,7 +161,7 @@ export class Party {
     if (!points.every((value) => Number.isFinite(value) && value >= 0)) return null;
     // Evenings that began long ago have the sign only on some of their courses.
     const signs = courses.map((course: unknown) => (Array.isArray(course) ? (course as unknown[])[2] : undefined));
-    const made = ([1, 2, 3, 4] as const).find((known) => signs.includes(known)) ?? 0;
+    const made = ([1, 2, 3, 4, 5] as const).find((known) => signs.includes(known)) ?? 0;
     const nights = courses.flatMap((course: unknown) => {
       const [land, seed] = Array.isArray(course) ? (course as unknown[]) : [];
       const night = NIGHTS.find((item) => item.land === land && item.giantAt === undefined);

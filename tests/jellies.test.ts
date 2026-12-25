@@ -4,6 +4,7 @@ import { Flight, type Controls } from '../src/game/flight';
 import { distanceTo, hazardShapes } from '../src/game/hazards';
 import { HOUSES } from '../src/game/houses';
 import { daringNight, NIGHTS } from '../src/game/nights';
+import { partyNight } from '../src/game/party';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
 import { fly } from './helpers';
@@ -13,7 +14,7 @@ const chunks = (course: Course) => Array.from({ length: Math.ceil(night.length /
 /** Dives onto every jelly and flies like the autopilot everywhere else. */
 const diver = (flight: Flight): Controls => {
   const controls = autopilot(flight);
-  const jelly = flight.course.spots.find(({ id, s }) => !flight.bounced.has(id) && s > flight.s - 2 && s < flight.s + 24);
+  const jelly = flight.course.spots.find(({ id, s }) => !flight.bounced.has(id) && s > flight.s - 2 && s < flight.s + flight.speed * 0.85);
   return jelly ? { ...controls, goal: { x: jelly.x, y: 10 } } : controls;
 };
 
@@ -36,6 +37,11 @@ it('giant jellies stand where nothing else is in the way, down to them and up ag
     }
   }
   expect(all).toBeGreaterThan(15);
+});
+
+it('nearly every course over Candy Canyon has some', () => {
+  const none = Array.from({ length: 40 }, (_, i) => partyNight(night, i + 1)).filter((course) => !new Course(course, course.seed).spots.length);
+  expect(none.length).toBeLessThan(3);
 });
 
 it('whoever dives onto one flies up to its stars and misses no chimney', () => {

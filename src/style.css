@@ -119,6 +119,7 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .post { position: absolute; left: 50%; top: 21%; translate: -50%; width: max-content; max-width: min(92vw, 30rem); display: grid; gap: 0.35rem; padding: 0.8rem 1.2rem; border-radius: 1.2rem; background: var(--glass); border: 1px solid var(--edge); transition: opacity 0.6s, translate 0.6s; }
 .post:empty { display: none; }
 .post.is-read { opacity: 0; translate: -50% -2rem; }
+.post > * { min-width: 0; overflow-wrap: anywhere; }
 .post > b { color: var(--gold); }
 .post > span { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.6rem; align-items: center; line-height: 1.25; }
 .post > .plain { display: block; }
@@ -351,6 +352,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .wrap .link:empty { display: none; }
 /* Above the buttons, which stay at the lower edge. */
 .wrap .link { margin-bottom: 1.4rem; scroll-margin-bottom: 6rem; }
+@media (max-width: 359px) { .wrap .link { scroll-margin-bottom: 9.5rem; } }
 .menus .wrap { width: min(46rem, 100%); }
 .parcel { position: relative; overflow: hidden; border-radius: 0.9rem; }
 .parcel img { filter: blur(5px) saturate(1.2); scale: 1.08; }

@@ -1697,8 +1697,16 @@ test('a flight can be wrapped, tried, sent and unwrapped by somebody new', async
   await expect(page.getByLabel('Words')).toHaveValue('For <b>Ben</b> & Mia');
   await page.getByRole('button', { name: 'Send the present' }).click();
   await expect(page.getByText('The link is copied.')).toBeVisible();
-  const [words, link] = (await page.evaluate(() => (window as unknown as { copied: string }).copied)).split('\n') as [string, string];
-  expect(words).toBe('For <b>Ben</b> & Mia Zosia has wrapped a flight for you:');
+  const [words, said, link] = (await page.evaluate(() => (window as unknown as { copied: string }).copied)).split('\n') as [string, string, string];
+  expect([words, said]).toEqual(['For <b>Ben</b> & Mia', 'I have wrapped a flight for you:']);
+  // Other words need another link.
+  await expect(page.locator('.wrap .link input')).toHaveValue(link);
+  await page.getByLabel('Words').fill('Dear Ben');
+  await expect(page.locator('.wrap .link')).toBeEmpty();
+  // Another tab does not take the words away.
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'starlight-sleigh', newValue: localStorage.getItem('starlight-sleigh') })));
+  await expect(page.getByLabel('Words')).toBeFocused();
+  await expect(page.getByLabel('Words')).toHaveValue('Dear Ben');
   expect(Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights))).toEqual(['hollow', 'pines']);
 
   const friend = await browser.newPage();
@@ -1720,6 +1728,39 @@ test('a flight can be wrapped, tried, sent and unwrapped by somebody new', async
   await friend.reload();
   await expect(friend.getByRole('alert')).toContainText('This present is damaged');
   await friend.close();
+});
+
+test('a present for a small child is flown by one, whatever the sleigh was used for before', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}},"settings":{"level":"gentle","pair":true}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Give a flight' }).click();
+  await page.getByRole('button', { name: 'For a small child' }).click();
+  await page.getByRole('button', { name: 'Try it first' }).click();
+  expect(await page.evaluate(() => window.sleigh.flight.rules.autoThrow)).toBe(true);
+  // The own journey stays as it was.
+  await page.evaluate(() => window.sleigh.start('hollow'));
+  expect(await page.evaluate(() => window.sleigh.flight.rules.autoThrow)).toBe(false);
+});
+
+test('a link at the smallest phone is not under the buttons, and long words stay in their card', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}}}');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('no')) } });
+  });
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Give a flight' }).click();
+  await page.getByLabel('Words').fill('W'.repeat(90));
+  await page.getByRole('button', { name: 'Send the present' }).click();
+  await expect(page.getByText('Copy this link.')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const field = document.querySelector('.wrap .link input')!.getBoundingClientRect();
+    return document.elementFromPoint(field.left + field.width / 2, field.top + field.height / 2) === document.querySelector('.wrap .link input');
+  })).toBe(true);
+  await page.getByRole('button', { name: 'Try it first' }).click();
+  const post = page.locator('.post .plain');
+  await expect(post).toContainText('WWW');
+  expect(await page.locator('.post').evaluate((card) => card.scrollWidth <= card.clientWidth && card.getBoundingClientRect().right <= innerWidth)).toBe(true);
 });
 
 test('two on one sleigh hear their roles before the news, and an opponent only counts as introduced when there was a word', async ({ page }) => {

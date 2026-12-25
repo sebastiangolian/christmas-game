@@ -31,7 +31,7 @@ export interface Night {
   /** Goes up when the course changes. A ghost or a challenge of the old one would fly through the new houses. */
   edition?: number;
   /** What was different in the editions before, the oldest first. Links that people have sent still lead to them. */
-  earlier?: readonly Partial<Pick<Night, 'rhythm' | 'curtains' | 'countdown'>>[];
+  earlier?: readonly Partial<Pick<Night, 'rhythm' | 'curtains' | 'countdown' | 'blockers'>>[];
   /** Metres between hazards. */
   hazardGap: Ramp;
   /** How much closer than usual clouds and balloons float to the good line, metres at the hardest point. */
@@ -133,8 +133,8 @@ export const NIGHTS: readonly Night[] = [
     houses: { cottage: 2, townhouse: 3, cabin: 1 },
     blockers: 3,
     buoys: 5,
-    edition: 2,
-    earlier: [{}],
+    edition: 3,
+    earlier: [{}, { blockers: 3 }],
     wind: 1.5,
     daringly: { seed: 73 },
   },
@@ -212,8 +212,8 @@ export const NIGHTS: readonly Night[] = [
     rhythm: [0.6, 0.6, 1.8, 0.6, 0.6, 0.6, 0.6, 2.2, 0.6, 0.6, 1.8],
     blockers: 2,
     jellies: 5,
-    edition: 4,
-    earlier: [{ rhythm: undefined }, { rhythm: [0.6, 0.6, 1.8] }, {}],
+    edition: 5,
+    earlier: [{ rhythm: undefined }, { rhythm: [0.6, 0.6, 1.8] }, {}, { blockers: 2 }],
     hazardGap: [66, 36],
     daring: 2.1,
     hazards: { geyser: 4, lollipop: 4, cloud: 1 },

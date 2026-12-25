@@ -101,6 +101,8 @@ it('ends an evening over the houses over which it began', () => {
   expect(Party.read({ ...saved(1), courses: [['pole', gallop, 1]] })!.night.rhythm).toEqual([0.6, 1.2, 0.6, 1.6]);
   expect(Party.read({ ...saved(2), courses: [['pole', gallop, 2]] })!.night.rhythm).toEqual(RHYTHMS.gallop);
   expect([even, first, now].map((party) => party!.nights[1]!.curtains)).toEqual([undefined, undefined, 4]);
+  const low = ([4, 5] as const).map((made) => Party.read({ ...saved(made), courses: [['harbour', 4, made], ['candy', 4, made]] })!.nights.map(({ buoys, jellies }) => buoys ?? jellies));
+  expect(low).toEqual([[undefined, undefined], [5, 5]]);
   // The first of them wrote no sign beside an even course.
   expect(Party.read({ ...saved(1), courses: [['pole', 4], ['clouds', 4, 1]] })!.nights).toEqual(first!.nights);
   // And it stays that way when it is saved again.

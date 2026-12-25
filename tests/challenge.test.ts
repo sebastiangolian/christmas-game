@@ -76,6 +76,19 @@ it('still leads to the houses of the day when a link was sent', () => {
   expect(new Course(nightOf('candy')!, 5).targetsUpTo(300).slice(0, 3).map(({ s }) => s)).toEqual([136, 184, 232]);
 });
 
+it('a link from before the jellies and the buoys leads to the same houses, dangers and stars as then', () => {
+  for (const id of ['harbour-2', 'candy-4']) {
+    const [before, now] = [nightOf(id)!, NIGHTS.find((night) => id.startsWith(night.id))!];
+    const [old, course] = [before, now].map((night) => new Course(night, night.seed)) as [Course, Course];
+    expect(old.targetsUpTo(3000)).toEqual(course.targetsUpTo(3000));
+    expect(old.blockers).toEqual(course.blockers);
+    expect(old.spots).toEqual([]);
+    expect(course.spots.length).toBeGreaterThan(2);
+    expect(old.content.hazards).toEqual(course.content.hazards);
+    expect(old.content.stars.length, id).toBe(id === 'harbour-2' ? 308 : 355);
+  }
+});
+
 it('names the winner', () => {
   expect(verdict(1200, 'Maja', 900)).toEqual({ headline: 'You beat Maja!', message: '1,200 points against 900.', won: true });
   expect(verdict(500, 'Maja', 900).headline).toBe('Maja stays ahead');
@@ -90,7 +103,7 @@ it('still reads the first links, which had no checksum', () => {
 it('a daring flight from an old link counts only where it asks for the same as today', () => {
   const same = (id: string) => isSameDaring(daringNight(nightOf(id)!), daringNight(NIGHTS.find((night) => id.startsWith(night.id))!));
   // Without the curtains, the countdown, the drifting islands, the elves who want three, the jellies or the buoys.
-  for (const id of ['city', 'clouds', 'clouds-2', 'newyear', 'newyear-2', 'pole-3', 'candy', 'candy-3', 'harbour']) expect(same(id), id).toBe(false);
+  for (const id of ['city', 'clouds', 'clouds-2', 'newyear', 'newyear-2', 'pole-3', 'candy', 'candy-3', 'candy-4', 'harbour', 'harbour-2']) expect(same(id), id).toBe(false);
   for (const id of ['newyear-3', ...NIGHTS.map(courseId)]) expect(same(id), id).toBe(true);
   expect(EARLIER.length).toBeGreaterThan(5);
 });
