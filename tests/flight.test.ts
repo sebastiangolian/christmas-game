@@ -409,6 +409,22 @@ describe('gentle rules', () => {
     expect(together.score).toBeLessThan(alone.score * 0.8);
   });
 
+  it('give a star to a child who only waves and still reaches the tree', () => {
+    const wave = (rules: Rules) => {
+      const flight = new Flight(NIGHTS[0]!, NIGHTS[0]!.seed, rules);
+      fly(flight, (f) => ({ x: 0, y: 0, goal: { x: Math.sin(f.time * 2.2) * 14, y: 14 + Math.cos(f.time * 1.7) * 6 }, throwing: false }));
+      return flight;
+    };
+    const flight = wave(RULES.gentle);
+    expect(flight.phase).toBe('arrived');
+    expect(rate(flight).share).toBeLessThan(0.5);
+    expect(rate(flight)).toMatchObject({ rating: 1, kind: true });
+    // Not for nothing at all, and not on the flights of the others.
+    flight.delivered = 0;
+    expect(rate(flight).rating).toBe(0);
+    expect(rate(Object.assign(wave(RULES.gentle), { rules: RULES.classic })).rating).toBe(0);
+  });
+
   it('throw for the player', () => {
     const flight = new Flight(NIGHTS[0]!, 4, RULES.gentle);
     fly(flight, (f) => ({ ...autopilot(f), throwing: false }));

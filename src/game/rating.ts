@@ -13,15 +13,21 @@ export interface Result {
   allWreaths: boolean;
   /** Ended before the tree. */
   lost?: boolean;
+  /** A gentle flight has reached the tree with few presents: the star is for the way. */
+  kind?: true;
 }
 
 export const rate = (flight: Flight): Result => {
   const targets = flight.presentCount;
   const share = targets === 0 ? 0 : flight.delivered / targets;
-  const reached = flight.phase === 'arrived' ? RATING_STEPS.filter((step) => share >= step).length : 0;
+  const arrived = flight.phase === 'arrived';
+  const earned = arrived ? RATING_STEPS.filter((step) => share >= step).length : 0;
+  // A small child who has brought anything at all to the end has done it.
+  const kind = arrived && !earned && flight.rules.calm && flight.delivered > 0;
   return {
-    delivered: flight.delivered, targets, share, rating: reached as Result['rating'], score: flight.score,
-    allWreaths: flight.phase === 'arrived' && flight.wreaths === flight.course.wreathCount,
+    delivered: flight.delivered, targets, share, rating: (kind ? 1 : earned) as Result['rating'], score: flight.score,
+    allWreaths: arrived && flight.wreaths === flight.course.wreathCount,
     ...(flight.phase === 'lost' ? { lost: true } : {}),
+    ...(kind ? { kind } : {}),
   };
 };
