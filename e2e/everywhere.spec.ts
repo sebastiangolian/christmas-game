@@ -35,6 +35,8 @@ test('no accessibility problems on any panel', async ({ page }) => {
   expect(await problems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Team' }).click();
   expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Tree' }).click();
+  expect(await problems(page)).toEqual([]);
   await page.evaluate(() => window.sleigh.start('hollow'));
   expect(await problems(page)).toEqual([]);
   await page.keyboard.press('Escape');

@@ -71,7 +71,8 @@ chase for points in between the chimneys. No star depends on it.
 | Ghost | The best flight over every night flies along, with the lead in points at the same place |
 | Challenge | A link that holds a flight: place and points every 20 metres in about 500 letters behind the `#`. Same course, same rules, no server |
 | Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is |
-| Workshop | Twelve sleighs for stars, one for wreaths |
+| Workshop | Twelve sleighs for stars, one for wreaths, two for crowns |
+| Your tree | Every night with a star hangs a keepsake on the tree at the end of every flight, a crown puts it into a golden ring. The own tree stands in the workshop and gets its lights piece by piece |
 | Postcard | A picture of the lit tree with a greeting and a name, to save or share |
 
 ## Look

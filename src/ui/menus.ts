@@ -1,3 +1,4 @@
+import { keepsakeName, keepsakes } from '../game/keepsakes';
 import { ENDLESS, NIGHTS, type Night } from '../game/nights';
 import { LEVELS, type Level } from '../game/flight';
 import { RATING_STEPS, type Result } from '../game/rating';
@@ -19,7 +20,7 @@ const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -89,10 +90,14 @@ export interface ResultDetails {
   canGoOn: boolean;
 }
 
-const tabs = (open: 'workshop' | 'stable'): string => `
-  <div class="tabs">${([['workshop', 'Sleighs'], ['stable', 'Team']] as const)
+const tabs = (open: 'workshop' | 'stable' | 'tree'): string => `
+  <div class="tabs">${([['workshop', 'Sleighs'], ['stable', 'Team'], ['tree', 'Tree']] as const)
     .map(([action, label]) => `<button type="button" data-action="${action}" ${action === open ? 'aria-current="true"' : ''}>${label}</button>`)
     .join('')}</div>`;
+
+/** One line for each piece of news. A great flight brings so many that they share lines, so the buttons stay on the screen. */
+const newsLines = (news: readonly string[]): string =>
+  (news.length > 3 ? [news.join(' ')] : news).map((item) => `<p class="news">${item}</p>`).join('');
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -269,6 +274,25 @@ export class Menus {
         ${tabs('stable')}
         <p>${totalWishes(progress) === WISH_COUNT ? `You have granted all ${WISH_COUNT} wishes. No child was forgotten!` : `You have granted ${totalWishes(progress)} of ${WISH_COUNT} wishes. Every night has letters from three children.`}</p>
         <ul class="sleighs">${items.join('')}</ul>
+      </section>`);
+  }
+
+  /** What the player has brought home. The tree itself is shown by the scene. */
+  tree({ nights: progress }: Saved): void {
+    const pieces = keepsakes(progress);
+    const items = NIGHTS.map(({ id, name, land }) => {
+      const piece = pieces.find((item) => item.id === id);
+      return `<li><div class="sleigh ${piece ? 'is-hung' : 'is-locked'}"><img class="swatch" src="./lands/${land}.jpg" alt="" width="48" height="48" /><span>${piece ? keepsakeName(id) : 'Still missing'}<small>${piece?.golden ? `${icons.crown}<span class="sr">In a golden ring, </span>` : ''}${name}</small></span></div></li>`;
+    });
+    this.open('workshop', `
+      <section class="panel" aria-labelledby="panel-title">
+        <header>
+          <button type="button" class="round" data-action="map" aria-label="Back to the journey" data-focus>${icons.back}</button>
+          <h2 id="panel-title">Santa's workshop</h2>
+        </header>
+        ${tabs('tree')}
+        <p>${pieces.length === NIGHTS.length ? 'A keepsake from every night! Now the whole tree shines.' : `Every night with a star gives your tree a keepsake and more light. You have ${pieces.length} of ${NIGHTS.length}.`} A crown adds a golden ring.</p>
+        <ul class="sleighs" tabindex="0" aria-label="Keepsakes">${items.join('')}</ul>
       </section>`);
   }
 
@@ -469,7 +493,7 @@ export class Menus {
         <h2 id="panel-title">${headline}</h2>
         ${endless ? '' : rating(result.rating)}
         <p>${message}</p>
-        ${(details.news.length ? details.news : details.newBest ? [details.distance === null ? 'A new best score!' : 'Your longest flight so far!'] : []).map((item) => `<p class="news">${item}</p>`).join('')}
+        ${newsLines(details.news.length ? details.news : details.newBest ? [details.distance === null ? 'A new best score!' : 'Your longest flight so far!'] : [])}
         <dl class="numbers">
           <div><dt>Score</dt><dd>${number.format(result.score)}</dd></div>
           <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>

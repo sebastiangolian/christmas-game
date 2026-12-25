@@ -4,9 +4,11 @@ import { Random } from '../core/random';
 import { Builder } from './builder';
 import { firework } from './fireworks';
 import { shared, solidMaterial, BEND_GLSL } from './materials';
+import { HANGING, type Keepsake } from '../game/keepsakes';
 import type { Land } from '../game/nights';
 import { midnightClock, santasHome } from './models/toys';
 import { floatingGround } from './models/clouds';
+import { buildOrnament } from './models/ornaments';
 import { fir, present, star, villager } from './models/props';
 import { pointScale, type Sparks } from './points';
 
@@ -21,6 +23,15 @@ export const TREE_AHEAD = 62;
 export const LAP = 23;
 /** Where the Snow Giant stands, seen from the tree: in view next to it, but his arms stay out of the laps. */
 export const GIANT_PLACE = { x: -27, z: -32 };
+
+/** Where the pieces hang: angle from the front and height as a share of the tree. The new ones are easy to see on every side. */
+const HOOKS = [[-0.55, 0.2], [0.45, 0.27], [-0.05, 0.37], [-0.75, 0.42], [0.7, 0.46], [0.1, 0.56], [-0.5, 0.61], [0.55, 0.67], [-0.1, 0.75], [0.3, 0.13]] as const;
+/** Size of a piece, so that it can be told apart from the far end of the square. */
+const ORNAMENT = 1.35;
+const GOLDEN = new THREE.Color('#ffe27a');
+
+/** Radius of the outermost branches at a height, both as shares. */
+const girth = (t: number): number => RADIUS * (1 - t) ** 0.85;
 
 const treeShape = (): THREE.BufferGeometry => {
   const b = new Builder();
@@ -47,12 +58,14 @@ export class Finale {
   private rockets = 0;
   private readonly tree = solidMaterial({ snow: 0, rim: 0.12, roughness: 0.95 });
   private readonly people = solidMaterial({ snow: 1 });
+  private readonly pieces = solidMaterial({ snow: 0 });
   private readonly starMesh: THREE.Mesh;
   private readonly starGlow = { value: 0.1 };
   private readonly starMaterial = solidMaterial({ snow: 0, glow: this.starGlow });
   private readonly bulbs: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly crowd: THREE.InstancedMesh[] = [];
   private readonly dummy = new THREE.Object3D();
+  private readonly ornaments: { mesh: THREE.Mesh; phase: number; fresh: boolean; hung: boolean }[] = [];
   private readonly places: { x: number; z: number; turn: number; phase: number; mesh: number; slot: number }[] = [];
 
   /** `glow` belongs to the scene: a light that comes and goes would make every material compile again. */
@@ -102,6 +115,24 @@ export class Finale {
     this.group.position.z = -s;
   }
 
+  /** Hangs the pieces the player has collected on the tree. Fresh ones wait for their moment. */
+  decorate(pieces: readonly Keepsake[], fresh: readonly Keepsake[] = []): void {
+    for (const { mesh } of this.ornaments.splice(0)) {
+      mesh.geometry.dispose();
+      mesh.removeFromParent();
+    }
+    for (const piece of pieces) {
+      const [angle, t] = HOOKS[piece.place]!;
+      const mesh = new THREE.Mesh(buildOrnament(piece.id, piece.golden), this.pieces);
+      const far = girth(t) + 1.1;
+      mesh.position.set(Math.sin(angle) * far, 4 + t * (HEIGHT - 5), Math.cos(angle) * far);
+      mesh.frustumCulled = false;
+      const isFresh = fresh.some(({ id }) => id === piece.id);
+      this.ornaments.push({ mesh, phase: piece.place * 1.7, fresh: isFresh, hung: !isFresh });
+      this.group.add(mesh);
+    }
+  }
+
   start(share: number, rating: number): void {
     this.clock = 0;
     this.share = share;
@@ -147,6 +178,28 @@ export class Finale {
     // Swings to and fro. In a full turn it would be a thin line half of the time.
     this.starMesh.rotation.y = Math.sin(time * 0.9) * 0.7;
     this.starMesh.scale.setScalar(top ? 1.15 + Math.sin(time * 5) * 0.06 : 1);
+    for (const ornament of this.ornaments) {
+      const { mesh, phase, fresh } = ornament;
+      const age = fresh ? this.clock - HANGING : 1;
+      mesh.visible = age > 0;
+      if (!mesh.visible) continue;
+      if (!ornament.hung) {
+        ornament.hung = true;
+        for (let i = 0; i < 60; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 3 + Math.random() * 6;
+          sparks.add({
+            x: mesh.position.x, y: mesh.position.y, z: mesh.position.z - this.s + 1, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, vz: Math.random() * 4,
+            life: 0.7 + Math.random() * 0.5, size: 0.7, grow: 0.2, color: GOLDEN, strength: 1.5, gravity: 4, drag: 1.2,
+          });
+        }
+      }
+      // A new piece comes large and swings until it hangs still.
+      const settle = clamp(age / 1.3, 0, 1);
+      const swing = fresh ? Math.exp(-Math.max(0, age) * 1.6) * 0.7 : 0;
+      mesh.scale.setScalar(ORNAMENT * (settle < 1 ? smoothstep(0, 0.35, settle) * (1 + 0.8 * (1 - settle) ** 2) : 1));
+      mesh.rotation.set(0, Math.sin(time * 0.7 + phase) * 0.35, Math.sin(time * 1.3 + phase) * 0.05 + Math.sin(age * 9) * swing);
+    }
     const joy = this.running ? smoothstep(1, 3, this.clock) * (0.25 + this.share * 0.75) : 0.15;
     for (const place of this.places) {
       this.dummy.position.set(place.x, Math.abs(Math.sin(time * 5 + place.phase)) * joy * 0.55, place.z);
@@ -166,7 +219,7 @@ export class Finale {
     this.group.traverse((object) => {
       if (object instanceof THREE.Mesh || object instanceof THREE.Points) object.geometry.dispose();
     });
-    [this.tree, this.people, this.starMaterial, this.bulbs.material].forEach((material) => material.dispose());
+    [this.tree, this.people, this.pieces, this.starMaterial, this.bulbs.material].forEach((material) => material.dispose());
     this.crowd.forEach((mesh) => mesh.dispose());
     this.group.removeFromParent();
   }
@@ -185,7 +238,7 @@ export class Finale {
       // More bulbs at the bottom, where the tree is wide.
       const t = 1 - Math.sqrt(1 - ((i + 0.5) / LIGHTS) * 0.985);
       const angle = i * 2.39996;
-      const radius = RADIUS * (1 - t) ** 0.85 * 1.04 + 0.5;
+      const radius = girth(t) * 1.04 + 0.5;
       const y = 4 + t * (HEIGHT - 5);
       position.push(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
       color.set(random.pick(COLORS));

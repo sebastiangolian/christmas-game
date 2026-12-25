@@ -259,6 +259,34 @@ test('letters are granted, remembered and open a team', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Unicorns' })).toHaveCount(0);
 });
 
+test('a night brings a keepsake for the tree', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9,"crown":true}}}'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('pines');
+    window.sleigh.skip(150);
+  });
+  await expect(page.getByText(/New on your tree: Pine cone\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Journey' }).click();
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  await page.getByRole('button', { name: 'Tree' }).click();
+  await expect(page.getByText('You have 2 of 10.')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Little house' })).toContainText('In a golden ring');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Still missing' })).toHaveCount(8);
+  // The sleigh circles the tree and nothing ends the flight.
+  await page.evaluate(() => window.sleigh.skip(60));
+  await expect(page.getByRole('button', { name: 'Tree' })).toHaveAttribute('aria-current', 'true');
+  // Escape goes back to the journey, where the autopilot flies again.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'The journey' })).toBeVisible();
+  const before = await page.evaluate(() => window.sleigh.flight.s);
+  expect(before).toBeLessThan(900);
+  await expect.poll(() => page.evaluate(() => window.sleigh.flight.s)).toBeGreaterThan(before);
+});
+
 test("today's flight counts the days in a row", async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 24, 18));
   await open(page);

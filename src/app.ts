@@ -3,6 +3,7 @@ import { Sound } from './audio/sound';
 import { isDamaged, nightOf, readChallenge, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
+import { HANGING, KEEPSAKES, keepsakeName, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { daringNight, ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot } from './game/pilot';
@@ -19,10 +20,12 @@ import { Hud } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Menus, type Action, type WishState } from './ui/menus';
 
-type State = 'title' | 'challenge' | 'map' | 'workshop' | 'stable' | 'gather' | 'turn' | 'flying' | 'paused' | 'ending' | 'result' | 'postcard';
+type State = 'title' | 'challenge' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'ending' | 'result' | 'postcard';
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
+/** What is left of that time when a new keepsake is hung on the tree. */
+const HUNG = ENDING.arrived - HANGING;
 
 const namesOf = (what: string, items: readonly { name: string }[]): string[] => (items.length ? [`${what}: ${items.map(({ name }) => name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`] : []);
 
@@ -64,6 +67,8 @@ export class Game {
   private landed: Flight | null = null;
   /** Several players take turns. */
   private party: Party | null = null;
+  /** Pieces for the tree that this flight has brought. */
+  private fresh: Keepsake[] = [];
   private photo: HTMLCanvasElement | null = null;
   private greeting = 0;
   private card: HTMLCanvasElement | null = null;
@@ -93,7 +98,8 @@ export class Game {
     follow();
     this.menus.element.addEventListener('keydown', (event) => {
       const arrow = arrowOf(event.code);
-      if (!arrow || (event.target instanceof HTMLInputElement && arrow[0])) return;
+      // Left and right belong to a text, up and down to a list that scrolls.
+      if (!arrow || (event.target instanceof HTMLInputElement && arrow[0]) || (event.target instanceof HTMLUListElement && arrow[1])) return;
       event.preventDefault();
       moveFocus(this.menus.element, ...arrow);
     });
@@ -188,6 +194,8 @@ export class Game {
     this.rival = party
       ? party.leader && { name: party.players[party.leader.player]!.name, trace: party.leader.trace, team }
       : challenge ? { ...challenge, name: challenge.name || 'your friend' } : best && { name: 'your best', trace: best, team };
+    this.fresh = [];
+    this.stage.keepsakes = keepsakes(this.saved.nights);
     this.stage.show(this.flight, this.rival);
     this.before = structuredClone(this.saved.nights);
     // New players have enough to read on their first night.
@@ -240,7 +248,7 @@ export class Game {
 
   /** A menu is open and the autopilot flies behind it. */
   private get idle(): boolean {
-    return this.state === 'title' || this.state === 'challenge' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'gather' || (this.state === 'turn' && this.flight !== this.landed);
+    return this.state === 'title' || this.state === 'challenge' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'gather' || (this.state === 'turn' && this.flight !== this.landed);
   }
 
   /** Escape: one step back from wherever the player is. */
@@ -249,7 +257,7 @@ export class Game {
     else if (this.state === 'paused') this.resume();
     else if (this.state === 'map' || this.state === 'challenge' || this.state === 'gather') this.act('title');
     else if (this.state === 'postcard') this.act('result');
-    else if (this.state === 'workshop' || this.state === 'stable' || this.state === 'result') this.act('map');
+    else if (this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'result') this.act('map');
   }
 
   private act(action: Action, id?: string): void {
@@ -303,8 +311,8 @@ export class Game {
     else if (action === 'play' && !Object.keys(nights).length) this.start(NIGHTS[0]);
     else {
       if (this.receive()) return;
-      if (!this.idle) this.flight = this.demo();
-      this.enter(action === 'end-party' ? 'title' : action === 'title' || action === 'gather' || action === 'workshop' || action === 'stable' ? action : 'map');
+      if (!this.idle || this.state === 'tree') this.flight = this.demo();
+      this.enter(action === 'end-party' ? 'title' : action === 'title' || action === 'gather' || action === 'workshop' || action === 'stable' || action === 'tree' ? action : 'map');
     }
   }
 
@@ -419,8 +427,33 @@ export class Game {
     const night = this.challenge ? nightOf(this.challenge.course)! : this.party ? this.party.night : nextNight(this.saved.nights);
     const flight = new Flight(night, 7);
     flight.s = 260;
+    this.stage.keepsakes = keepsakes(this.saved.nights);
     this.stage.show(flight);
     return flight;
+  }
+
+  /** The player's own tree at home. It gets its lights piece by piece. */
+  private showTree(): void {
+    const flight = new Flight(NIGHTS[0], 7);
+    flight.s = flight.finish;
+    const pieces = keepsakes(this.saved.nights);
+    this.stage.keepsakes = pieces;
+    this.stage.show(flight);
+    this.stage.celebrate(pieces.length / KEEPSAKES.length, pieces.length === KEEPSAKES.length ? 3 : 0);
+    this.stage.skipCelebration();
+    this.flight = flight;
+  }
+
+  /** Lights the tree at the end of a flight and hangs up what the night has brought. */
+  private celebrate(): void {
+    const result = rate(this.flight);
+    if (this.counts && NIGHTS.includes(this.night)) {
+      const now = structuredClone(this.saved.nights);
+      record(now, this.night, result, this.level === 'daring');
+      this.fresh = newKeepsakes(this.saved.nights, now);
+      this.stage.keepsakes = keepsakes(now);
+    }
+    this.stage.celebrate(result.share, result.rating, this.fresh);
   }
 
   private enter(state: State): void {
@@ -451,6 +484,9 @@ export class Game {
       menus.workshop(this.saved);
     } else if (state === 'stable') {
       menus.stable(this.saved);
+    } else if (state === 'tree') {
+      this.showTree();
+      menus.tree(this.saved);
     } else if (state === 'gather') {
       menus.gather(this.saved.players, Party.read(this.saved.party));
     } else if (state === 'turn') {
@@ -510,6 +546,7 @@ export class Game {
         ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
         ...(this.saved.nights[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
+        ...namesOf('New on your tree', newKeepsakes(before, this.saved.nights).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
         ...(firstWreaths ? ['Every wreath of this night is yours!'] : []),
         ...(totalStars(before) < ENDLESS_STARS && totalStars(this.saved.nights) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
         ...namesOf('New in the stable', newTeams(before, this.saved.nights)),
@@ -518,10 +555,11 @@ export class Game {
     };
   }
 
-  /** In the workshop the camera looks closely at the sleigh, in the part of the window that is free. */
+  /** In the workshop the camera looks closely at the sleigh or the tree, in the part of the window that is free. */
   private frameSleigh(): void {
     const { state, menus, stage } = this;
     stage.portrait = state === 'workshop' || state === 'stable' ? { ...menus.freeArea(), team: state === 'stable' } : null;
+    stage.treeFrame = state === 'tree' ? menus.freeArea() : null;
   }
 
   /** Only flights that reach the tree count for the day. */
@@ -617,6 +655,7 @@ export class Game {
 
   private step(dt: number): void {
     const { flight } = this;
+    if (this.state === 'tree') return;
     if (this.idle) {
       flight.step(autopilot(flight), dt);
       for (const event of flight.drainEvents()) this.stage.react(event);
@@ -636,14 +675,12 @@ export class Game {
         this.hud.react(event, (x, y, s) => this.stage.project(x, y, s));
         if (event.type === 'arrived' || event.type === 'lost') {
           this.wait = ENDING[event.type];
-          if (event.type === 'arrived') {
-            const { share, rating } = rate(flight);
-            this.stage.celebrate(share, rating);
-          }
+          if (event.type === 'arrived') this.celebrate();
           this.enter('ending');
         }
       }
     } else if (this.state === 'ending') {
+      if (this.fresh.length && this.wait > HUNG && this.wait - dt <= HUNG) this.sound.wish();
       this.wait -= dt;
       if (this.wait <= 0) this.enter('result');
     }
