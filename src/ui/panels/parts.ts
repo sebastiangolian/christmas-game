@@ -13,7 +13,7 @@ export const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high:
 export const LEVEL_TEXTS: Record<Level, { name: string; text: string }> = {
   gentle: { name: 'Gentle', text: 'Five hearts, and Santa throws the presents by himself.' },
   classic: { name: 'Classic', text: 'Three hearts, and you throw.' },
-  daring: { name: 'Daring', text: 'Two hearts, faster, with a course of its own. Three stars earn the crown of a night.' },
+  daring: { name: 'Daring', text: 'Two hearts, faster, on courses of their own. Three stars earn a crown. Today\'s flight and Endless Night stay classic.' },
 };
 
 export const levels = (chosen: Level): string => `

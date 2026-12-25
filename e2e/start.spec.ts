@@ -135,7 +135,10 @@ test('stars open sleighs and Endless Night', async ({ page }) => {
   await page.reload();
   await page.getByRole('button', { name: 'Start flying' }).click();
   await page.getByRole('button', { name: 'Workshop' }).click();
-  await expect(page.getByRole('button', { name: 'Gingerbread' })).toHaveCount(0);
+  // One that is not there yet can be looked at, and the own one comes back.
+  await page.getByRole('button', { name: 'Gingerbread' }).click();
+  await expect(page.getByText(/Gingerbread: only to look at\. \d more stars will bring it\./)).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).sleigh ?? 'classic')).not.toBe('gingerbread');
   await page.getByRole('button', { name: 'Evergreen' }).click();
   await expect(page.getByRole('button', { name: 'Evergreen' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Back to the journey' }).click();
@@ -256,7 +259,9 @@ test('letters are granted, remembered and open a team', async ({ page }) => {
   await page.getByRole('button', { name: 'Team' }).click();
   await page.getByRole('button', { name: 'Huskies' }).click();
   await expect(page.getByRole('button', { name: 'Huskies' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Unicorns' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Unicorns' }).click();
+  await expect(page.getByText(/Unicorns: only to look at/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Huskies' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a picture can be taken in a pause, from any side', async ({ page }) => {
@@ -297,6 +302,33 @@ test('a picture can be taken in a pause, from any side', async ({ page }) => {
   expect(await page.evaluate(() => window.sleigh.flight.s)).toBe(place);
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.s)).toBeGreaterThan(place);
+});
+
+test('the map remembers where the player comes from, and what is still missing', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const ids = ['hollow', 'pines', 'harbour', 'peaks', 'city', 'blizzard', 'candy', 'clouds', 'pole', 'newyear'];
+    localStorage.setItem('starlight-sleigh', JSON.stringify({ nights: Object.fromEntries(ids.map((id) => [id, { rating: id === 'city' ? 2 : 3, score: 9000 }])), distance: 700 }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByRole('button', { name: /Lantern City/ })).toBeFocused();
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Workshop' })).toBeFocused();
+  // Daring flights have results of their own, and the button for the level keeps the focus.
+  await page.getByRole('button', { name: 'Daring' }).click();
+  await expect(page.getByRole('button', { name: 'Daring' })).toBeFocused();
+  await expect(page.getByText('No crown yet')).toHaveCount(10);
+  await expect(page.locator('.card.is-next')).toContainText('Snowy Hollow');
+  await page.getByRole('button', { name: 'Classic' }).click();
+  await expect(page.getByText('No crown yet')).toHaveCount(0);
+  // The longest flight is a goal on the way, and the next flight begins at the same card.
+  await page.getByRole('button', { name: /Endless Night/ }).click();
+  await expect(page.getByText('record 700 m')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(page.getByRole('button', { name: /Endless Night/ })).toBeFocused();
 });
 
 test('a night brings a keepsake for the tree', async ({ page }) => {
@@ -804,7 +836,7 @@ test('a daring flight has its own course and earns a crown', async ({ page }) =>
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Start flying' }).click();
   await page.getByRole('button', { name: 'Daring' }).click();
-  await expect(page.getByText('Three stars earn the crown of a night.')).toBeVisible();
+  await expect(page.getByText('Three stars earn a crown.')).toBeVisible();
   await page.getByRole('button', { name: /Snowy Hollow/ }).click();
   await expect(page.getByRole('img', { name: '2 of 2 hearts' })).toBeVisible();
   // The letters are about the usual course.

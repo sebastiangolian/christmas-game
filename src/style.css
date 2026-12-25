@@ -62,6 +62,7 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .route svg { width: 1.8rem; height: 1.8rem; filter: drop-shadow(0 1px 3px rgb(5 10 35 / 0.7)); }
 .route-tree { left: calc(100% + 0.9rem); }
 .is-endless .route { display: none; }
+.distance small { margin-left: 0.6rem; font-size: 0.65em; color: var(--dim); }
 .distance { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .hud-right { display: flex; justify-content: flex-end; align-items: flex-start; gap: 0.9rem; }
 .tally { display: flex; align-items: center; gap: 0.4rem; font-size: 1.25rem; padding-top: 0.45rem; font-variant-numeric: tabular-nums; }
@@ -272,6 +273,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .letters-count { font-variant-numeric: tabular-nums; font-weight: 700; }
 .letters .is-done svg { color: var(--pine); }
 .letters .is-fresh { background: rgb(88 224 124 / 0.2); animation: pop 0.5s 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.card-best > .card-hint { font-size: 0.95rem; }
 .wish-count { display: flex; align-items: center; gap: 0.25rem; margin-left: 0.7rem; font-weight: 650; font-size: 0.95rem; }
 .wish-count svg { width: 1.25rem; height: 1.25rem; }
 .wish-count + b { margin-left: auto; }
@@ -280,12 +282,15 @@ button:disabled { opacity: 0.35; cursor: default; }
 
 .menus[data-open='map'] { background: rgb(6 12 38 / 0.62); pointer-events: auto; }
 .map { width: min(68rem, 100%); margin: auto; }
-.map header { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.8rem; }
+/* Stays in view while the cards scroll, with the way back and to the workshop. */
+.map header { position: sticky; top: -0.5rem; z-index: 1; display: flex; align-items: center; gap: 1rem; margin: -0.5rem -0.7rem 0.4rem; padding: 0.5rem 0.7rem; }
+.map.is-scrolled header::before { content: ''; position: absolute; inset: -6rem 0 0; z-index: -1; border-radius: 0 0 1.2rem 1.2rem; background: rgb(10 18 52 / 0.94); }
 .map h2 { font-family: var(--display); font-size: 2.6rem; line-height: 1; margin: 0; flex: 1; }
 .stars-total { display: flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .stars-total svg { color: var(--gold); }
 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
 .cards li { display: grid; }
+.card { scroll-margin: 5.5rem 0 1rem; }
 .card { position: relative; display: grid; grid-template-columns: 100%; align-items: end; padding: 0; min-height: clamp(6.4rem, 18vh, 14rem); border-radius: 1.2rem; overflow: hidden; text-align: left; border: 2px solid var(--edge); background: #101c48; font-weight: 500; }
 .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transition: scale 0.4s; }
 button.card:hover { background: #101c48; border-color: #fff; }
@@ -298,6 +303,7 @@ button.card:hover img { scale: 1.05; }
 .card-best { display: flex; align-items: center; margin-top: 0.15rem; }
 .card .rating { margin: 0; gap: 0.15rem; }
 .medal { margin-left: 0.6rem; }
+.medal:first-child { margin-left: 0; }
 .card-best > b { margin-left: auto; }
 .medal svg { width: 1.5rem; height: 1.5rem; }
 .card .rating svg { width: 1.35rem; height: 1.35rem; }
@@ -337,15 +343,18 @@ button.card:hover img { scale: 1.05; }
 .logbook { color: var(--dim); }
 .logbook b { color: var(--gold); font-variant-numeric: tabular-nums; }
 img.swatch { object-fit: cover; }
+.sleigh.is-locked, div.sleigh { background: none; border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); font-weight: 500; }
+button.sleigh.is-locked:hover { background: rgb(255 255 255 / 0.08); }
 div.sleigh.is-hung { color: var(--ink); }
-div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
 .sleigh[aria-pressed='true'] { border-color: var(--gold); background: rgb(255 212 92 / 0.16); }
 .sleighs li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sleigh small { display: flex; align-items: center; gap: 0.25rem; font-size: 0.85rem; }
 .sleigh small svg { width: 1rem; height: 1rem; color: var(--gold); }
 .sleighs:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 1rem; }
 .swatch { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--dust), transparent 45%), linear-gradient(135deg, var(--body) 45%, var(--dark)); border: 3px solid var(--trim); }
-.is-locked .swatch { filter: grayscale(0.6) brightness(0.6); }
+.is-locked .swatch { filter: brightness(0.75); }
+img.swatch { filter: none; }
+.is-locked img.swatch { filter: grayscale(0.6) brightness(0.6); }
 
 @media (max-height: 800px) {
   .menus[data-open='workshop'] .panel { padding-block: 1.1rem; }

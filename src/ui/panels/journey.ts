@@ -1,26 +1,36 @@
 import { dailyFlight, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
-import { ENDLESS_STARS, isOpen, nextNight, totalStars } from '../../progress';
+import type { Level } from '../../game/flight';
+import { ENDLESS_STARS, isOpen, totalStars, type NightRecord } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
 import { levels, number, rating } from './parts';
 
-/** The map: every night, today's flight and Endless Night. */
-export const map = ({ nights: progress, settings, distance, daily }: Saved, today: string): string => {
-  const next = nextNight(progress);
-  const cards = NIGHTS.map((night, i) => {
-    const best = progress[night.id];
+/** What a night has brought so far. */
+const best = (record: NightRecord | undefined, level: Level): string => {
+  const medal = (icon: string, label: string): string => `<span class="medal" role="img" aria-label="${label}">${icon}</span>`;
+  const score = (points: number | undefined): string => (points ? `<b>${number.format(points)}</b>` : '');
+  // On the courses for experts only their own results count.
+  if (level === 'daring') return `<span class="card-best">${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : '<span class="card-hint">No crown yet</span>'}${score(record?.daring)}</span>`;
+  const wishes = record?.wishes?.length ?? 0;
+  return `<span class="card-best">${rating(record?.rating ?? 0)}${record?.wreaths ? medal(icons.wreath, 'All wreaths caught') : ''}${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : ''}${record?.rating || wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${wishes}/3</span><span class="sr">${wishes} of 3 wishes granted</span></span>` : ''}${score(record?.score)}</span>`;
+};
+
+/** Every night, today's flight and Endless Night. `here`: the card that stands out, `focus`: the one that is chosen, or the workshop. */
+export const cards = ({ nights: progress, settings, distance, daily }: Saved, today: string, here: string, focus = here): string => {
+  const card = (id: string, open: boolean, inner: string, kind = ''): string =>
+    open
+      ? `<li${kind && ` class="${kind}"`}><button type="button" class="card${id === here ? ' is-next' : ''}" data-action="fly" data-id="${id}" ${id === focus ? 'data-focus' : ''}>${inner}</button></li>`
+      : `<li${kind && ` class="${kind}"`}><div class="card is-locked">${inner}<span class="lock">${icons.lock}</span></div></li>`;
+  const journey = NIGHTS.map((night, i) => {
     const open = isOpen(progress, night);
-    const inner = `
+    return card(night.id, open, `
       <img src="./lands/${night.land}.jpg" alt="" width="480" height="270" />
       <span class="card-text">
         <span class="card-name">${i + 1}. ${night.name}</span>
         <span class="card-hint">${open ? night.hint : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`}</span>
-        ${open ? `<span class="card-best">${rating(best?.rating ?? 0)}${best?.wreaths ? `<span class="medal" role="img" aria-label="All wreaths caught">${icons.wreath}</span>` : ''}${best?.crown ? `<span class="medal" role="img" aria-label="Crown of a daring flight">${icons.crown}</span>` : ''}${best?.wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${best.wishes.length}/3</span><span class="sr">${best.wishes.length} of 3 wishes granted</span></span>` : ''}${best?.score ? `<b>${number.format(best.score)}</b>` : ''}</span>` : ''}
-      </span>`;
-    return open
-      ? `<li><button type="button" class="card${night === next ? ' is-next' : ''}" data-action="fly" data-id="${night.id}" ${night === next ? 'data-focus' : ''}>${inner}</button></li>`
-      : `<li><div class="card is-locked">${inner}<span class="lock">${icons.lock}</span></div></li>`;
+        ${open ? best(progress[night.id], settings.level) : ''}
+      </span>`);
   });
   const stars = totalStars(progress);
   const wide = `
@@ -40,23 +50,21 @@ export const map = ({ nights: progress, settings, distance, daily }: Saved, toda
       <span class="card-hint">${stars ? `<b>${twist.name}</b>` : `Earn a star in ${NIGHTS[0]!.name} to open it.`}</span>
       ${flown || streak ? `<span class="card-best">${flown ? rating(flown.rating) : ''}${streak ? `<span class="streak">${icons.flame}${streak} ${streak === 1 ? 'day' : 'days'} in a row</span>` : ''}${flown ? `<b>${number.format(flown.score)}</b>` : ''}</span>` : ''}
     </span>`;
-  cards.push(
-    stars
-      ? `<li class="daily"><button type="button" class="card" data-action="fly" data-id="${flight.id}">${dailyInner}</button></li>`
-      : `<li class="daily"><div class="card is-locked">${dailyInner}<span class="lock">${icons.lock}</span></div></li>`,
-    stars >= ENDLESS_STARS
-      ? `<li class="wide"><button type="button" class="card" data-action="fly" data-id="${ENDLESS.id}">${wide}</button></li>`
-      : `<li class="wide"><div class="card is-locked">${wide}<span class="lock">${icons.lock}</span></div></li>`,
-  );
+  return [...journey, card(flight.id, stars > 0, dailyInner, 'daily'), card(ENDLESS.id, stars >= ENDLESS_STARS, wide, 'wide')].join('');
+};
+
+/** The map. `focus`: `workshop` for somebody who comes back from there. */
+export const map = (saved: Saved, today: string, here: string, focus: string): string => {
+  const { nights: progress, settings } = saved;
   return `
     <section class="map" aria-labelledby="map-title">
       <header>
         <button type="button" class="round" data-action="title" aria-label="Back to the title">${icons.back}</button>
         <h2 id="map-title">The journey</h2>
-        <button type="button" data-action="workshop">${icons.sleigh}<span class="label">Workshop</span></button>
-        <p class="stars-total">${icons.star}<b>${stars}</b>/${NIGHTS.length * 3}<span class="sr">stars</span></p>
+        <button type="button" data-action="workshop" ${focus === 'workshop' ? 'data-focus' : ''}>${icons.sleigh}<span class="label">Workshop</span></button>
+        <p class="stars-total">${icons.star}<b>${totalStars(progress)}</b>/${NIGHTS.length * 3}<span class="sr">stars</span></p>
       </header>
       ${levels(settings.level)}
-      <ol class="cards">${cards.join('')}</ol>
+      <ol class="cards">${cards(saved, today, here, focus)}</ol>
     </section>`;
 };

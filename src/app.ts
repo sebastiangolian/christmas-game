@@ -9,13 +9,15 @@ import { daringNight, ENDLESS, landAt, NIGHTS, type Night } from './game/nights'
 import { Party, partyNights } from './game/party';
 import { autopilot } from './game/pilot';
 import { rate, type Result } from './game/rating';
+import { sleighById } from './game/sleighs';
+import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
 import { Input } from './input';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { rumble } from './pads';
 import { granted, isSure, progressOf, wishesOf } from './game/wishes';
-import { currentSleigh, currentTeam, ENDLESS_STARS, isOpen, nextNight, nightAfter, newSleighs, newTeams, grant, record, totalStars, type Progress } from './progress';
+import { currentSleigh, currentTeam, ENDLESS_STARS, hasTeam, isOpen, isUnlocked, needOf, nextNight, nightAfter, newSleighs, newTeams, grant, record, suggested, totalStars, totalWishes, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
 import { Hud } from './ui/hud';
@@ -74,6 +76,10 @@ export class Game {
   /** Pieces for the tree that this flight has brought. */
   private fresh: Keepsake[] = [];
   private readonly orbit: Orbit;
+  /** The last flight of this visit that was not with friends. */
+  private flown: string | null = null;
+  /** The scene shows a sleigh or a team that is not there yet. */
+  private previewing = false;
   private photo: HTMLCanvasElement | null = null;
   private greeting = 0;
   private card: HTMLCanvasElement | null = null;
@@ -204,12 +210,13 @@ export class Game {
     this.rival = party
       ? party.leader && { name: party.players[party.leader.player]!.name, trace: party.leader.trace, team }
       : challenge ? { ...challenge, name: challenge.name || 'your friend' } : best && { name: 'your best', trace: best, team };
+    if (!party) this.flown = night.id;
     this.fresh = [];
     this.stage.keepsakes = keepsakes(this.saved.nights);
     this.stage.show(this.flight, this.rival);
     this.before = structuredClone(this.saved.nights);
     // New players have enough to read on their first night.
-    this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0);
+    this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.saved.distance : 0);
     if (night.id === 'daily') this.hud.announce(today.twist.name, today.twist.text);
     this.input.reset();
     this.enter('flying');
@@ -290,6 +297,7 @@ export class Game {
       else settings[action] = ((settings[action] + 3) % 4) as Volume;
       this.sound.set(settings.music, settings.effects);
       this.menus.showSettings(settings);
+      if (action === 'level') this.menus.showCards(this.saved, dayOf(new Date()), suggested(this.saved.nights, settings.level, this.flown));
       save(this.saved);
       this.sound.click();
       return;
@@ -306,9 +314,18 @@ export class Game {
     }
     const { nights } = this.saved;
     if (action === 'sleigh' || action === 'team') {
-      this.saved[action] = action === 'sleigh' ? currentSleigh(nights, id!).id : currentTeam(nights, id!).id;
+      const look = action === 'sleigh' ? sleighById(id!) : null;
+      const team = action === 'team' ? teamById(id!) : null;
+      if ((look && !isUnlocked(nights, look)) || (team && !hasTeam(nights, team))) {
+        // Not there yet, but worth a look.
+        this.previewing = true;
+        this.stage.changeSleigh(look ?? currentSleigh(nights, this.saved.sleigh), team ?? currentTeam(nights, this.saved.team));
+        this.menus.showNeed(look ? `${look.name}: only to look at. ${needOf(nights, look)}` : `${team!.name}: only to look at. ${team!.wishes - totalWishes(nights)} more wishes bring them.`);
+        return;
+      }
+      this.saved[action] = id!;
       save(this.saved);
-      this.stage.changeSleigh(currentSleigh(nights, this.saved.sleigh), currentTeam(nights, this.saved.team));
+      this.dress();
       this.menus.showChoice(action, this.saved[action]);
       return;
     }
@@ -343,6 +360,13 @@ export class Game {
       if (!this.idle || this.state === 'tree') this.flight = this.demo();
       this.enter(action === 'end-party' ? 'title' : action === 'title' || action === 'gather' || action === 'workshop' || action === 'stable' || action === 'tree' ? action : 'map');
     }
+  }
+
+  /** The sleigh and the team that the player has chosen. */
+  private dress(): void {
+    const { nights, sleigh, team } = this.saved;
+    this.previewing = false;
+    this.stage.changeSleigh(currentSleigh(nights, sleigh), currentTeam(nights, team));
   }
 
   /** A new evening with the players of the panel, or once more with the same ones. */
@@ -505,7 +529,9 @@ export class Game {
   }
 
   private enter(state: State): void {
+    const from = this.state;
     this.state = state;
+    if (this.previewing) this.dress();
     if (state === 'camera') this.orbit.start();
     else this.orbit.stop();
     const { surface, hud, menus } = this;
@@ -528,7 +554,8 @@ export class Game {
       menus.challenge(nightOf(course)!, { name, score: trace.total, level });
       this.sound.play(silentNight);
     } else if (state === 'map') {
-      menus.map(this.saved, dayOf(new Date()));
+      const here = suggested(this.saved.nights, this.saved.settings.level, this.flown);
+      menus.map(this.saved, dayOf(new Date()), here, from === 'workshop' || from === 'stable' || from === 'tree' ? 'workshop' : here);
       this.sound.play(silentNight);
     } else if (state === 'workshop') {
       menus.workshop(this.saved);
@@ -562,6 +589,8 @@ export class Game {
       save(this.saved);
       return this.enter('turn');
     }
+    // What the longest flight was before this one.
+    const record = this.saved.distance;
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
     const { newBest, news } = this.counts ? this.keep(result, wishes) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
@@ -576,10 +605,10 @@ export class Game {
       wishes: (this.lettersHere ? wishesOf(night.id) : []).map((wish, i) => ({
         done: this.saved.nights[night.id]?.wishes?.includes(i) ?? false,
         fresh: wishes.includes(i) && !before[night.id]?.wishes?.includes(i),
-        progress: flight.phase === 'arrived' && wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
+        progress: wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
-      newBest, news, distance, race, daring: this.level === 'daring', postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      newBest, news, distance, record, race, daring: this.level === 'daring', postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0,
     });
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);
