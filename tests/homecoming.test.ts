@@ -72,8 +72,8 @@ it('counts days in a row, and only flights that reach the tree', () => {
   saved.traces['2026-12-24'] = flown(9000).toString();
   expect(land(saved, { night: daily, flight: { s: 900, phase: 'lost' }, rating: 0 })).toMatchObject({ newBest: false, news: ['Only a flight that reaches the tree counts for the day.'] });
   expect(saved.daily.day).toBe('2026-12-24');
-  expect(land(saved, { night: daily, rating: 2 })).toMatchObject({ newBest: false, news: ['5 days in a row!', 'Tomorrow brings another flight.'] });
-  expect(land(saved, { night: daily, score: 1200 })).toMatchObject({ newBest: true, news: ['Your best flight today!'] });
+  expect(land(saved, { night: daily, rating: 2 })).toMatchObject({ newBest: false, news: ['5 days in a row!', expect.stringMatching(/^Tomorrow: [A-Z]/)] });
+  expect(land(saved, { night: daily, score: 1200 })).toMatchObject({ newBest: true, news: ['Your best flight today!', expect.stringMatching(/^Tomorrow: /)] });
   expect(saved.daily).toEqual({ day: TODAY, score: 1200, rating: 2, streak: 5, longest: 5, classic: 1200, beaten: 0 });
   expect(saved.nights.daily).toBeUndefined();
   // The flight of yesterday is gone, the one of today stays.

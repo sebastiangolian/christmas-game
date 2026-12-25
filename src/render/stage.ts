@@ -123,6 +123,8 @@ export class Stage {
   onWhistle: () => void = () => undefined;
   /** What the player has collected for the tree at the end of every flight. */
   keepsakes: readonly Keepsake[] = [];
+  /** Snowmen who come to the tree. */
+  friends = 0;
   /** No shaking, leaning or speed blur. */
   still = false;
   /** The free part of the window that the tree fills when the player looks at the own one. */
@@ -206,6 +208,7 @@ export class Stage {
     if (Number.isFinite(flight.night.length)) {
       this.finale = new Finale(this.treeGlow, flight.night.land);
       this.finale.decorate(this.keepsakes);
+      this.finale.invite(this.friends);
       this.scene.add(this.finale.group);
     }
     this.train?.dispose();

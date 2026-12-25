@@ -1,5 +1,5 @@
 import { isFull, monthName, monthOf, openCount, opened, starsOn } from './game/calendar';
-import { longestOf, recordDaily, streakOn } from './game/daily';
+import { dailyFlight, dayAfter, longestOf, recordDaily, streakOn } from './game/daily';
 import type { Flight } from './game/flight';
 import type { Level } from './game/rules';
 import { keepsakeName, newKeepsakes } from './game/keepsakes';
@@ -69,7 +69,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...(daily?.broken ? [`A new row of days begins. Your longest one: ${daily.broken}.`] : []),
     ...(daily && flight.phase === 'lost' ? [`Only a flight that reaches the tree ${landing.late ? 'opens its window' : 'counts for the day'}.`] : []),
     ...(daily?.month ? [`Every window of ${daily.month} is open!`] : daily?.opened && landing.late ? ['Another window of your calendar is open.'] : []),
-    ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
+    ...(daily?.newBest ? ['Your best flight today!'] : []),
     ...(best.opened ? [`${best.opened.name} is open now.`] : []),
     ...(duel?.won ? [duel.text] : []),
     ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
@@ -79,6 +79,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...(totalStars(before) < ENDLESS_STARS && totalStars(now) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
     ...namesOf('New in the stable', newTeams(before, now)),
     ...namesOf('New in the workshop', newSleighs(before, now, windows, openCount(saved.windows))),
+    ...(daily && !landing.late && flight.phase === 'arrived' ? [`Tomorrow: ${dailyFlight(dayAfter(landing.day)).twist.name}.`] : []),
   ];
   // After the first star of a night, unless there is a lot to read already.
   if (level === 'classic' && !duel && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(opponents, now[night.id]!.classic)].filter(Boolean));

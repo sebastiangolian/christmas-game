@@ -1,6 +1,6 @@
 import { around, dayName, daysOf, monthName, monthOf, startOf, starsOn } from '../../game/calendar';
 import { FIRST_DAY } from '../../game/challenge';
-import { dailyFlight, longestOf, streakOn } from '../../game/daily';
+import { dailyFlight, dayAfter, longestOf, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/rules';
 import { called, nextRank, rankOf } from '../../game/ranks';
@@ -68,12 +68,14 @@ export const cards = ({ nights: progress, settings, daily, ...saved }: Saved, to
     </span>`;
   const { night: flight, twist } = dailyFlight(today);
   const flown = daily?.day === today ? daily : null;
+  // Whoever has flown today looks forward to the next one.
+  const surprise = flown ? `Tomorrow: ${dailyFlight(dayAfter(today)).twist.name}` : `<b>${twist.name}</b>`;
   const streak = streakOn(daily, today);
   const dailyInner = `
     <img src="./lands/${flight.land}.jpg" alt="" width="480" height="270" />
     <span class="card-text">
       <span class="card-name">${flight.name}</span>
-      <span class="card-hint">${stars ? `<b>${twist.name}</b>` : `Earn a star in ${NIGHTS[0]!.name} to open it.`}</span>
+      <span class="card-hint">${stars ? surprise : `Earn a star in ${NIGHTS[0]!.name} to open it.`}</span>
       ${flown || streak ? `<span class="card-best">${flown ? rating(flown.rating) : ''}${streak ? `<span class="streak">${icons.flame}${streak} ${streak === 1 ? 'day' : 'days'}${flown?.beaten ? '<span class="sr"> in a row</span>' : ' in a row'}</span>` : ''}${flown?.beaten ? `<span class="wish-count">${icons.race}<span aria-hidden="true">${flown.beaten}/3</span><span class="sr">${flown.beaten} of 3 opponents beaten</span></span>` : ''}${flown ? `<b>${number.format(flown.score)}</b>` : ''}</span>` : ''}
     </span>`;
   const ofToday = card(flight.id, stars > 0, dailyInner, 'daily');

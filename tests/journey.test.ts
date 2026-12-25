@@ -15,14 +15,14 @@ const phone: Luggage = {
   sleigh: 'aurora', team: 'huskies', distance: 5200, dawn: 3100,
   daily: { day: '2026-12-25', score: 7000, rating: 2, streak: 6 },
   windows: { '2026-12': '...................002012' },
-  logbook: { flights: 40, presents: 700, metres: 90_000, told: 500 },
+  logbook: { flights: 40, presents: 700, metres: 90_000, told: 500, friends: 4 },
 };
 const laptop: Luggage = {
   nights: { hollow: { rating: 2, score: 9900, classic: 6000, wreaths: true, wishes: [1] }, harbour: { rating: 2, score: 5000 } },
   sleigh: 'classic', team: 'reindeer', distance: 6100, dawn: 900,
   daily: { day: '2026-12-18', score: 9000, rating: 3, streak: 9 },
   windows: { '2026-12': '.........1111111113.1' },
-  logbook: { flights: 12, presents: 900, metres: 30_000, told: 0 },
+  logbook: { flights: 12, presents: 900, metres: 30_000, told: 0, friends: 4 },
 };
 
 it('takes everything along in a link', () => {
@@ -72,7 +72,8 @@ it('refuses a link longer than any journey, and has room for a complete one', ()
   expect(readJourney(forged({ note: 'x'.repeat(9000) }, 'classic', 'reindeer', 0, null, null), TODAY)).toBeNull();
   const nights = Object.fromEntries(NIGHTS.map(({ id }) => [id, { rating: 3 as const, score: 123_456, classic: 123_456, daring: 123_456, wreaths: true, crown: true, wishes: [0, 1, 2] }]));
   const link = writeJourney({ ...phone, nights }, TODAY);
-  expect(link.length).toBeLessThan(1800);
+  // Some messengers cut whatever is longer than 2000 letters, and the address comes in front of it.
+  expect(link.length).toBeLessThan(1850);
   expect(readJourney(link, TODAY)?.nights).toEqual(nights);
 });
 
@@ -101,7 +102,7 @@ it('keeps the best of both devices', () => {
     pines: { rating: 1, score: 4000 },
     harbour: { rating: 2, score: 5000 },
   });
-  expect(both).toMatchObject({ sleigh: 'classic', team: 'reindeer', distance: 6100, dawn: 3100, daily: phone.daily, logbook: { flights: 40, presents: 900, metres: 90_000, told: 500 } });
+  expect(both).toMatchObject({ sleigh: 'classic', team: 'reindeer', distance: 6100, dawn: 3100, daily: phone.daily, logbook: { flights: 40, presents: 900, metres: 90_000, told: 500, friends: 4 } });
 });
 
 it('counts nothing twice when the same link is opened again, and both ways lead to the same journey', () => {
