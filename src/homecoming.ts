@@ -3,11 +3,11 @@ import { longestOf, recordDaily, streakOn } from './game/daily';
 import type { Flight } from './game/flight';
 import type { Level } from './game/rules';
 import { keepsakeName, newKeepsakes } from './game/keepsakes';
-import { courseId, daringCourse, ENDLESS, type Night } from './game/nights';
+import { courseId, daringCourse, ENDLESS, NIGHTS, type Night } from './game/nights';
 import { rankOf } from './game/ranks';
 import type { Result } from './game/rating';
 import { Trace } from './game/trace';
-import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalStars, type Progress } from './progress';
+import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalCrowns, totalStars, type Progress } from './progress';
 import type { Saved } from './store';
 
 /** A flight that is over. */
@@ -59,7 +59,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
     ...(best.opened ? [`${best.opened.name} is open now.`] : []),
     ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
-    ...(now[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
+    ...(now[night.id]?.crown && !before[night.id]?.crown ? [`Crown ${totalCrowns(now)} of ${NIGHTS.length}! It adds a golden ring to your tree.`] : []),
     ...namesOf('New on your tree', newKeepsakes(before, now).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
     ...(result.allWreaths && !endless && !daily && !before[night.id]?.wreaths ? ['Every wreath of this night is yours!'] : []),
     ...(totalStars(before) < ENDLESS_STARS && totalStars(now) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),

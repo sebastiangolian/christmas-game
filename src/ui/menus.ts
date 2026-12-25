@@ -123,6 +123,8 @@ export class Menus {
   showCards(saved: Saved, today: string, here: string): void {
     const cards = this.element.querySelector('.cards');
     if (cards) cards.innerHTML = journey.cards(saved, today, here);
+    const total = this.element.querySelector('.stars-total');
+    if (total) total.innerHTML = journey.total(saved.nights, saved.settings.level);
   }
 
   /** The flights of a month. */

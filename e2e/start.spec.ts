@@ -252,7 +252,7 @@ test('letters are granted, remembered and open a team', async ({ page }) => {
   await page.getByRole('button', { name: /Snowy Hollow/ }).click();
   await expect(page.getByText('Letters for this night')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('list', { name: 'Wishes' }).getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByRole('list', { name: 'Letters' }).getByRole('listitem')).toHaveCount(3);
   await page.keyboard.press('Escape');
   await page.evaluate(() => {
     window.sleigh.auto = true;
@@ -1141,7 +1141,8 @@ test('a daring flight has its own course and earns a crown', async ({ page }) =>
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Start flying' }).click();
   await page.getByRole('button', { name: 'Daring' }).click();
-  await expect(page.getByText('Three stars earn a crown.')).toBeVisible();
+  await expect(page.getByText('Three stars earn a crown, and crowns bring sleighs.')).toBeVisible();
+  await expect(page.locator('.stars-total')).toHaveText('0/10crowns');
   await page.getByRole('button', { name: /Snowy Hollow/ }).click();
   await expect(page.getByRole('img', { name: '2 of 2 hearts' })).toBeVisible();
   // The letters are about the usual course.
@@ -1150,7 +1151,7 @@ test('a daring flight has its own course and earns a crown', async ({ page }) =>
     window.sleigh.auto = true;
     for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
   });
-  await expect(page.getByText('The crown of this night is yours!')).toBeVisible();
+  await expect(page.getByText('Crown 1 of 10! It adds a golden ring to your tree.')).toBeVisible();
   await expect(page.getByText('Snowy Hollow, daring flight')).toBeVisible();
   await page.getByRole('button', { name: 'Journey' }).click();
   await expect(page.getByRole('img', { name: 'Crown of a daring flight' })).toBeVisible();

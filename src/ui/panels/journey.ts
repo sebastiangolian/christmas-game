@@ -4,7 +4,7 @@ import { dailyFlight, longestOf, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/rules';
 import { nextRank, rankOf } from '../../game/ranks';
-import { ENDLESS_STARS, isComplete, isOpen, totalStars, type NightRecord } from '../../progress';
+import { ENDLESS_STARS, isComplete, isOpen, totalCrowns, totalStars, type NightRecord, type Progress } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
 import { levels, number, rating } from './parts';
@@ -18,7 +18,7 @@ const best = (record: NightRecord | undefined, level: Level): string => {
   // On the courses for experts only their own results count.
   if (level === 'daring') return `<span class="card-best">${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : `<span class="card-hint">${record?.missingCrown ? `Crown: ${record.missingCrown} more` : 'No crown yet'}</span>`}${score(record?.daring)}</span>`;
   const wishes = record?.wishes?.length ?? 0;
-  return `<span class="card-best">${rating(record?.rating ?? 0)}${record?.wreaths ? medal(icons.wreath, 'All wreaths caught') : ''}${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : ''}${record?.rating || wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${wishes}/3</span><span class="sr">${wishes} of 3 wishes granted</span></span>` : ''}${score(record?.score)}</span>`;
+  return `<span class="card-best">${rating(record?.rating ?? 0)}${record?.wreaths ? medal(icons.wreath, 'All wreaths caught') : ''}${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : ''}${record?.rating || wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${wishes}/3</span><span class="sr">${wishes} of 3 letters answered</span></span>` : ''}${score(record?.score)}</span>`;
 };
 
 /** Every night, today's flight and Endless Night. `here`: the card that stands out, `focus`: the one that is chosen, or the workshop. */
@@ -69,6 +69,12 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
   return [...journey, stars ? ofToday.replace('</li>', `<button type="button" class="round" data-action="calendar" aria-label="Calendar: the flights of other days" ${focus === 'calendar' ? 'data-focus' : ''}>${icons.calendar}</button></li>`) : ofToday, card(ENDLESS.id, stars >= ENDLESS_STARS, wide, 'wide')].join('');
 };
 
+/** How far the journey has come: in stars, or in crowns for those who fly for them. */
+export const total = (progress: Progress, level: Level): string => {
+  const [icon, count, all, word] = level === 'daring' ? [icons.crown, totalCrowns(progress), NIGHTS.length, 'crowns'] : [icons.star, totalStars(progress), NIGHTS.length * 3, 'stars'];
+  return `${icon}<b>${count}</b>/${all}<span class="sr">${word}</span>`;
+};
+
 /** The map. `focus`: `workshop` or `calendar` for somebody who comes back from there. */
 export const map = (saved: Saved, today: string, here: string, focus: string): string => {
   const { nights: progress, settings } = saved;
@@ -78,7 +84,7 @@ export const map = (saved: Saved, today: string, here: string, focus: string): s
         <button type="button" class="round" data-action="title" aria-label="Back to the title">${icons.back}</button>
         <h2 id="map-title">The journey</h2>
         <button type="button" data-action="workshop" ${focus === 'workshop' ? 'data-focus' : ''}>${icons.sleigh}<span class="label">Workshop</span></button>
-        <p class="stars-total">${icons.star}<b>${totalStars(progress)}</b>/${NIGHTS.length * 3}<span class="sr">stars</span></p>
+        <p class="stars-total">${total(progress, settings.level)}</p>
       </header>
       ${levels(settings)}
       <ol class="cards">${cards(saved, today, here, focus)}</ol>
@@ -116,6 +122,7 @@ export const calendar = ({ windows, daily }: Saved, today: string, month: string
         <h3>${monthName(month)} ${month.slice(0, 4)} <small>${open} of ${days.length} open</small></h3>
         ${turn(after, icons.later, 'The month after')}
       </div>
+      <p class="weekdays" aria-hidden="true">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((day) => `<span>${day}</span>`).join('')}</p>
       <ol class="windows">${items.join('')}</ol>
     </section>`;
 };

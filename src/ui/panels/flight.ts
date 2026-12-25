@@ -78,8 +78,8 @@ export const camera = (canShare: boolean, device: Device): string => {
     <section class="viewfinder" aria-label="Take a picture">
       <p aria-live="polite">${LOOK[device]}</p>
       <div>
-        <button type="button" class="round" data-action="paused" aria-label="Back to the pause">${icons.back}</button>
-        ${look('left', 'Turn left', icons.left)}${look('right', 'Turn right', icons.right)}${look('up', 'Higher', icons.plus.replace('M12 5v14M5 12h14', 'm6 14 6-6 6 6'))}${look('down', 'Lower', icons.plus.replace('M12 5v14M5 12h14', 'm6 10 6 6 6-6'))}${look('closer', 'Closer', icons.plus)}${look('further', 'Further away', icons.minus)}
+        <button type="button" class="round" data-action="paused" aria-label="Back to the pause">${icons.cross}</button>
+        ${look('left', 'Turn left', icons.earlier)}${look('right', 'Turn right', icons.later)}${look('up', 'Higher', icons.plus.replace('M12 5v14M5 12h14', 'm6 14 6-6 6 6'))}${look('down', 'Lower', icons.plus.replace('M12 5v14M5 12h14', 'm6 10 6 6 6-6'))}${look('closer', 'Closer', icons.plus)}${look('further', 'Further away', icons.minus)}
         <button type="button" class="main-button" data-action="snap" data-focus>${icons.camera} ${canShare ? 'Send' : 'Save'}</button>
       </div>
     </section>`;
@@ -129,7 +129,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       ${details.offerGentle ? '<p>A gentle flight has five hearts, and Santa throws by himself.</p>' : ''}
       ${newsLines(details.news)}
       <dl class="numbers">
-        <div><dt>Score</dt><dd>${number.format(result.score)}</dd></div>
+        <div ${details.newBest && !endless ? 'class="is-best"><dt>New best' : '><dt>Score'}</dt><dd>${number.format(result.score)}</dd></div>
         <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>
         <div><dt>Perfect</dt><dd>${details.perfects}</dd></div>
         <div><dt>Best row</dt><dd>${details.bestCombo}</dd></div>
@@ -140,7 +140,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
         ${details.triumph ? `<button type="button" class="main-button" data-focus data-action="home">${icons.tree} Home to your tree</button>` : more ? `<button type="button" class="main-button" data-focus data-action="calendar">${icons.calendar} Calendar</button>` : ''}
         ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
         ${details.offerGentle ? `<button type="button" data-action="gentle">${icons.gentle} Gentle flight</button>` : ''}
-        ${details.late && !more ? '<button type="button" data-action="calendar">Calendar</button>' : ''}
+        ${details.late && (details.triumph || !more) ? '<button type="button" data-action="calendar">Calendar</button>' : ''}
         ${details.late ? '' : '<button type="button" data-action="map">Journey</button>'}
         ${details.postcard && !details.offerGentle ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${race ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}
       </div>
