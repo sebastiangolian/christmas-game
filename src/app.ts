@@ -268,10 +268,12 @@ export class Game {
     if (!party) this.flown = night.id;
     this.fresh = [];
     this.stage.keepsakes = keepsakes(this.saved.nights);
+    this.stage.friends = this.saved.logbook.friends;
     this.stage.show(this.flight, this.rival);
     this.before = structuredClone(this.saved.nights);
     this.record = this.saved[longestKey(this.level)];
     this.hud.known = this.saved.known;
+    this.hud.isFirst = NIGHTS.includes(night) && !this.saved.nights[night.id]?.rating;
     // New players have enough to read on their first night.
     this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0, this.racing);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
@@ -643,6 +645,7 @@ export class Game {
     const flight = new Flight(night, 7);
     flight.s = 260;
     this.stage.keepsakes = keepsakes(this.saved.nights);
+    this.stage.friends = this.saved.logbook.friends;
     this.stage.show(flight);
     return flight;
   }
@@ -653,6 +656,7 @@ export class Game {
     flight.s = flight.finish;
     const pieces = keepsakes(this.saved.nights);
     this.stage.keepsakes = pieces;
+    this.stage.friends = this.saved.logbook.friends;
     this.stage.show(flight);
     this.stage.celebrate(pieces.length / KEEPSAKES.length, pieces.length === KEEPSAKES.length ? 3 : 0);
     if (quiet) this.stage.skipCelebration();

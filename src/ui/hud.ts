@@ -48,6 +48,13 @@ const CURTAIN_HINTS = 4;
 type Lesson = 'drifts' | 'feasts' | 'snowmen';
 const LESSONS = 3;
 const TIME_TO_READ = 1.4;
+/** For nights that bring something everybody can try at once. */
+const NEW_TONIGHT: Record<string, string> = {
+  harbour: 'New tonight: balloons, and blue stars close beside them. Dare to follow a trail',
+  peaks: 'New tonight: arches of ice. Fly through the middle',
+  candy: 'New tonight: chimneys come in quick volleys. Mind the hot chocolate',
+  newyear: 'New tonight: rockets. A thin line shows where one will rise',
+};
 /** The first chimney is close, metres. */
 const NEWS_UNTIL = 105;
 /** Seconds for the letters at the beginning. */
@@ -108,6 +115,8 @@ export class Hud {
   private news: { item: HTMLElement; rank: number; at: number } | null = null;
   /** Two players on one sleigh. */
   pair = false;
+  /** This night has no star yet. */
+  isFirst = false;
   /** The player has moved the sleigh to the side on this flight. */
   private steered = false;
 
@@ -521,14 +530,15 @@ export class Hud {
   }
 
   /** What this night has that the player has never met. Told before the first chimney, while the hands have time. */
-  private novelty({ night, course, rules }: Flight): string {
+  private novelty({ night, course, rules, showsDares }: Flight): string {
     if (!this.knowsHow || !Number.isFinite(night.length)) return '';
     const { known } = this;
     if (!known.curtains && !rules.calm && course.curtains.length) return `New tonight: ${night.land === 'clouds' ? 'banks of cloud' : 'curtains of lanterns'} across the way. The arrows say over or under`;
     if (!known.drifts && night.drifting) return 'New tonight: some islands drift. The stars lead to where they will be';
     if (!known.feasts && night.feasts) return `New tonight: some houses want <b>three</b> presents${rules.autoThrow ? '' : '. Throw three times, quickly'}`;
     if (!known.snowmen && course.content.hazards.some(({ kind }) => kind === 'snowman')) return `New tonight: snowmen. Mind the snowballs, and ${rules.autoThrow ? 'fly over them with a present' : 'throw them a present'}`;
-    return '';
+    if (!this.isFirst) return '';
+    return night.id === 'harbour' && !showsDares ? 'New tonight: balloons in the fog' : (NEW_TONIGHT[night.id] ?? '');
   }
 
   private hint(flight: Flight, device: Device, dt: number): string {

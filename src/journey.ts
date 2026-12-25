@@ -39,7 +39,7 @@ const honest = ({ nights, sleigh, team, distance, dawn, daily, windows, logbook 
   dawn: real(dawn, MOST.distance),
   daily: daily && isPossible(daily, today) ? daily : null,
   windows: readWindows(windows, dayAfter(today)),
-  logbook: { flights: real(logbook.flights, MOST.flights), presents: real(logbook.presents, MOST.presents), metres: real(logbook.metres, MOST.metres), told: real(logbook.told, MOST.presents) },
+  logbook: { flights: real(logbook.flights, MOST.flights), presents: real(logbook.presents, MOST.presents), metres: real(logbook.metres, MOST.metres), told: real(logbook.told, MOST.presents), friends: real(logbook.friends, MOST.presents) },
 });
 
 const DAY = 86_400_000;
@@ -88,7 +88,7 @@ const joinedDays = (a: DailyRecord | null, b: DailyRecord | null): DailyRecord |
 
 /** The larger numbers, not the sum: the same link may be opened twice, and a journey may come back home. */
 const fuller = (a: Logbook, b: Logbook): Logbook => ({
-  flights: Math.max(a.flights, b.flights), presents: Math.max(a.presents, b.presents), metres: Math.max(a.metres, b.metres), told: Math.max(a.told, b.told),
+  flights: Math.max(a.flights, b.flights), presents: Math.max(a.presents, b.presents), metres: Math.max(a.metres, b.metres), told: Math.max(a.told, b.told), friends: Math.max(a.friends, b.friends),
 });
 
 const isNew = (nights: Progress): boolean => !Object.keys(nights).length;

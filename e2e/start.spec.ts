@@ -1221,7 +1221,7 @@ test('a journey moves to another device and joins the one that is there', async 
 });
 
 test('a journey that is not wanted stays out, and a damaged one says so', async ({ page }) => {
-  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25')}`);
+  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0, friends: 4 } }, '2026-12-25')}`);
   await expect(page.getByRole('dialog', { name: 'Bring this journey here?' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
@@ -1234,7 +1234,7 @@ test('a journey that is not wanted stays out, and a damaged one says so', async 
 test('a journey that arrives during a flight waits for its end', async ({ page }) => {
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Start flying' }).click();
-  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25');
+  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0, friends: 4 } }, '2026-12-25');
   await page.evaluate((hash) => (location.hash = hash), link);
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.getByRole('button', { name: 'Leave the flight' }).click();
@@ -1654,4 +1654,20 @@ test('after the second loss in a row the gentle flight is the way on', async ({ 
   await expect(page.locator('.panel .main-button')).toHaveText('Gentle flight');
   await expect(page.getByText('Its stars open the next night too.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Gentle flight' })).toHaveCount(1);
+});
+
+test('snowmen with a present come to the tree, and today says what tomorrow brings', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}},"logbook":{"flights":3,"presents":40,"metres":5000,"told":0,"friends":2}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('daily');
+    for (let i = 0; i < 300 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(page.getByText(/Tomorrow: [A-Z][\w ]+\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Journey' }).click();
+  await expect(page.getByRole('button', { name: /^Today's flight/ })).toContainText('Tomorrow: ');
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  await page.getByRole('button', { name: 'Tree' }).click();
+  await expect(page.locator('.logbook')).toContainText('2 happy snowmen at your tree');
 });

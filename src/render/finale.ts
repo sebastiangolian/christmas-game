@@ -10,7 +10,7 @@ import type { Land } from '../game/nights';
 import { midnightClock, santasHome } from './models/toys';
 import { floatingGround } from './models/clouds';
 import { buildOrnament } from './models/ornaments';
-import { fir, present, star, villager } from './models/props';
+import { fir, present, snowman, star, villager } from './models/props';
 import { pointScale, type Sparks } from './points';
 
 const HEIGHT = 36;
@@ -53,6 +53,10 @@ const treeShape = (): THREE.BufferGeometry => {
 };
 
 /** The village square at the end of a night, with the tree that shows how well the flight went. */
+/** Places for snowmen, on both sides of the way to the tree: across, and towards the sleigh. They fill up from the middle. */
+const FRIENDS = [[-9, 13], [9, 13], [-13, 15], [13, 15], [-11, 18], [11, 18], [-17, 13], [17, 13], [-16, 18], [16, 18], [-21, 15], [21, 15]] as const;
+export const MOST_FRIENDS = FRIENDS.length;
+
 export class Finale {
   /** Distance of the tree from the start. */
   s = 0;
@@ -78,6 +82,7 @@ export class Finale {
   private readonly starMaterial = solidMaterial({ snow: 0, glow: this.starGlow });
   private readonly bulbs: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly crowd: THREE.InstancedMesh[] = [];
+  private friends: THREE.InstancedMesh | null = null;
   private readonly dummy = new THREE.Object3D();
   private readonly ornaments: { mesh: THREE.Mesh; phase: number; fresh: boolean; hung: boolean }[] = [];
   private readonly places: { x: number; z: number; turn: number; phase: number; mesh: number; slot: number }[] = [];
@@ -134,6 +139,22 @@ export class Finale {
   place(s: number): void {
     this.s = s;
     this.group.position.z = -s;
+  }
+
+  /** So many snowmen have come to see the tree. */
+  invite(count: number): void {
+    this.friends?.removeFromParent();
+    this.friends?.geometry.dispose();
+    this.friends?.dispose();
+    this.friends = null;
+    const guests = Math.min(count, FRIENDS.length);
+    if (!guests) return;
+    const shape = new Builder();
+    snowman(shape, 1.15);
+    this.friends = new THREE.InstancedMesh(shape.build().geometry, this.people, guests);
+    this.friends.frustumCulled = false;
+    this.friends.castShadow = true;
+    this.group.add(this.friends);
   }
 
   /** Hangs the pieces the player has collected on the tree. Fresh ones wait for their moment. */
@@ -250,6 +271,17 @@ export class Finale {
       this.crowd[place.mesh]!.setMatrixAt(place.slot, this.dummy.matrix);
     }
     this.crowd.forEach((mesh) => (mesh.instanceMatrix.needsUpdate = true));
+    if (this.friends) {
+      for (let i = 0; i < this.friends.count; i++) {
+        const [x, z] = FRIENDS[i]!;
+        this.dummy.position.set(x, Math.abs(Math.sin(time * 4 + i * 1.3)) * joy * 0.7, z);
+        this.dummy.rotation.set(0, -x * 0.03, Math.sin(time * 4 + i * 1.3) * joy * 0.12);
+        this.dummy.updateMatrix();
+        this.friends.setMatrixAt(i, this.dummy.matrix);
+      }
+      this.dummy.rotation.z = 0;
+      this.friends.instanceMatrix.needsUpdate = true;
+    }
     // Fireworks: none, a few, or a sky full of them.
     if (this.running && this.rating > 0 && this.clock > 2.4) {
       this.rockets += dt * [0, 0.7, 1.5, 3][this.rating]!;
@@ -263,6 +295,7 @@ export class Finale {
     });
     [this.tree, this.people, this.pieces, this.starMaterial, this.bulbs.material].forEach((material) => material.dispose());
     this.crowd.forEach((mesh) => mesh.dispose());
+    this.friends?.dispose();
     this.group.removeFromParent();
   }
 

@@ -5,6 +5,11 @@ import { NIGHTS, rhythmFor, type Night } from './nights';
 export const dayOf = (date: Date): string =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 
+export const dayAfter = (day: string): string => {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return dayOf(new Date(year, month - 1, date + 1));
+};
+
 export const dayBefore = (day: string): string => {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];
   return dayOf(new Date(year, month - 1, date - 1));
