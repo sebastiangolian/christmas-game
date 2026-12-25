@@ -14,6 +14,7 @@ import { courseId, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Nigh
 import { Party, partyNights } from './game/party';
 import { autopilot, Errands } from './game/pilot';
 import { rate, RATING_STEPS } from './game/rating';
+import { flightOf, nextOpponent } from './game/rivals';
 import { sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
@@ -257,9 +258,11 @@ export class Game {
     this.counts = !party && (this.level === 'daring' || course.edition === night.edition) && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
     const best = Trace.read(this.saved.traces[courseOf(night, day, this.level)]);
     const team = currentTeam(this.saved.nights, this.saved.team);
+    // Somebody of the story flies along until all three are beaten. A night without a star has enough to look at.
+    const opponent = this.counts && this.level === 'classic' && this.saved.nights[night.id]?.rating ? nextOpponent(night.id, this.saved.nights[night.id]!.score) : null;
     this.rival = party
       ? party.leader && { name: party.players[party.leader.player]!.name, trace: party.leader.trace, team }
-      : challenge ? { ...challenge, name: challenge.name || 'your friend', metres: metresOf(challenge.course) ?? undefined } : best && { name: 'your best', trace: best, team };
+      : challenge ? { ...challenge, name: challenge.name || 'your friend', metres: metresOf(challenge.course) ?? undefined } : opponent ? { name: opponent.name, trace: flightOf(night, opponent), team: opponent.team } : best && { name: 'your best', trace: best, team };
     if (!party) this.flown = night.id;
     this.fresh = [];
     this.stage.keepsakes = keepsakes(this.saved.nights);
@@ -270,7 +273,8 @@ export class Game {
     // New players have enough to read on their first night.
     this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
-    if (this.rival && !party && !challenge) this.hud.introduceGhost();
+    if (opponent) this.hud.introduceOpponent(opponent);
+    else if (this.rival && !party && !challenge) this.hud.introduceGhost();
     this.input.begin(this.pair);
     this.enter('flying');
   }

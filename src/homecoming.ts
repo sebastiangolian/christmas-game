@@ -6,8 +6,9 @@ import { keepsakeName, newKeepsakes } from './game/keepsakes';
 import { courseId, daringCourse, ENDLESS, NIGHTS, type Night } from './game/nights';
 import { rankOf } from './game/ranks';
 import type { Result } from './game/rating';
+import { nextOpponent } from './game/rivals';
 import { Trace } from './game/trace';
-import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalCrowns, totalStars, type Progress } from './progress';
+import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalCrowns, totalStars, type NightRecord, type Progress } from './progress';
 import type { Saved } from './store';
 
 /** A flight that is over. */
@@ -59,6 +60,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
     ...(best.opened ? [`${best.opened.name} is open now.`] : []),
     ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
+    ...(level === 'classic' && !daily ? raceNews(night.id, before[night.id], now[night.id], result.score) : []),
     ...(now[night.id]?.crown && !before[night.id]?.crown ? [`Crown ${totalCrowns(now)} of ${NIGHTS.length}! It adds a golden ring to your tree.`] : []),
     ...namesOf('New on your tree', newKeepsakes(before, now).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
     ...(result.allWreaths && !endless && !daily && !before[night.id]?.wreaths ? ['Every wreath of this night is yours!'] : []),
@@ -66,9 +68,32 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...namesOf('New in the stable', newTeams(before, now)),
     ...namesOf('New in the workshop', newSleighs(before, now, windows, openCount(saved.windows))),
   ];
+  // After the first star of a night, unless there is a lot to read already.
+  if (level === 'classic' && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(night.id, now[night.id]!.score)].filter(Boolean));
   // Larger news say it well enough.
   return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'] };
 };
+
+const points = new Intl.NumberFormat('en-US');
+/** So close to somebody it is worth saying. */
+const CLOSE = 0.12;
+
+/** Whom the flight has beaten, who comes next, or how little was missing. */
+const raceNews = (id: string, before: NightRecord | undefined, now: NightRecord | undefined, score: number): string[] => {
+  // Nobody flies along before the first star.
+  const rival = before?.rating ? nextOpponent(id, before.score) : null;
+  if (!rival || !now) return [];
+  if (score > rival.points) return [`You have beaten ${rival.name}! ${invitation(id, now.score) || 'Nobody is better than you here.'}`];
+  return score > rival.points * (1 - CLOSE) ? [`Only ${points.format(rival.points - score + 5)} points to beat ${rival.name}.`] : [];
+};
+
+/** Who flies along on the next flight. */
+const invitation = (id: string, score: number): string => {
+  const next = nextOpponent(id, score);
+  return next ? `${sentence(next.name)} flies beside you next time: ${points.format(next.points)} points.` : '';
+};
+
+const sentence = (text: string): string => `${text[0]!.toUpperCase()}${text.slice(1)}`;
 
 /** What a flight has done to the calendar and the days in a row. */
 interface DayNews {

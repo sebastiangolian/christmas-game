@@ -990,6 +990,11 @@ test("New Year's Eve counts down to midnight", async ({ page }) => {
     while (flight.finish - flight.s > flight.speed * 5) window.sleigh.skip(0.1);
   });
   await expect(page.locator('.float-count', { hasText: /^[1-5]$/ }).first()).toBeVisible();
+  // Without a graphics card the last seconds would take a minute.
+  await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    while (flight.finish - flight.s > flight.speed * 0.6) window.sleigh.skip(0.05);
+  });
   await expect(page.locator('.float-midnight', { hasText: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
   // The words fit on the smallest phone, also at the moment when they are largest.
   expect(await page.locator('.float-midnight').evaluate((item) => (item as HTMLElement).offsetWidth)).toBeLessThan(320 / 1.12);
@@ -1440,12 +1445,49 @@ test('there is one word at a time in the middle, and the countdown has a line to
     document.querySelectorAll('.float').forEach((item) => item.remove());
   });
   await page.waitForFunction(() => document.querySelector('.float-count') && document.querySelector('.float-wish'), undefined, { timeout: 25_000 });
-  const [second] = await boxes('.float-count');
-  for (const wish of await boxes('.float-wish')) expect(wish.top).toBeGreaterThan(second!.top + second!.height * 0.6);
+  // Both grow and shrink around their middle, so their sizes come from the layout.
+  const [spaces, room] = await page.evaluate(() => {
+    const middle = (item: Element) => item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2;
+    const size = (item: Element) => (item as HTMLElement).offsetHeight;
+    const second = document.querySelector('.float-count')!;
+    return [[...document.querySelectorAll('.float-wish')].map((wish) => middle(wish) - middle(second) - size(wish) / 2), size(second)] as const;
+  });
+  // The number itself is less than half as high as its line.
+  for (const space of spaces) expect(space).toBeGreaterThan(room * 0.25);
+});
+
+test('three opponents wait on a night that has a star, one after another', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9000}}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /Snowy Hollow.*To beat: Elf Pim, 15,370/ }).click();
+  await expect(page.locator('.hint')).toHaveText('The pale sleigh is Elf Pim. Can you beat 15,370 points?');
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(12);
+  });
+  await expect(page.locator('.lead-by')).toContainText('Elf Pim');
+  // A good flight, but not the best one.
+  await page.evaluate(() => {
+    while (window.sleigh.flight.score < 17000) window.sleigh.skip(0.1);
+    window.sleigh.auto = false;
+    window.sleigh.flight.s = window.sleigh.flight.finish - 5;
+    window.sleigh.skip(12);
+  });
+  await expect(page.getByText(/^You have beaten Elf Pim! (Mrs. Claus|The North Wind) flies beside you next time/)).toBeVisible();
+  // Small children fly without anybody to beat.
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.pause();
+  });
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(page.getByText(/^To beat: /)).toBeVisible();
+  await page.getByRole('button', { name: 'Gentle' }).click();
+  await expect(page.getByText(/^To beat: /)).toBeHidden();
 });
 
 test('the letters leave the way free in a wide window, and the pale sleigh is explained once', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9,"wishes":[0,1,2]}},"traces":{"hollow":"AAAABBBB"}}'));
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":60000,"wishes":[0,1,2]}},"traces":{"hollow":"AAAABBBB"}}'));
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/?test&quality=minimal');
   await page.evaluate(() => window.sleigh.start('pines'));

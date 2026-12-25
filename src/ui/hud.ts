@@ -7,6 +7,7 @@ import { wishIcon } from './panels/parts';
 import { HEART_SIZE } from '../game/giant';
 import type { Fault, FlightEvent } from '../game/events';
 import type { Flight } from '../game/flight';
+import type { Opponent } from '../game/rivals';
 import { MARK, type Rival } from '../game/trace';
 import type { Device } from '../input';
 import type { Wish } from '../game/wishes';
@@ -32,6 +33,8 @@ const HINTS: Record<Device, { steer: string; throw: string }> = {
 const HINT_TIME = 4;
 /** Flights on which the blue stars are explained, unless somebody catches a whole trail before. */
 const DARE_HINTS = 3;
+/** Somebody of the story flies along: said on the first flights. */
+const OPPONENT_HINTS = 3;
 /** So many points behind, and with less than half of theirs, there is no race any more. */
 const HOPELESS = 5000;
 /** Curtains of lanterns until everybody knows what the arrows mean. */
@@ -66,12 +69,14 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, daresTold: 0 };
+  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, daresTold: 0, opponents: 0 };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
   private expressHint = 0;
   private dareHint = 0;
+  /** Who flies along on this flight, as long as it is worth a word. */
+  private opponent: Opponent | null = null;
   /** How far the curtains of lanterns have been counted on this flight. */
   private lastCurtain = 0;
   /** Stars of a blue trail caught so far, and how long that is still worth a word. */
@@ -142,6 +147,7 @@ export class Hud {
     this.set('lead', '');
     this.expressHint = 0;
     this.dareHint = 0;
+    this.opponent = null;
     this.lastCurtain = 0;
     this.trail = { count: 0, left: 0 };
     this.news = null;
@@ -164,6 +170,13 @@ export class Hud {
     this.announce('Your best flight so far', 'It flies beside you as a pale sleigh. Can you beat it?');
   }
 
+  /** Somebody of the story flies along. */
+  introduceOpponent(opponent: Opponent): void {
+    if (this.known.opponents >= OPPONENT_HINTS) return;
+    this.known.opponents++;
+    this.opponent = opponent;
+  }
+
   /** A child gets what the letter asked for, and a new team may thank for it. */
   wish({ from }: Wish, team?: string): void {
     this.tell(`A wish came true: ${from}`);
@@ -182,9 +195,9 @@ export class Hud {
     return Math.max(powers.top + this.line * (window.innerWidth <= 640 ? 2.9 : 1.75), window.innerHeight * 0.2);
   }
 
-  /** The first free line below the last seconds of the year and the wishes that came true. */
+  /** The first free line below the wishes that came true, and below the place where the last seconds of the year appear. */
   private newsLine(): number {
-    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? (this.element.querySelector('.float-count') ? 2.6 : 1.2) : 0));
+    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? 3.1 : 0));
   }
 
   /** Words in the middle of the picture, where the way ahead is, one at a time. They rise a little, so they begin below the wishes. Whatever matters less waits for nobody and is left out. */
@@ -418,6 +431,7 @@ export class Hud {
       this.expressHint += dt;
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
+    if (this.opponent && flight.s > 15 && flight.s < 125) return `The pale sleigh is ${this.opponent.name}. Can you beat ${number.format(this.opponent.points)} points?`;
     if (this.pair && flight.s < 100 && flight.phase === 'flying') return ROLES[device];
     // Whoever has finished the first night knows how to throw.
     if (this.knowsHow || flight.delivered > 1 || flight.phase !== 'flying') return '';
