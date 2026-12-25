@@ -616,5 +616,5 @@ img.swatch { filter: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .float { animation-timing-function: step-end; }
-  .rating .on, .viewfinder.is-snapped::before, .shows-hand .hand { animation: none; }
+  .rating .on, .viewfinder.is-snapped::before, .shows-hand .hand, .wanted b { animation: none; }
 }

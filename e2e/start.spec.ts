@@ -1721,3 +1721,65 @@ test('a flight can be wrapped, tried, sent and unwrapped by somebody new', async
   await expect(friend.getByRole('alert')).toContainText('This present is damaged');
   await friend.close();
 });
+
+test('two on one sleigh hear their roles before the news, and an opponent only counts as introduced when there was a word', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":3,"score":9}}}'));
+  await page.goto('/?test&quality=minimal');
+  const known = () => page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).known?.opponents ?? 0);
+  await page.evaluate(() => {
+    window.sleigh.start('pines');
+    window.sleigh.skip(1);
+  });
+  // An older journey has met no snowman yet: the news go first.
+  await expect(page.locator('.hint')).toContainText('New tonight: snowmen');
+  await page.evaluate(() => window.sleigh.skip(3.8));
+  await expect(page.locator('.hint')).not.toContainText('The pale sleigh');
+  await page.evaluate(() => window.sleigh.pause());
+  expect(await known()).toBe(0);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /Two on one sleigh/ }).click();
+  await page.getByRole('button', { name: /3\. Frozen Harbour/ }).click();
+  await page.evaluate(() => window.sleigh.skip(1));
+  await expect(page.locator('.hint')).toContainText(/steer|throw/i);
+  await page.evaluate(() => {
+    while (window.sleigh.flight.s < 70) window.sleigh.skip(1 / 60);
+  });
+  await expect(page.locator('.hint')).toHaveText('New tonight: balloons in the fog');
+});
+
+test('a missed day that was lost twice still has a way back, and promises no next night', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 18));
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}}}'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /^Calendar/ }).click();
+  await page.locator('.window[data-id="2026-12-26"]').click();
+  const lose = () =>
+    page.evaluate(() => {
+      window.sleigh.flight.phase = 'lost';
+      window.sleigh.flight.events.push({ type: 'lost' });
+      for (let i = 0; i < 60 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(0.5);
+    });
+  await lose();
+  await page.getByRole('button', { name: 'Fly again' }).click();
+  await lose();
+  await expect(page.locator('.panel .main-button')).toHaveText('Gentle flight');
+  await expect(page.getByText('Santa throws by himself.')).not.toContainText('next night');
+  await page.getByRole('button', { name: 'Calendar' }).click();
+  await expect(page.locator('.window').first()).toBeVisible();
+});
+
+test('a day without anything special promises nothing', async ({ page }) => {
+  // A golden night at the North Pole: no house there wants three.
+  await page.clock.setFixedTime(new Date(2027, 1, 4, 18));
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}},"known":{"curtains":4,"snowmen":3}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.start('daily');
+    window.sleigh.skip(1);
+  });
+  expect(await page.evaluate(() => window.sleigh.flight.night.land)).toBe('pole');
+  await expect(page.locator('.hint')).not.toContainText('three');
+});

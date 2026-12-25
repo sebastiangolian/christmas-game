@@ -358,6 +358,7 @@ export class Stage {
   celebrate(share: number, rating: number, fresh: readonly Keepsake[] = []): void {
     if (!this.finale) return;
     if (fresh.length) this.finale.decorate(this.keepsakes, fresh);
+    this.finale.invite(this.friends);
     this.finale.place(this.flight!.finish + TREE_AHEAD);
     this.finale.start(share, rating);
   }

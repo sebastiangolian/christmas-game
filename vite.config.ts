@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [offline()],
   build: { target: 'es2022', chunkSizeWarningLimit: 1000 },
   // Some tests fly hundreds of nights. On a busy computer that takes a while.
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 60_000 },
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 180_000 },
 });

@@ -57,6 +57,7 @@ const NEW_TONIGHT: Record<string, string> = {
 };
 /** The first chimney is close, metres. */
 const NEWS_UNTIL = 105;
+const ROLES_UNTIL = 55;
 /** Seconds for the letters at the beginning. */
 const READING = 5;
 
@@ -105,6 +106,8 @@ export class Hud {
   /** How far the curtains of lanterns have been counted on this flight. */
   private lastCurtain = 0;
   private lesson: { about: Lesson; id: number; shown: number } | null = null;
+  /** Whoever flies along has been introduced on this flight. */
+  private introduced = false;
   /** What is new on this flight, once somebody has looked. */
   private fresh: string | null = null;
   /** The words about the last present. */
@@ -188,6 +191,7 @@ export class Hud {
     this.lastCurtain = 0;
     this.lesson = null;
     this.fresh = null;
+    this.introduced = false;
     this.trail = { count: 0, left: 0 };
     this.news = null;
     this.steered = false;
@@ -212,7 +216,6 @@ export class Hud {
   /** Somebody of the story flies along. */
   introduceOpponent(opponent: Opponent): void {
     if (this.known.opponents >= OPPONENT_HINTS) return;
-    this.known.opponents++;
     this.opponent = opponent;
   }
 
@@ -534,14 +537,17 @@ export class Hud {
     if (!this.knowsHow || !Number.isFinite(night.length)) return '';
     const { known } = this;
     if (!known.curtains && !rules.calm && course.curtains.length) return `New tonight: ${night.land === 'clouds' ? 'banks of cloud' : 'curtains of lanterns'} across the way. The arrows say over or under`;
-    if (!known.drifts && night.drifting) return 'New tonight: some islands drift. The stars lead to where they will be';
-    if (!known.feasts && night.feasts) return `New tonight: some houses want <b>three</b> presents${rules.autoThrow ? '' : '. Throw three times, quickly'}`;
+    const { length } = night;
+    if (!known.drifts && course.targetsUpTo(length).some(({ target }) => target!.drift)) return 'New tonight: some islands drift. The stars lead to where they will be';
+    if (!known.feasts && course.targetsUpTo(length).some(({ target }) => target!.feast)) return `New tonight: some houses want <b>three</b> presents${rules.autoThrow ? '' : '. Throw three times, quickly'}`;
     if (!known.snowmen && course.content.hazards.some(({ kind }) => kind === 'snowman')) return `New tonight: snowmen. Mind the snowballs, and ${rules.autoThrow ? 'fly over them with a present' : 'throw them a present'}`;
     if (!this.isFirst) return '';
     return night.id === 'harbour' && !showsDares ? 'New tonight: balloons in the fog' : (NEW_TONIGHT[night.id] ?? '');
   }
 
   private hint(flight: Flight, device: Device, dt: number): string {
+    // Two people first have to know who does what.
+    if (this.pair && flight.s < ROLES_UNTIL && flight.phase === 'flying') return ROLES[device];
     if (flight.s < NEWS_UNTIL && flight.phase === 'flying') {
       this.fresh ??= this.novelty(flight);
       if (this.fresh) return flight.s > 12 ? this.fresh : '';
@@ -591,8 +597,11 @@ export class Hud {
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
     if (flight.dawn && !this.best && flight.s > 15 && flight.s < 160) return 'No hearts tonight. Every present pushes the dawn away!';
-    if (this.opponent && flight.s > 15 && flight.s < 125) return `The pale sleigh is ${this.opponent.name}. Can you beat ${number.format(this.opponent.points)} points?`;
-    if (this.pair && flight.s < 100 && flight.phase === 'flying') return ROLES[device];
+    if (this.opponent && !this.fresh && flight.s > 15 && flight.s < 125) {
+      if (!this.introduced) this.known.opponents++;
+      this.introduced = true;
+      return `The pale sleigh is ${this.opponent.name}. Can you beat ${number.format(this.opponent.points)} points?`;
+    }
     // Whoever has finished the first night knows how to throw.
     if (this.knowsHow || flight.delivered > 1 || flight.phase !== 'flying') return '';
     const hints = HINTS[device];

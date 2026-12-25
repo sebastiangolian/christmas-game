@@ -3,7 +3,7 @@ import { adviceFor, richerWith } from './game/advice';
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
 import { endlessCourse, isDay, metresOf, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
-import { dayName, monthOf, openCount } from './game/calendar';
+import { dayName, monthOf, openCount, starsOn } from './game/calendar';
 import { dailyFlight, dayOf, isNewYear } from './game/daily';
 import { giftCourse, giftNight, isGift, writeGift, type Gift } from './game/gift';
 import { HALF_WIDTH, xOf, type Target } from './game/course';
@@ -467,7 +467,9 @@ export class Game {
     if (action === 'dare') this.visit = { level: 'daring' };
     if (action === 'usual' && this.settings.level === 'daring') this.visit = { level: 'classic' };
     if (action === 'two') this.visit = { level: 'gentle', pair: true };
-    if (action === 'gentle' || action === 'child') {
+    // The present stays the same, only Santa helps with it.
+    if (action === 'gentle' && this.gift) this.gift = { ...this.gift, gentle: true };
+    else if (action === 'gentle' || action === 'child') {
       this.visit = {};
       Object.assign(this.saved.settings, { level: 'gentle', pair: false });
       save(this.saved);
@@ -705,6 +707,8 @@ export class Game {
       this.fresh = newKeepsakes(this.saved.nights, now);
       this.stage.keepsakes = keepsakes(now);
     }
+    // Those of this flight are already on their way to the tree.
+    this.stage.friends = this.saved.logbook.friends + (this.logged === this.flight ? 0 : this.flight.friends.size);
     this.stage.celebrate(result.rating ? Math.max(result.share, RATING_STEPS[0]) : result.share, result.rating, this.fresh);
   }
 
@@ -822,7 +826,8 @@ export class Game {
     const distance = night === ENDLESS ? Math.floor(flight.s) : null;
     // Whoever wins a challenge goes on with the journey, if the flight was a part of it.
     const next = challenge && !(race?.won && this.counts) ? undefined : nightAfter(night);
-    const offerGentle = !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !this.saved.nights[night.id]?.rating;
+    const stars = night.id === 'daily' ? starsOn(this.saved.windows, this.day) : this.saved.nights[night.id]?.rating;
+    const offerGentle = !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !stars;
     this.failed = offerGentle ? { id: night.id, times: this.failed.id === night.id ? this.failed.times + 1 : 1 } : { id: '', times: 0 };
     menus.result(night, result, {
       // Whoever is happy to have found the way is not asked for ten in a row.
@@ -842,6 +847,7 @@ export class Game {
       triumph: this.triumph !== null,
       offerGentle,
       gentleFirst: this.failed.times > 1,
+      opensNext: next !== undefined && !isOpen(this.saved.nights, next),
     });
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);
   }
