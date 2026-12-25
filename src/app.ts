@@ -145,7 +145,7 @@ export class Game {
     this.duelInput = new DuelInput(this.surface, (player) => this.duel?.placeOf(player) ?? { x: 0, y: 14 }, () => this.duel !== null && this.state === 'flying');
     this.duelHud = new DuelHud(() => this.pause());
     this.orbit = new Orbit(this.surface);
-    root.append(this.hud.element, this.duelHud.element, this.hud.spoken, this.menus.element);
+    root.append(this.hud.element, this.hud.spoken, this.menus.element);
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.unlock(), { capture: true });
     this.sound.set(this.saved.settings.music, this.saved.settings.effects);
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -772,6 +772,9 @@ export class Game {
     hud.element.inert = state !== 'flying';
     void this.keepAwake(state === 'flying');
     this.sound.hush(this.still);
+    // It is only there during a race.
+    if (!this.duel) this.duelHud.element.remove();
+    else if (!this.duelHud.element.isConnected) hud.element.after(this.duelHud.element);
     this.duelHud.element.inert = state !== 'flying';
     this.duelHud.element.hidden = !this.duel || this.idle || state === 'camera' || state === 'duel';
     hud.element.hidden = this.duel !== null || this.idle || state === 'camera' || state === 'result' || state === 'turn';
