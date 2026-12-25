@@ -328,7 +328,7 @@ export class Game {
 
   /** Another land to begin in than last time. The first flight without an end begins at home. */
   private nextEndless(): Night {
-    if (!this.saved.distance) return endlessNight(0);
+    if (!this.saved[longestKey(this.level)]) return endlessNight(0);
     let seed = Date.now() % 1e6;
     if (landAt(endlessNight(seed), 0).land === this.home) seed++;
     const night = endlessNight(seed);
