@@ -51,7 +51,7 @@ export interface Controls {
 const ALL_LOOT = 1000;
 
 /** Points for a train with a present in every open car. */
-const FULL_TRAIN = 1500;
+const FULL_TRAIN = 600;
 
 /** Points for a present on every one of the last ten seconds of the year. */
 const FULL_COUNT = 1500;
@@ -606,8 +606,10 @@ export class Flight {
     this.events.push({ type: 'loaded', points, count: express.loaded.size, x, y, s });
     if (!full) return;
     this.fullTrains++;
-    this.score += FULL_TRAIN;
-    this.events.push({ type: 'express', points: FULL_TRAIN });
+    // Whoever leaves the chimneys at x5 gives up more, so the train has to pay more too.
+    const whole = FULL_TRAIN * this.multiplier;
+    this.score += whole;
+    this.events.push({ type: 'express', points: whole });
   }
 
   /** Beside the train nobody can throw at the chimneys too: those that go by meanwhile cost nothing. */

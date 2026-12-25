@@ -81,3 +81,14 @@ describe('the Christmas express', () => {
     expect(new Flight(ENDLESS, 1).express).toBeNull();
   });
 });
+
+it('a full train is worth more to somebody with a high multiplier', () => {
+  const worth = (row: number) => {
+    const flight = new Flight(calm, 1);
+    for (let i = 0; i < row; i++) flight.row.lift();
+    const event = fly(flight, conductor(14), 26).find(({ type }) => type === 'express');
+    return event?.type === 'express' ? event.points : 0;
+  };
+  expect(worth(0)).toBeGreaterThan(0);
+  expect(worth(15)).toBeGreaterThan(worth(0) * 1.4);
+});
