@@ -82,7 +82,7 @@ export class Errands {
     const [next] = this.chimneys;
     // On the way to a chimney the good line has the right height too.
     if (next) this.place = next.x;
-    const x = giantX(flight) ?? this.place;
+    const x = giantX(flight) ?? crownX(flight) ?? this.place;
     return x === null ? null : avoid(flight, { x: x - flight.gust / 5.5, y: line(flight).y });
   }
 }

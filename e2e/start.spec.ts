@@ -835,6 +835,10 @@ test('an endless flight can be a challenge too: who flies further?', async ({ pa
     window.sleigh.skip(70);
   });
   await expect(friend.locator('.lead-by')).toContainText('m further than Maja');
+  // A break does not turn a flight that is only for fun into a record.
+  await friend.keyboard.press('Escape');
+  await friend.getByRole('button', { name: 'Resume' }).click();
+  expect(await friend.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh') ?? '{}').distance ?? 0)).toBe(0);
   await friend.evaluate(() => {
     window.sleigh.flight.phase = 'lost';
     window.sleigh.flight.events.push({ type: 'lost' });

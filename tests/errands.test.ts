@@ -34,6 +34,10 @@ it.each(NIGHTS)('a child who only taps comes home from $name', (night) => {
   }
 });
 
+it('the last present of a child who only taps reaches the star', () => {
+  for (const night of NIGHTS.filter(({ giantAt }) => !giantAt)) expect(tapped(night, 1, 120, 0).crown!.state, night.id).toBe('hit');
+});
+
 it('flies nowhere until somebody asks, and leaves out what nobody has tapped', () => {
   const night = NIGHTS[0]!;
   const flight = new Flight(night, night.seed, RULES.gentle);

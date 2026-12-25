@@ -31,6 +31,8 @@ const GOLDEN = new THREE.Color('#ffe27a');
 
 /** Paint and place of the balloons above the star. */
 const BALLOONS = [['#e2304a', -1.9, 6.2, 0], ['#3f7fe8', 1.9, 6.4, 0.3], ['#ffd34d', 0, 7.6, -0.4]] as const;
+/** Seconds until the balloons are out of the picture. */
+const FLOWN = 6;
 /** Seconds from the place in front of the tree to its top. */
 const CLIMB = 1.9;
 
@@ -162,6 +164,7 @@ export class Finale {
   /** To the moment when everything is lit. */
   skip(): void {
     this.clock = Math.max(this.clock, 5);
+    this.freed = FLOWN;
   }
 
   get running(): boolean {
@@ -189,15 +192,15 @@ export class Finale {
   private hangStar(dt: number, crown: Crown | null, flightTime: number): void {
     const waits = crown !== null && crown.state !== 'hit' && !this.running;
     // Also after a miss it gets to the top, just when the lights come on.
-    this.climb = waits ? 0 : crown === null || this.clock > 5 ? 1 : Math.min(1, this.climb + dt / CLIMB);
+    this.climb = waits ? 0 : crown === null || this.clock >= 5 ? 1 : Math.min(1, this.climb + dt / CLIMB);
     const up = smoothstep(0, 1, this.climb);
     if (waits) this.starAt.set(crown.x(flightTime), CROWN.y, CROWN.before);
     const { x, y, z } = this.starAt;
     // Up first and then to the middle, around the branches.
     const aside = 1 - smoothstep(0.55, 1, this.climb);
     this.starMesh.position.set(x * aside, y + (HEIGHT + 1.7 - y) * up, z * aside);
-    this.balloons.visible = this.climb < 1 || (crown !== null && this.freed < 6);
-    this.freed = this.climb < 1 ? 0 : this.freed + dt;
+    this.balloons.visible = this.climb < 1 || (crown !== null && this.freed < FLOWN);
+    this.freed = this.climb < 1 && this.clock < 5 ? 0 : this.freed + dt;
     this.balloons.position.copy(this.starMesh.position).y += this.freed * this.freed * 3 + this.freed * 4;
   }
 
