@@ -16,13 +16,13 @@ const crownOf = (events: FlightEvent[]) => events.find((event) => event.type ===
 const then = (last: (flight: Flight) => Partial<Controls>) => (flight: Flight): Controls =>
   flight.crown!.state === 'coming' ? autopilot(flight) : { ...autopilot(flight), ...last(flight) };
 
-it.each(WITH_STAR)('the last present of $name reaches the star and pays for all the others', (night) => {
+it.each(WITH_STAR)('the last present of $name reaches the star and pays like a golden chimney', (night) => {
   const flight = new Flight(night, night.seed);
   const event = crownOf(fly(flight, autopilot));
-  expect(event).toMatchObject({ hit: true, points: CROWN.points * flight.delivered });
+  expect(event).toMatchObject({ hit: true, points: CROWN.points * flight.multiplier });
   expect(flight.phase).toBe('arrived');
   // A nice ending, but not what decides about a record.
-  expect(event!.points).toBeLessThan(flight.score * 0.12);
+  expect(event!.points).toBeLessThan(flight.score * 0.06);
 });
 
 it('the giant and endless nights have an ending of their own', () => {
@@ -34,9 +34,9 @@ it('the giant and endless nights have an ending of their own', () => {
 it('a miss, or no throw at all, costs nothing', () => {
   const night = NIGHTS[1]!;
   const plain = new Flight(night, night.seed);
-  const [hit] = [crownOf(fly(plain, autopilot))!];
+  fly(plain, autopilot);
   for (const last of [
-    ({ aim, crown, time, x }: Flight) => ({ goal: { x: 9, y: 14 }, throwing: aim.crown === false && Math.abs(x - crown!.x(time + CROWN.flight)) > 4 }),
+    ({ aim, crown, time, x }: Flight) => ({ goal: { x: 9, y: 14 }, throwing: aim.crown === false && Math.abs(x - crown!.x(time)) > 5 }),
     () => ({ throwing: false }),
   ]) {
     const flight = new Flight(night, night.seed);
@@ -47,19 +47,39 @@ it('a miss, or no throw at all, costs nothing', () => {
     expect(rate(flight)).toEqual({ ...rate(plain), score: flight.score });
     expect(flight.row.count).toBe(plain.row.count);
     expect(events.some(({ type }) => type === 'wasted')).toBe(false);
-    expect(plain.score - flight.score).toBeGreaterThan(hit.points * 0.9);
+    expect(flight.score).toBeLessThan(plain.score);
   }
 });
 
-it('there is one present for the star, however often somebody throws', () => {
+it('whoever has the star in the ring hits it, wherever it swings', () => {
+  const night = NIGHTS[0];
+  for (const off of [-2.4, 0, 2.4]) for (const wait of [0, 0.5, 1, 1.5]) {
+    const flight = new Flight(night, night.seed);
+    let [since, thrown] = [0, false];
+    const events = fly(flight, then((now) => {
+      since ||= now.time;
+      // Right there, whether the star comes or goes.
+      now.x = now.crown!.x(now.time) + off;
+      const throwing: boolean = !thrown && now.time - since > wait;
+      thrown ||= throwing;
+      return { goal: { x: now.x, y: 14 }, throwing };
+    }));
+    expect(crownOf(events), `${off} ${wait}`).toMatchObject({ hit: true });
+  }
+});
+
+it('after a miss there is another present, but the star is reached only once', () => {
   const night = NIGHTS[0];
   const flight = new Flight(night, night.seed);
-  let after = 0;
-  fly(flight, then(() => ({ throwing: true })));
-  const again = new Flight(night, night.seed);
-  for (const event of fly(again, then(() => ({ throwing: true })))) if (event.type === 'throw' && event.present.crown !== null) after++;
-  expect(after).toBe(1);
-  expect(flight.row.count).toBe(flight.delivered);
+  let first = true;
+  const events = fly(flight, then((now) => {
+    if (!first) return {};
+    if (now.crown!.state === 'thrown') first = false;
+    return { goal: { x: 11, y: 14 }, throwing: now.aim.crown === false && Math.abs(now.x - now.crown!.x(now.time)) > 4 };
+  }));
+  expect(events.flatMap((event) => (event.type === 'crown' ? [event.hit] : []))).toEqual([false, true]);
+  const eager = fly(new Flight(night, night.seed), then(() => ({ throwing: true })));
+  expect(eager.filter((event) => event.type === 'crown' && event.hit)).toHaveLength(1);
 });
 
 it('small children reach the star, and others most of the time', () => {
@@ -68,16 +88,14 @@ it('small children reach the star, and others most of the time', () => {
     for (const night of WITH_STAR) {
       for (let i = 0; i < 6; i++) {
         const flight = new Flight(night, night.seed + i, { ...rules, hearts: 99 });
-        const event = crownOf(fly(flight, human(SKILLS[skill], i)));
+        const events = fly(flight, human(SKILLS[skill], i));
         all++;
-        if (event?.type === 'crown' && event.hit) hits++;
+        if (events.some((event) => event.type === 'crown' && event.hit)) hits++;
       }
     }
     return hits / all;
   };
   expect(share('child', RULES.gentle)).toBeGreaterThan(0.9);
-  for (const skill of ['beginner', 'regular'] as const) {
-    expect(share(skill, RULES.classic), skill).toBeGreaterThan(0.6);
-    expect(share(skill, RULES.classic), skill).toBeLessThan(0.97);
-  }
+  for (const skill of ['beginner', 'regular'] as const) expect(share(skill, RULES.classic), skill).toBeGreaterThan(0.8);
+  expect(share('regular', RULES.daring), 'daring').toBeGreaterThan(0.6);
 });

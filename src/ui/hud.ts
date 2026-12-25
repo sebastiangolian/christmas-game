@@ -323,7 +323,7 @@ export class Hud {
     if (giant && !giant.warm && giant.warmth < 2) {
       return `He is only lonely. ${flight.rules.autoThrow ? 'Fly in front of' : 'Throw presents at'} his heart!`;
     }
-    if (flight.crown?.state === 'open' && !this.known.crown) return flight.rules.autoThrow ? 'The last present is for the star!' : `The last present is for the star! ${HINTS[device].throw}`;
+    if (flight.crown?.state === 'open' && !this.known.crown) return flight.rules.autoThrow ? 'The last present is for the star! Fly towards it' : `The last present is for the star! ${flight.aim.crown ? `<b>Now!</b> ${HINTS[device].throw}` : 'Steer until it is in the ring'}`;
     const { theft } = flight;
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
     if (!this.known.dares && this.knowsHow && flight.showsDares && this.dareHint < HINT_TIME) {

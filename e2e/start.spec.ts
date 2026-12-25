@@ -1301,9 +1301,16 @@ test('the last present lights the star, and without it the tree lights up too', 
       window.sleigh.auto = true;
       window.sleigh.start('hollow');
       for (let i = 0; i < 4000 && window.sleigh.flight.crown!.state === 'coming'; i++) window.sleigh.skip(0.05);
-      window.sleigh.auto = auto;
+      window.sleigh.auto = false;
       // The next picture, before a slow computer is already past the star.
-      return new Promise<string>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('.hint')!.textContent!))));
+      return new Promise<string>((done) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            window.sleigh.auto = auto;
+            done(document.querySelector('.hint')!.textContent!);
+          }),
+        ),
+      );
     }, throws);
   const result = () =>
     page.evaluate(() => {
@@ -1319,4 +1326,16 @@ test('the last present lights the star, and without it the tree lights up too', 
   expect(await result()).toBe('result');
   expect(await page.evaluate(() => window.sleigh.flight.crown!.state)).toBe('missed');
   expect(await page.evaluate(() => window.sleigh.flight.phase)).toBe('arrived');
+
+  // Whoever has seen the tree light up need not wait for the end.
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.auto = true;
+    while (window.sleigh.state === 'flying') window.sleigh.skip(0.1);
+    window.sleigh.auto = false;
+    window.sleigh.skip(3.2);
+  });
+  expect(await page.evaluate(() => window.sleigh.state)).toBe('ending');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Fly again' })).toBeVisible({ timeout: 2_000 });
 });

@@ -626,7 +626,7 @@ export class Game {
     if (state === 'camera') this.orbit.start();
     else this.orbit.stop();
     const { surface, hud, menus } = this;
-    surface.dataset.active = String(state === 'flying');
+    surface.dataset.active = String(state === 'flying' || state === 'ending');
     // Behind an open panel nothing can be focused.
     hud.element.inert = state !== 'flying';
     void this.keepAwake(state === 'flying');
@@ -868,6 +868,8 @@ export class Game {
     } else if (this.state === 'ending') {
       if (this.fresh.length && this.wait > HUNG && this.wait - dt <= HUNG) this.sound.wish();
       this.wait -= dt;
+      // Whoever has seen the tree light up need not wait for the end.
+      if (this.input.read().throwing && this.flight.phase === 'arrived' && this.wait < (this.fresh.length ? HUNG - 1 : ENDING.arrived - 3)) this.wait = 0;
       if (this.wait <= 0) this.enter('result');
     }
   }

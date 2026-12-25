@@ -277,8 +277,8 @@ export class Flight {
     }
     if (this.crown?.state === 'open') {
       // From the line in the middle a small child reaches the star nearly all the time.
-      const reach = this.rules.reach.x * (this.rules.autoThrow ? 1.3 : 0.8);
-      const on = Math.abs(this.x - this.crown.x(this.time + CROWN.flight)) <= reach;
+      const reach = this.rules.reach.x * (this.rules.autoThrow ? 1.3 : 1.15);
+      const on = Math.abs(this.x - this.crown.x(this.time)) <= reach;
       this.aim = { x: this.x, y: CROWN.y, s: this.finish + TREE_AHEAD - CROWN.before, target: null, perfect: false, giant: null, wagon: null, crown: on };
       return;
     }
@@ -365,6 +365,7 @@ export class Flight {
   private throwToCrown(hit: boolean): void {
     const { x, y, s } = this.aim;
     this.crown!.state = 'thrown';
+    if (hit) this.crown!.wait(this.time);
     const from = { x: this.x, y: this.y - 0.6, s: this.s };
     const present: Present = {
       id: this.nextId++,
@@ -372,7 +373,7 @@ export class Flight {
       age: 0,
       fallTime: CROWN.flight,
       from,
-      to: { x: hit ? this.crown!.x(this.time + CROWN.flight) : x, y, s },
+      to: { x: hit ? this.crown!.x(this.time) : x, y, s },
       target: null,
       perfect: false,
       fault: null,
@@ -386,8 +387,9 @@ export class Flight {
 
   /** No row and no star depends on it. */
   private arriveAtCrown({ x, y, s, crown }: Present): void {
-    this.crown!.state = crown ? 'hit' : 'missed';
-    const points = crown ? CROWN.points * this.delivered : 0;
+    // Santa has another one, as long as there is time.
+    this.crown!.state = crown ? 'hit' : 'open';
+    const points = crown ? CROWN.points * this.multiplier : 0;
     this.score += points;
     this.events.push({ type: 'crown', hit: crown!, points, x, y, s });
   }

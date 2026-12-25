@@ -24,7 +24,7 @@ lights up depends on how many presents you delivered.
 |---|---|
 | Flight | The sleigh flies forward by itself. The player steers left, right, up and down |
 | Present | Flies forward and falls. In a marked chimney: delivered. Dead centre: "Perfect" bonus |
-| The last present | Behind the last chimney the ring stands up in front of the tree. One golden present for the star that balloons carry to and fro: 100 points for every present delivered, about a tenth of the score. No star depends on it, the tree lights up anyway. The Snow Giant is an ending of his own |
+| The last present | Behind the last chimney the ring stands up in front of the tree. One golden present for the star that balloons carry to and fro. Whoever has the star in the ring hits it: it stands still for a present that is on its way. After a miss there is another try. 300 points times the multiplier, like a golden chimney. No star depends on it, the tree lights up anyway. The Snow Giant is an ending of his own |
 | Combo | Every 3 deliveries or close calls raise the multiplier, up to x5. A miss ends the row and costs one step, a hit costs all of it. Chimneys that go by while the sleigh is beside the express cost nothing |
 | Hearts | Three. A hit costs one, then the sleigh blinks and is safe for a moment |
 | Comet | Fast, safe, and presents throw themselves |

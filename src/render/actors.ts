@@ -536,7 +536,7 @@ export class Actors {
     this.ring.position.set(aim.x, aim.y + 0.35, -aim.s);
     // In front of the giant and of the star the ring stands upright.
     this.ring.rotation.x = aim.giant === null && aim.crown === null ? 0 : Math.PI / 2;
-    this.ring.scale.setScalar((aim.crown === null ? 1 : 1.7) * (1.05 - this.lock * 0.22 + (aim.perfect ? Math.sin(shared.time.value * 20) * 0.05 : 0)));
+    this.ring.scale.setScalar((aim.crown === null ? 1 : 1.5) * (1.05 - this.lock * 0.22 + (aim.perfect ? Math.sin(shared.time.value * 20) * 0.05 : 0)));
     const { uniforms } = this.ring.material;
     uniforms.uLock!.value = this.lock;
     // On clouds and cream in the sun nobody sees white: there the ring is dark and its edge is white.

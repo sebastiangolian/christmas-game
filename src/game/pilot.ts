@@ -1,6 +1,5 @@
 import { clamp } from '../core/math';
-import { HALF_WIDTH, MAX_Y, MIN_Y } from './course';
-import { CROWN } from './crown';
+import { CHUNK, HALF_WIDTH, MAX_Y, MIN_Y } from './course';
 import type { Target } from './course';
 import { crossing, type Controls, type Flight } from './flight';
 import { GIANT_FLIGHT } from './giant';
@@ -38,11 +37,15 @@ const line = (flight: Flight): { x: number; y: number } => {
 const giantX = ({ giant }: Flight): number | null => (giant && !giant.warm ? giant.x(GIANT_FLIGHT + 0.15) : null);
 
 /** Flies by itself: for the scene behind the menu and to check that every night can be finished. */
-/** In front of the star that waits for the last present. */
-const crownX = ({ crown, time }: Flight): number | null => (crown?.state === 'open' ? crown.x(time + CROWN.flight + 0.15) : null);
+/** Nothing dangerous in the next second and a half. */
+const isClear = ({ course, s, speed }: Flight): boolean =>
+  [0, 1].every((next) => course.chunk(Math.floor(s / CHUNK) + next).hazards.every((hazard) => hazard.s < s - 3 || hazard.s > s + speed * 1.5));
+
+/** In front of the star that waits for the last present, as soon as the way is free. */
+const crownX = (flight: Flight): number | null => (flight.crown?.state === 'open' && isClear(flight) ? flight.crown.x(flight.time + 0.15) : null);
 
 /** Not at the edge of the ring: a moment later the star would be gone. */
-const hitsCrown = ({ aim, crown, time, x }: Flight): boolean => aim.crown === true && Math.abs(x - crown!.x(time + CROWN.flight)) < 1.2;
+const hitsCrown = ({ aim, crown, time, x }: Flight): boolean => aim.crown === true && Math.abs(x - crown!.x(time)) < 1.2;
 
 export const autopilot = (flight: Flight): Controls => {
   const { x, y } = line(flight);

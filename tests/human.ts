@@ -1,7 +1,6 @@
 import { clamp } from '../src/core/math';
 import { Random } from '../src/core/random';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
-import { CROWN } from '../src/game/crown';
 import type { Controls, Flight } from '../src/game/flight';
 import { GIANT_FLIGHT } from '../src/game/giant';
 import { hazardPosition } from '../src/game/hazards';
@@ -49,7 +48,7 @@ export const human = (skill: Skill, seed: number): ((flight: Flight) => Controls
       .find(({ target: chimney }) => chimney!.s > flight.aim.s - 6 && !flight.deliveredIds.has(chimney!.id))?.target;
     const { giant } = flight;
     if (giant && !giant.warm) wanted.x = giant.x(0.35);
-    else if (flight.aim.crown !== null) wanted.x = flight.crown!.x(flight.time + CROWN.flight * 0.7);
+    else if (flight.aim.crown !== null) wanted.x = flight.crown!.x(flight.time);
     else if (next) wanted.x = next.x;
     // A detour around the first danger on the line, back to the line when it is behind.
     for (const index of [0, 1]) {
