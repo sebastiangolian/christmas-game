@@ -478,6 +478,29 @@ test('the last star leads home, and from there to what is still open', async ({ 
   await expect(page.getByRole('button', { name: 'Home to your tree' })).toBeHidden();
 });
 
+test('two fly one sleigh: one steers, the other throws', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two on one sleigh/ }).click();
+  await expect(page.getByText(/^One steers with the .*, the other throws with Space$/)).toBeVisible();
+  expect(await page.evaluate(() => ({ ...window.sleigh.flight.rules, state: window.sleigh.state }))).toMatchObject({ hearts: 5, autoThrow: false, state: 'flying' });
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(120);
+  });
+  await expect(page.getByText('Snowy Hollow, gentle flight')).toBeVisible();
+  await page.getByRole('button', { name: 'Journey' }).click();
+  // It stays until somebody chooses otherwise.
+  const pair = page.getByRole('button', { name: 'Two on one sleigh' });
+  await expect(pair).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Five hearts. One of you steers, the other throws.')).toBeVisible();
+  await page.getByRole('button', { name: 'Classic' }).click();
+  await expect(pair).toBeHidden();
+  await page.getByRole('button', { name: 'Gentle' }).click();
+  await pair.click();
+  await expect(page.getByText('Five hearts, and Santa throws the presents by himself.')).toBeVisible();
+});
+
 test('a game that was left open knows the new day', async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 20, 18));
   await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"daily":{"day":"2026-12-20","score":9000,"rating":2,"streak":4}}'));

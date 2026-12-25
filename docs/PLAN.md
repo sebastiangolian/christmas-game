@@ -138,6 +138,7 @@ Each step was one pull request that left the game working.
 22. For people who play on: fairer nights 4 and 6, wishes that count along, the closest star, advice after a flight, names for long endless flights
 23. More ways to play: two on one sleigh at the same time, a calendar with the flights of all days
 24. A second playtest, with a small child and over three weeks: any finger steers, a tap flies there, today's flight on the title, sleighs for the calendar
+25. Two on one sleigh, an ending, and one clear thing to do after it
 
 ## Done means
 

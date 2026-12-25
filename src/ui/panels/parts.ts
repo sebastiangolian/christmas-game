@@ -17,9 +17,14 @@ export const LEVEL_TEXTS: Record<Level, { name: string; text: string }> = {
   daring: { name: 'Daring', text: 'Two hearts, faster, on courses of their own. Three stars earn a crown. Today\'s flight and Endless Night stay classic.' },
 };
 
-export const levels = (chosen: Level): string => `
+/** What a level means, in a sentence. */
+export const levelText = ({ level, pair }: Pick<Settings, 'level' | 'pair'>): string =>
+  level === 'gentle' && pair ? 'Five hearts. One of you steers, the other throws.' : LEVEL_TEXTS[level].text;
+
+export const levels = ({ level: chosen, pair }: Settings): string => `
   <div class="levels"><div class="choice" role="group" aria-label="How to fly">${LEVELS.map((level) => `<button type="button" data-action="level" data-id="${level}" aria-pressed="${level === chosen}">${level === 'daring' ? icons.crown : level === 'gentle' ? icons.gentle : ''}${LEVEL_TEXTS[level].name}</button>`).join('')}</div>
-  <p aria-live="polite" data-level-text>${LEVEL_TEXTS[chosen].text}</p></div>`;
+  <p aria-live="polite" data-level-text>${levelText({ level: chosen, pair })}</p>
+  <button type="button" class="pair" data-action="pair" aria-pressed="${pair}" ${chosen === 'gentle' ? '' : 'hidden'}>${icons.people} Two on one sleigh</button></div>`;
 
 const loudness = (action: keyof typeof LOUDNESS, volume: Volume): string =>
   `<button type="button" class="toggle" data-action="${action}" aria-label="${LOUDNESS[action]}: ${VOLUMES[volume]}">${icons[action]}<span>${LOUDNESS[action]}</span><span class="bars" data-level="${volume}"><u></u><u></u><u></u></span></button>`;

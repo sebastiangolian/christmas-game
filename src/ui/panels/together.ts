@@ -17,11 +17,12 @@ export const gather = (players: readonly Player[], courses: number, unfinished: 
         <button type="button" class="round" data-action="title" aria-label="Back to the title">${icons.back}</button>
         <h2 id="panel-title">Play together</h2>
       </header>
-      <p>One sleigh for everybody: you fly the same course one after another, each beside the ghost of the leader.</p>
+      <button type="button" class="two" data-action="two">${icons.sleigh}<span>Two on one sleigh<small>One steers, the other throws. Five hearts, on the journey.</small></span></button>
+      <h3>Or one after another</h3>
+      <p>You take turns on the same course, each beside the ghost of the leader.</p>
       ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
       <ul class="players">${rows.join('')}</ul>
       <p class="small">${icons.gentle} Gentle flight for children: five hearts, and Santa throws.</p>
-      <p class="small">${icons.gift} Two on one turn: one steers, the other throws.</p>
       <div class="card-choices">
         <button type="button" data-arrange="add" ${players.length >= MOST_PLAYERS ? 'disabled' : ''}>Add a player</button>
         <button type="button" data-arrange="courses">Courses to fly: <b>${courses}</b></button>
