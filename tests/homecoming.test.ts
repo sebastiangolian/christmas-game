@@ -1,0 +1,72 @@
+import { expect, it } from 'vitest';
+import { dailyFlight } from '../src/game/daily';
+import { ENDLESS, NIGHTS } from '../src/game/nights';
+import type { Result } from '../src/game/rating';
+import { Trace } from '../src/game/trace';
+import { courseOf, keep, type Landing } from '../src/homecoming';
+import type { Progress } from '../src/progress';
+import { load } from '../src/store';
+
+const [first, second] = NIGHTS as [(typeof NIGHTS)[number], (typeof NIGHTS)[number]];
+const TODAY = '2026-12-25';
+const daily = dailyFlight(TODAY).night;
+const start = (nights: Progress = {}) => ({ ...load({ getItem: () => null }), nights });
+const flown = (score: number): Trace => new Trace([{ x: 0, y: 16, score: 0 }, { x: 0, y: 16, score }]);
+
+/** Writes a flight down and tells what is new. */
+const land = (saved: ReturnType<typeof start>, { rating = 1, score = 1000, allWreaths = false, ...more }: Partial<Landing & Pick<Result, 'rating' | 'score' | 'allWreaths'>> = {}) =>
+  keep(saved, {
+    night: first, day: TODAY, level: 'classic', flight: { s: 2000, phase: 'arrived' }, trace: flown(score), wishes: [], before: structuredClone(saved.nights), record: saved.distance,
+    result: { rating, score, allWreaths, delivered: 5, targets: 10, share: 0.5 }, ...more,
+  });
+
+it('tells about everything that a first flight brings', () => {
+  const saved = start();
+  const { newBest, news } = land(saved, { rating: 3, allWreaths: true, wishes: [0, 1] });
+  expect(newBest).toBe(false);
+  expect(news).toEqual([`${second.name} is open now.`, 'New on your tree: Little house.', 'Every wreath of this night is yours!', expect.stringMatching(/^New in the workshop: /)]);
+  expect(saved.nights.hollow).toEqual({ rating: 3, score: 1000, wreaths: true, wishes: [0, 1] });
+  // The same again is no news.
+  expect(land(saved, { rating: 3, allWreaths: true, wishes: [0] })).toEqual({ newBest: false, news: [] });
+  expect(land(saved, { rating: 1, score: 1005 })).toEqual({ newBest: true, news: [] });
+});
+
+it('keeps daring and usual flights apart', () => {
+  const saved = start({ hollow: { rating: 3, score: 5000 } });
+  expect(land(saved, { level: 'daring', rating: 3, score: 3000 }).news).toEqual(['The crown of this night is yours!']);
+  expect(saved.nights.hollow).toMatchObject({ score: 5000, daring: 3000, crown: true });
+  expect(Object.keys(saved.traces)).toEqual([courseOf(first, TODAY, 'daring')]);
+  land(saved, { score: 4000 });
+  expect(Trace.read(saved.traces.hollow)?.total).toBe(4000);
+  land(saved, { score: 3500 });
+  expect(Trace.read(saved.traces.hollow)?.total).toBe(4000);
+});
+
+it('counts days in a row, and only flights that reach the tree', () => {
+  const saved = start({ hollow: { rating: 1, score: 1 } });
+  saved.daily = { day: '2026-12-24', score: 9000, rating: 3, streak: 4 };
+  saved.traces['2026-12-24'] = flown(9000).toString();
+  expect(land(saved, { night: daily, flight: { s: 900, phase: 'lost' }, rating: 0 })).toEqual({ newBest: false, news: [] });
+  expect(saved.daily.day).toBe('2026-12-24');
+  expect(land(saved, { night: daily, rating: 2 })).toEqual({ newBest: false, news: ['5 days in a row!', 'Tomorrow brings another flight.'] });
+  expect(land(saved, { night: daily, score: 1200 })).toEqual({ newBest: true, news: ['Your best flight today!'] });
+  expect(saved.daily).toEqual({ day: TODAY, score: 1200, rating: 2, streak: 5 });
+  expect(saved.nights.daily).toBeUndefined();
+  // The flight of yesterday is gone, the one of today stays.
+  expect(Object.keys(saved.traces)).toEqual([TODAY]);
+});
+
+it('measures Endless Night in metres', () => {
+  const saved = start({ hollow: { rating: 3, score: 1 }, pines: { rating: 1, score: 1 } });
+  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1500.7, phase: 'lost' } }).newBest).toBe(false);
+  expect(saved.distance).toBe(1500);
+  expect(land(saved, { night: ENDLESS, rating: 0, score: 9999, flight: { s: 1400, phase: 'lost' } }).newBest).toBe(false);
+  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1600, phase: 'lost' } })).toEqual({ newBest: true, news: [] });
+  expect(saved.traces).toEqual({});
+});
+
+it('opens Endless Night with the fourth star', () => {
+  const saved = start({ hollow: { rating: 3, score: 1 } });
+  expect(land(saved, { night: second, rating: 1 }).news).toContain('Endless Night is open now.');
+  expect(land(saved, { night: second, rating: 2 }).news).not.toContain('Endless Night is open now.');
+});
