@@ -57,7 +57,7 @@ are taken by the game itself.
 | `src/game` | The rules: courses, flight, presents, hazards, the giant, races and parties. No screen, no Three.js |
 | `src/render` | The scene, which only reads the state of the rules |
 | `src/audio` | Synthesiser and songs |
-| `src/ui` | Display and menus in HTML and CSS |
+| `src/ui` | Display and menus in HTML and CSS; `panels` holds what each one says |
 | `tests` | Unit tests of the rules |
 | `e2e` | Browser tests |
 
