@@ -188,7 +188,6 @@ export class Flight {
   events: FlightEvent[] = [];
 
   private chasing = false;
-  private visits = 0;
   private reload = 0;
   private nextId = 1;
   private starStreak = 0;
@@ -590,7 +589,7 @@ export class Flight {
     const points = count === theft.loot.length ? ALL_LOOT : 0;
     this.score += points;
     this.events.push({ type: 'magpie-gone', count, all: theft.loot.length, points });
-    this.theft = theftFor(this.course, ++this.visits);
+    this.theft = theftFor(this.course, theft.visit + 1);
   }
 
   /** Returns true when cocoa gave a heart back. With full hearts it is worth points instead. */

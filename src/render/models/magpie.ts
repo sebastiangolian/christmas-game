@@ -40,7 +40,7 @@ export const buildMagpieWing = (): THREE.BufferGeometry => {
   return b.build().geometry;
 };
 
-/** A dropped present on its parachute. The middle of the present is the origin. */
+/** A dropped present on its parachute, in green and gold: red and white balloons are dangerous. The middle of the present is the origin. */
 export const buildLoot = (): THREE.BufferGeometry => {
   const b = new Builder();
   present(b, [0, -0.6, 0], 1.25, '#ff5fa8', '#fff3b0');
@@ -48,7 +48,7 @@ export const buildLoot = (): THREE.BufferGeometry => {
     const angle = (i / 8) * Math.PI * 2;
     b.pipe([[Math.cos(angle) * 0.2, 0.75, Math.sin(angle) * 0.2], [Math.cos(angle) * 1.25, 2.25, Math.sin(angle) * 1.25]], 0.025, { paint: '#fff6ec', snow: 0, glow: 0.3 }, 1);
     // Panels of the parachute, like an umbrella.
-    b.add(new THREE.SphereGeometry(1.35, 4, 5, angle, Math.PI / 4, 0, Math.PI / 2), { paint: i % 2 ? '#ffffff' : '#e2304a', at: [0, 2.2, 0], scale: [1, 0.75, 1], snow: 0, glow: 0.35 });
+    b.add(new THREE.SphereGeometry(1.35, 4, 5, angle, Math.PI / 4, 0, Math.PI / 2), { paint: i % 2 ? '#fff3b0' : '#1f9a6a', at: [0, 2.2, 0], scale: [1, 0.75, 1], snow: 0, glow: 0.35 });
   }
   b.ball(0.1, { paint: '#ffd45c', at: [0, 3.24, 0], glow: 1.5 }, 6);
   return b.build().geometry;
