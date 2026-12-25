@@ -44,15 +44,19 @@ export interface ResultDetails {
   canGoOn: boolean;
   /** No star on a usual flight: a gentle one may be the better choice. */
   offerGentle: boolean;
+  /** It was not the first time: now the gentle flight is the better way on. */
+  gentleFirst: boolean;
   /** The flight of a missed day: there the player comes from and goes back to. */
   late: boolean;
   /** The flight has completed something great: the way leads home to the tree. */
   triumph: boolean;
 }
 
-/** One line for each piece of news. A great flight brings so many that they share lines, so the buttons stay on the screen. */
+/** One line for each piece of news. A great flight brings so many that all but the greatest share a quiet line, so the buttons stay on the screen. */
 const newsLines = (news: readonly string[]): string =>
-  (news.length > 3 ? [news[0]!, news.slice(1).join(' ')] : news).map((item) => `<p class="news">${item}</p>`).join('');
+  news.length > 3
+    ? `<p class="news">${news[0]}</p><p class="news is-more">${news.slice(1).join(' ')}</p>`
+    : news.map((item) => `<p class="news">${item}</p>`).join('');
 
 export const pause = (night: Night, settings: Settings, wishes: readonly WishState[], player?: string, roles?: string): string => {
   return `
@@ -137,7 +141,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
     ? `<button type="button" data-action="fly" data-id="${near.id}">${near.name}: ${near.missing} more for a star</button>`
     : details.canGoOn ? `<button type="button" ${goOn ? 'class="main-button" data-focus' : ''} data-action="next">${goOn ? icons.play : ''} Next night</button>` : '';
   // Whoever has opened a window looks for the next one.
-  const more = (details.late && result.rating > 0) || details.triumph;
+  const more = (details.late && result.rating > 0) || details.triumph || details.gentleFirst;
   const again = `<button type="button" ${goOn || more ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
@@ -147,7 +151,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       <p>${message}</p>
       ${details.behind && !race ? `<p class="behind">${icons.race} ${details.behind}</p>` : ''}
       ${details.advice && details.news.length < 3 ? `<p class="advice">${details.advice}</p>` : ''}
-      ${details.offerGentle ? '<p>A gentle flight has five hearts, and Santa throws by himself.</p>' : ''}
+      ${details.offerGentle ? `<p>A gentle flight has five hearts, and Santa throws by himself.${details.gentleFirst ? ' Its stars open the next night too.' : ''}</p>` : ''}
       ${newsLines(details.news)}
       <dl class="numbers">
         <div ${details.newBest && !endless ? 'class="is-best"><dt>New best' : '><dt>Score'}</dt><dd>${number.format(result.score)}</dd>${!details.newBest && !endless && details.before.score > result.score ? `<dd class="was">Best ${number.format(details.before.score)}</dd>` : ''}</div>
@@ -158,9 +162,9 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       </dl>
       ${letters(night.id, details.wishes)}
       <div class="buttons">
-        ${details.triumph ? `<button type="button" class="main-button" data-focus data-action="home">${icons.tree} Home to your tree</button>` : more ? `<button type="button" class="main-button" data-focus data-action="calendar">${icons.calendar} Calendar</button>` : ''}
+        ${details.triumph ? `<button type="button" class="main-button" data-focus data-action="home">${icons.tree} Home to your tree</button>` : details.gentleFirst ? `<button type="button" class="main-button" data-focus data-action="gentle">${icons.gentle} Gentle flight</button>` : more ? `<button type="button" class="main-button" data-focus data-action="calendar">${icons.calendar} Calendar</button>` : ''}
         ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
-        ${details.offerGentle ? `<button type="button" data-action="gentle">${icons.gentle} Gentle flight</button>` : ''}
+        ${details.offerGentle && !details.gentleFirst ? `<button type="button" data-action="gentle">${icons.gentle} Gentle flight</button>` : ''}
         ${details.late && (details.triumph || !more) ? '<button type="button" data-action="calendar">Calendar</button>' : ''}
         ${details.late ? '' : '<button type="button" data-action="map">Journey</button>'}
         ${details.postcard && !details.offerGentle ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${race ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}

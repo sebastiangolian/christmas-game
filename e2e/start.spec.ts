@@ -1614,3 +1614,44 @@ test('a race against the dawn begins somewhere else every time', async ({ page }
   );
   expect(seeds).not.toContain(0);
 });
+
+test('a night says what is new before the first chimney, and a house for three presents counts them', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}},"known":{"curtains":4}}'));
+  await page.goto('/?test&quality=minimal');
+  for (const [night, words] of [['pines', 'New tonight: snowmen. Mind the snowballs, and throw them a present'], ['clouds', 'New tonight: some islands drift. The stars lead to where they will be'], ['pole', 'New tonight: some houses want three presents. Throw three times, quickly']] as const) {
+    await page.evaluate((id) => {
+      window.sleigh.auto = true;
+      window.sleigh.start(id);
+      window.sleigh.skip(1);
+    }, night);
+    await expect(page.locator('.hint')).toHaveText(words);
+    await expect(page.locator('.wanted')).toBeEmpty();
+  }
+  await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    const { s } = flight.course.targetsUpTo(3000).find(({ target }) => target!.feast)!;
+    while (flight.s < s - 62) window.sleigh.skip(1 / 60);
+    window.sleigh.auto = false;
+    window.sleigh.pause();
+  });
+  await expect(page.locator('.wanted')).toHaveText('3');
+});
+
+test('after the second loss in a row the gentle flight is the way on', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}}}'));
+  await page.goto('/?test&quality=minimal');
+  const lose = () =>
+    page.evaluate(() => {
+      window.sleigh.start('pines');
+      window.sleigh.flight.phase = 'lost';
+      window.sleigh.flight.events.push({ type: 'lost' });
+      for (let i = 0; i < 60 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(0.5);
+    });
+  await lose();
+  await expect(page.locator('.panel .main-button')).toHaveText('Fly again');
+  await expect(page.getByRole('button', { name: 'Gentle flight' })).toBeVisible();
+  await lose();
+  await expect(page.locator('.panel .main-button')).toHaveText('Gentle flight');
+  await expect(page.getByText('Its stars open the next night too.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gentle flight' })).toHaveCount(1);
+});

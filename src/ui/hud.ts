@@ -1,4 +1,4 @@
-import { CHUNK, DARE } from '../game/course';
+import { CHUNK, DARE, type Hazard } from '../game/course';
 import { DAWN } from '../game/dawn';
 import { WAGONS } from '../game/express';
 import { nextRank, type Rank } from '../game/ranks';
@@ -44,9 +44,12 @@ const OPPONENT_HINTS = 3;
 const HOPELESS = 5000;
 /** Curtains of lanterns until everybody knows what the arrows mean. */
 const CURTAIN_HINTS = 4;
-const DRIFT_HINTS = 3;
-const FEAST_HINTS = 3;
-const SNOWMAN_HINTS = 3;
+/** What is explained during a flight, how often, and the seconds somebody needs to read it. */
+type Lesson = 'drifts' | 'feasts' | 'snowmen';
+const LESSONS = 3;
+const TIME_TO_READ = 1.4;
+/** The first chimney is close, metres. */
+const NEWS_UNTIL = 105;
 /** Seconds for the letters at the beginning. */
 const READING = 5;
 
@@ -94,10 +97,11 @@ export class Hud {
   private opponent: Opponent | null = null;
   /** How far the curtains of lanterns have been counted on this flight. */
   private lastCurtain = 0;
-  /** The island that the hint is about. */
-  private lastDrift = -1;
-  private lastFeast = -1;
-  private lastSnowman = -1;
+  private lesson: { about: Lesson; id: number; shown: number } | null = null;
+  /** What is new on this flight, once somebody has looked. */
+  private fresh: string | null = null;
+  /** The words about the last present. */
+  private gained: HTMLElement | null = null;
   /** Stars of a blue trail caught so far, and how long that is still worth a word. */
   private trail = { count: 0, left: 0 };
   /** The news in the middle: only one at a time, and the more important one stays. */
@@ -135,6 +139,7 @@ export class Hud {
       <div class="powers" data-slot="powers"></div>
       <div class="post" data-post></div>
       <div class="hint" data-slot="hint"></div>
+      <div class="wanted" data-slot="wanted" aria-hidden="true"></div>
       <div class="ready" data-slot="ready"></div>
       <div class="hand" aria-hidden="true">${icons.hand}</div>
       <button type="button" class="throw" data-throw aria-label="Throw a present">${icons.gift}</button>
@@ -172,9 +177,8 @@ export class Hud {
     this.dareHint = 0;
     this.opponent = null;
     this.lastCurtain = 0;
-    this.lastDrift = -1;
-    this.lastFeast = -1;
-    this.lastSnowman = -1;
+    this.lesson = null;
+    this.fresh = null;
     this.trail = { count: 0, left: 0 };
     this.news = null;
     this.steered = false;
@@ -238,6 +242,16 @@ export class Hud {
   /** From one line of large words to the next. */
   private get line(): number {
     return parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.2;
+  }
+
+  /** How many presents a house where many live still wants, in large figures above it. */
+  showWanted(flight: Flight, project: (x: number, y: number, s: number) => { x: number; y: number } | null): void {
+    const target = flight.night.feasts && flight.phase === 'flying'
+      ? flight.course.targetsUpTo(flight.s + 100).find(({ target }) => target!.feast && target!.s > flight.s + 8 && target!.s < flight.s + 100 && (flight.isFeasting(target!) || !flight.isServed(target!)) && flight.roomFor(target!) > 0)?.target
+      : undefined;
+    const at = target ? project(target.x, target.y + 8.5, target.s) : null;
+    this.set('wanted', at ? `<b>${flight.roomFor(target!)}</b>` : '');
+    if (at) this.style('wanted', 'transform', `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) translate(-50%, -50%)`);
   }
 
   /** For screen readers. What happens at the same moment is read together; a new text would cut off the last one. */
@@ -374,7 +388,7 @@ export class Hud {
       // Beside the chimney, so the way ahead stays free.
       if (at) at.x += at.x < window.innerWidth / 2 ? -95 : 95;
       const word = event.perfect ? 'Perfect!' : event.target.gold ? 'Golden!' : '';
-      this.float(at, `${word} ${this.gain(event.points)}`, event.perfect ? 'perfect' : 'good');
+      this.gained = this.float(at, `${word} ${this.gain(event.points)}`, event.perfect ? 'perfect' : 'good');
       this.say(`Delivered. ${event.combo} in a row.`);
     } else if (event.type === 'heart') {
       const at = project(event.x, event.y, event.s);
@@ -385,14 +399,14 @@ export class Hud {
       this.tellInTheMiddle('His heart is warm!', 3);
       this.say('The heart of the Snow Giant is warm. The storm is over.');
     } else if (event.type === 'friend') {
-      this.known.snowmen = SNOWMAN_HINTS;
+      this.known.snowmen = LESSONS;
       const at = project(event.snowman.x, 8, event.snowman.s);
       if (at) at.x += at.x < window.innerWidth / 2 ? -95 : 95;
       this.float(at, `A friend! ${this.gain(event.points)}`, 'good');
       this.say('The snowman is happy.');
     } else if (event.type === 'feast') {
       if (event.isFull) {
-        this.known.feasts = FEAST_HINTS;
+        this.known.feasts = LESSONS;
         this.tellInTheMiddle(`All three! +${number.format(event.points)}`, 2);
         this.say('Three presents for the elves.');
       }
@@ -413,6 +427,8 @@ export class Hud {
       this.say(`Daring! Every present counts ${event.multiplier} times.`);
     } else if (event.type === 'stroke') {
       this.showSecond(event.left, event.hit ? { x: window.innerWidth / 2, y: this.firstLine() + this.line } : null);
+      // One thing at a time at midnight.
+      if (event.points) this.gained?.remove();
       if (event.points) this.tellInTheMiddle(`Every second! +${number.format(event.points)}`, 3);
     } else if (event.type === 'crown') {
       if (event.hit) {
@@ -479,7 +495,47 @@ export class Hud {
     return HINTS[this.pair && device === 'mouse' ? 'keys' : device].throw;
   }
 
+  /** One line about something that is still new to the player. It counts as told when there was time to read it. */
+  private teach(about: Lesson, id: number, canBegin: boolean, text: string, dt: number): string | null {
+    if (this.lesson?.about !== about || this.lesson.id !== id) {
+      if (!canBegin || this.known[about] >= LESSONS) return null;
+      this.lesson = { about, id, shown: 0 };
+    }
+    const { shown } = this.lesson;
+    this.lesson.shown += dt;
+    if (shown < TIME_TO_READ && this.lesson.shown >= TIME_TO_READ) this.known[about]++;
+    return text;
+  }
+
+  private snowmanAhead(flight: Flight): Hazard | undefined {
+    return [0, 1].flatMap((i) => flight.course.chunk(Math.floor(flight.s / CHUNK) + i).hazards).find(({ kind, s, id }) => kind === 'snowman' && s > flight.s + 28 && s < flight.s + 75 && !flight.friends.has(id));
+  }
+
+  /** No chimney is waiting in front of him. */
+  private isWayFree(flight: Flight, { s }: Hazard): boolean {
+    return !flight.course.targetsUpTo(s + 8).some(({ target }) => target!.s > flight.s + 20 && target!.s < s + 8 && !flight.isServed(target!));
+  }
+
+  private get isExpressQuiet(): boolean {
+    return this.expressHint === 0 || this.expressHint >= HINT_TIME;
+  }
+
+  /** What this night has that the player has never met. Told before the first chimney, while the hands have time. */
+  private novelty({ night, course, rules }: Flight): string {
+    if (!this.knowsHow || !Number.isFinite(night.length)) return '';
+    const { known } = this;
+    if (!known.curtains && !rules.calm && course.curtains.length) return `New tonight: ${night.land === 'clouds' ? 'banks of cloud' : 'curtains of lanterns'} across the way. The arrows say over or under`;
+    if (!known.drifts && night.drifting) return 'New tonight: some islands drift. The stars lead to where they will be';
+    if (!known.feasts && night.feasts) return `New tonight: some houses want <b>three</b> presents${rules.autoThrow ? '' : '. Throw three times, quickly'}`;
+    if (!known.snowmen && course.content.hazards.some(({ kind }) => kind === 'snowman')) return `New tonight: snowmen. Mind the snowballs, and ${rules.autoThrow ? 'fly over them with a present' : 'throw them a present'}`;
+    return '';
+  }
+
   private hint(flight: Flight, device: Device, dt: number): string {
+    if (flight.s < NEWS_UNTIL && flight.phase === 'flying') {
+      this.fresh ??= this.novelty(flight);
+      if (this.fresh) return flight.s > 12 ? this.fresh : '';
+    }
     const { giant } = flight;
     if (giant && !giant.warm && giant.warmth < 2) {
       return `He is only lonely. ${flight.rules.autoThrow ? 'Fly in front of' : 'Throw presents at'} his heart!`;
@@ -494,31 +550,15 @@ export class Hud {
         this.known.curtains++;
       }
     }
-    if (flight.night.drifting && !flight.rules.calm && flight.phase === 'flying') {
-      const next = flight.course.targetsUpTo(flight.s + 95).find(({ target }) => target!.s > flight.s + 20 && !flight.isServed(target!));
-      if (next?.target!.drift && next.target!.id !== this.lastDrift && this.known.drifts < DRIFT_HINTS) {
-        this.known.drifts++;
-        this.lastDrift = next.target!.id;
-      }
-      if (next?.target!.id === this.lastDrift) return 'This island drifts! Follow its light';
-    }
-    if (flight.night.feasts && flight.phase === 'flying') {
-      const next = flight.course.targetsUpTo(flight.s + 85).find(({ target }) => target!.s > flight.s + 12 && (!flight.isServed(target!) || (flight.isFeasting(target!) && flight.roomFor(target!) > 0)))?.target;
-      if (next?.feast && next.id !== this.lastFeast && this.known.feasts < FEAST_HINTS) {
-        this.known.feasts++;
-        this.lastFeast = next.id;
-      }
-      if (next?.id === this.lastFeast) return flight.rules.autoThrow ? 'Many elves live here: three presents!' : 'Many elves live here! Throw <b>three</b> presents, quickly';
-    }
-    if (this.knowsHow && flight.phase === 'flying') {
-      const near = [0, 1].flatMap((i) => flight.course.chunk(Math.floor(flight.s / CHUNK) + i).hazards).find(({ kind, s, id }) => kind === 'snowman' && s > flight.s + 28 && s < flight.s + 75 && !flight.friends.has(id));
-      // Not while a chimney is waiting.
-      const isFree = near && !flight.course.targetsUpTo(near.s + 8).some(({ target }) => target!.s > flight.s + 20 && target!.s < near.s + 8 && !flight.isServed(target!));
-      if (near && isFree && near.id !== this.lastSnowman && this.known.snowmen < SNOWMAN_HINTS) {
-        this.known.snowmen++;
-        this.lastSnowman = near.id;
-      }
-      if (near && near.id === this.lastSnowman) return flight.rules.autoThrow ? 'Snowmen like presents too! Fly over him' : 'Snowmen like presents too! Throw him one';
+    const snowman = this.snowmanAhead(flight);
+    if (flight.phase === 'flying') {
+      // Only when the house before has its present: words that come while the hands are busy are not read.
+      const next = flight.course.targetsUpTo(flight.s + 95).find(({ target }) => target!.s > flight.s + 12 && (!flight.isServed(target!) || (flight.isFeasting(target!) && flight.roomFor(target!) > 0)))?.target;
+      const hasTime = next !== undefined && next.s > flight.s + 50 && next.s < flight.s + 95;
+      const lesson = (next?.drift && this.teach('drifts', next.id, hasTime && !flight.presents.length, 'This island drifts! Follow its light', dt))
+        || (next?.feast && this.teach('feasts', next.id, hasTime, flight.rules.autoThrow ? 'Many elves live here: three presents!' : 'Many elves live here! Throw <b>three</b> presents, quickly', dt))
+        || (snowman && this.teach('snowmen', snowman.id, this.knowsHow && this.isExpressQuiet && this.isWayFree(flight, snowman), flight.rules.autoThrow ? 'Snowmen like presents too! Fly over him' : 'Snowmen like presents too! Throw him one', dt));
+      if (lesson) return lesson;
     }
     const { theft } = flight;
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
@@ -535,7 +575,7 @@ export class Hud {
       }
     }
     const { express } = flight;
-    if (express && !this.known.express && (this.expressHint || this.known.expressTold < EXPRESS_HINTS) && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
+    if (express && !this.known.express && (this.expressHint || !snowman) && (this.expressHint || this.known.expressTold < EXPRESS_HINTS) && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
       if (!this.expressHint) this.known.expressTold++;
       this.expressHint += dt;
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';

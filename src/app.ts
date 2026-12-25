@@ -313,7 +313,7 @@ export class Game {
     let nearest = Math.max(70, Math.min(window.innerWidth, window.innerHeight) * 0.14);
     let meant: Target | null = null;
     for (const { target } of flight.course.targetsUpTo(s + 190)) {
-      const at = target!.s > s + 12 && !flight.isServed(target!) && stage.project(xOf(target!, s), target!.y + 3, target!.s);
+      const at = target!.s > s + 12 && target!.s < s + 190 && !flight.isServed(target!) && stage.project(xOf(target!, s), target!.y + 3, target!.s);
       const away = at ? Math.hypot(at.x - px, at.y - py) : Infinity;
       if (away < nearest) [nearest, meant] = [away, target!];
     }
@@ -325,6 +325,9 @@ export class Game {
     }
     return () => errands.goal();
   }
+
+  /** The night that has brought no star yet, and how many flights in a row. */
+  private failed = { id: '', times: 0 };
 
   /** Another land to begin in than last time. The first flight without an end begins at home. */
   private nextEndless(): Night {
@@ -771,6 +774,8 @@ export class Game {
     const distance = night === ENDLESS ? Math.floor(flight.s) : null;
     // Whoever wins a challenge goes on with the journey, if the flight was a part of it.
     const next = challenge && !(race?.won && this.counts) ? undefined : nightAfter(night);
+    const offerGentle = !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !this.saved.nights[night.id]?.rating;
+    this.failed = offerGentle ? { id: night.id, times: this.failed.id === night.id ? this.failed.times + 1 : 1 } : { id: '', times: 0 };
     menus.result(night, result, {
       // Whoever is happy to have found the way is not asked for ten in a row.
       wishes: (this.lettersHere && !(result.kind && !wishes.length) ? wishesOf(night.id) : []).map((wish, i) => ({
@@ -787,7 +792,8 @@ export class Game {
       near: missing ? { id: near, name: NIGHTS.find(({ id }) => id === near)!.name, missing } : null,
       late: this.late,
       triumph: this.triumph !== null,
-      offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !this.saved.nights[night.id]?.rating,
+      offerGentle,
+      gentleFirst: this.failed.times > 1,
     });
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);
   }
@@ -896,7 +902,10 @@ export class Game {
     this.sound.air(flying ? this.flight.speed : 0, flying ? this.flight.gust : 0, flying ? this.stage.storm : 0);
     this.sound.energy = !flying ? 0 : this.flight.giant ? 1 : (this.flight.multiplier - 1) / 4;
     this.hud.countIn(flying ? Math.ceil((this.hold / READY) * 3) : 0);
-    if (!this.hud.element.hidden) this.hud.update(this.flight, this.input.device, dt, this.rival);
+    if (!this.hud.element.hidden) {
+      this.hud.update(this.flight, this.input.device, dt, this.rival);
+      this.hud.showWanted(this.flight, (x, y, s) => this.stage.project(x, y, s));
+    }
   }
 
   private step(dt: number): void {
