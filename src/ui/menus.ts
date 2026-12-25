@@ -18,7 +18,7 @@ const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects' | 'gentle';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'give-up' | 'end-party' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -93,6 +93,8 @@ export class Menus {
   readonly element = document.createElement('div');
   /** What the players of an evening have typed and chosen so far. */
   private gathering: { players: Player[]; courses: number } = { players: [], courses: 1 };
+  /** An evening that can go on. */
+  private unfinished: Party | null = null;
   private quiet: { since: number; last: number } | null = null;
 
   constructor(onAction: (action: Action, id?: string) => void, onName: (name: string) => void) {
@@ -301,7 +303,8 @@ export class Menus {
   }
 
   /** Who plays? */
-  gather(players: readonly Player[]): void {
+  gather(players: readonly Player[], open: Party | null): void {
+    this.unfinished = open;
     this.gathering.players = players.length ? players.map((player) => ({ ...player })) : Array.from({ length: FEWEST_PLAYERS }, () => ({ name: '', gentle: false }));
     this.showGathering();
   }
@@ -314,6 +317,7 @@ export class Menus {
         <button type="button" class="toggle" data-arrange="gentle" data-id="${i}" role="switch" aria-checked="${gentle}" aria-label="Gentle flight for player ${i + 1}">${icons.gentle}<i></i></button>
         <button type="button" class="round" data-arrange="remove" data-id="${i}" aria-label="Remove player ${i + 1}" ${players.length <= FEWEST_PLAYERS ? 'disabled' : ''}>${icons.cross}</button>
       </li>`);
+    const { unfinished } = this;
     this.open('gather', `
       <section class="panel gather" aria-labelledby="panel-title">
         <header>
@@ -321,11 +325,12 @@ export class Menus {
           <h2 id="panel-title">Play together</h2>
         </header>
         <p>One sleigh for everybody: you fly the same course one after another, each beside the ghost of the leader.</p>
+        ${unfinished ? `<button type="button" class="resume" data-action="continue">${icons.play} Go on: it is ${escape(unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
         <ul class="players">${rows.join('')}</ul>
         <p class="small">${icons.gentle} Gentle flight for children: five hearts, and Santa throws.</p>
         <div class="card-choices">
           <button type="button" data-arrange="add" ${players.length >= MOST_PLAYERS ? 'disabled' : ''}>Add a player</button>
-          <button type="button" data-arrange="courses">${courses === 1 ? 'One course' : `${courses} courses`}</button>
+          <button type="button" data-arrange="courses">Courses to fly: <b>${courses}</b></button>
         </div>
         <div class="buttons"><button type="button" class="main-button" data-action="party" data-focus>${icons.play} Begin</button></div>
       </section>`);
@@ -345,7 +350,7 @@ export class Menus {
     }
     if (arrange === 'remove' && players.length > FEWEST_PLAYERS) players.splice(Number(id), 1);
     if (arrange === 'add' && players.length < MOST_PLAYERS) players.push({ name: '', gentle: false });
-    if (arrange === 'courses') gathering.courses = gathering.courses === 1 ? 3 : 1;
+    if (arrange === 'courses') gathering.courses = (gathering.courses % 3) + 1;
     this.showGathering();
     // The list is new; the hand stays where it was.
     const back = arrange === 'add' ? `[data-player="${players.length - 1}"]` : arrange === 'remove' ? `[data-player="${Math.min(Number(id), players.length - 1)}"]` : `[data-arrange="${arrange}"]`;
@@ -359,7 +364,7 @@ export class Menus {
     const name = (player: number): string => escape(players[player]!.name);
     const points = (value: number): string => number.format(value);
     const list = `<ol class="standings" aria-label="Standings">${standings
-      .map(({ player, place, points: sum }) => `<li class="${last?.player === player ? 'is-last' : ''}"><i>${party.flown > player ? `${place}.` : ''}</i><span>${name(player)}</span><b>${party.flown > player ? points(sum) : '–'}</b></li>`)
+      .map(({ player, place, points: sum }) => `<li class="${last?.player === player ? 'is-last' : ''}"><i>${party.hasFlown(player) ? `${place}.` : ''}</i><span>${name(player)}</span><b>${party.hasFlown(player) ? points(sum) : '–'}</b></li>`)
       .join('')}</ol>`;
     if (over) {
       // The first in the middle, the second on the left.
@@ -379,12 +384,14 @@ export class Menus {
     } else {
       const next = name(party.turn);
       const fresh = party.turn === 0;
+      // The points are still about the course before.
+      const shown = last && fresh ? party.round - 1 : party.round;
       this.open('result', `
         <section class="panel party" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-          <p class="eyebrow">${nights.length > 1 ? `Course ${party.round + 1} of ${nights.length}: ` : ''}${party.night.name}</p>
+          <p class="eyebrow">${nights.length > 1 ? `Course ${shown + 1} of ${nights.length}: ` : ''}${nights[shown]!.name}</p>
           <h2 id="panel-title">${last ? `${name(last.player)}: ${points(last.points)} points` : `${next} begins`}</h2>
           ${last ? list : `<p>${party.night.hint}</p>`}
-          <p>${last ? `Now pass it on to <strong>${next}</strong>. ${fresh ? 'A new course begins!' : party.leader ? `${name(party.leader.player)} leads here with ${points(party.leader.trace.total)}.` : ''}` : 'Nobody has flown this course before.'}</p>
+          <p>${last ? `Now pass it on to <strong>${next}</strong>. ${fresh ? `The next course is ${party.night.name}.` : party.leader ? `${name(party.leader.player)} leads here with ${points(party.leader.trace.total)}.` : ''}` : 'Nobody has flown this course before.'}</p>
           <div class="buttons">
             <button type="button" class="main-button" data-action="ready" data-focus>${icons.play} ${next} is ready</button>
             <button type="button" data-action="end-party">End the game</button>
@@ -422,7 +429,7 @@ export class Menus {
       ? 'The sleigh needs a rest'
       : night.ending && result.rating > 0
         ? night.ending
-        : ['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
+        : [night.land === 'newyear' ? 'Midnight came too soon' : 'Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
     const message = race
       ? race.message
       : endless
@@ -474,12 +481,14 @@ export class Menus {
     this.focusFirst();
   }
 
-  postcard(canShare: boolean, from: string): void {
+  postcard(canShare: boolean, from: string, rival: string | null = null): void {
+    const main = 'class="main-button" data-focus';
+    const challenge = `<button type="button" ${rival ? main : ''} data-action="challenge">${icons.sleigh} Send a challenge</button>`;
     this.open('postcard', `
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <header>
           <button type="button" class="round" data-action="result" aria-label="Back to the result">${icons.back}</button>
-          <h2 id="panel-title">Send to a friend</h2>
+          <h2 id="panel-title">${rival ? `Send it back to ${escape(rival)}` : 'Send to a friend'}</h2>
         </header>
         <img class="card-picture" alt="Your postcard: the lit tree of this night with a greeting" />
         <div class="card-choices">
@@ -487,9 +496,10 @@ export class Menus {
           <label>From <input type="text" maxlength="${NAME_LENGTH}" autocomplete="off" value="${escape(from)}" placeholder="Your name" /></label>
         </div>
         <div class="buttons">
-          ${canShare ? `<button type="button" class="main-button" data-action="share" data-focus>Send the postcard</button>` : ''}
-          <button type="button" ${canShare ? '' : 'class="main-button" data-focus'} data-action="save">Save the postcard</button>
-          <button type="button" data-action="challenge">${icons.sleigh} Send a challenge</button>
+          ${rival ? challenge : ''}
+          ${canShare ? `<button type="button" ${rival ? '' : main} data-action="share">Send the postcard</button>` : ''}
+          <button type="button" ${canShare || rival ? '' : main} data-action="save">Save the postcard</button>
+          ${rival ? '' : challenge}
         </div>
         <p class="link" aria-live="polite">A challenge is a link. Your friend flies the same course beside your sleigh.</p>
       </section>`);
@@ -502,6 +512,15 @@ export class Menus {
     place.innerHTML = `${copied ? 'The link is copied. Paste it into a message.' : 'Copy this link into a message.'} <input type="text" readonly aria-label="Link to the challenge" value="${escape(link)}" />`;
     if (!copied) place.querySelector('input')!.select();
     place.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Something went wrong before the title. */
+  notice(text: string): void {
+    const item = document.createElement('p');
+    item.className = 'notice';
+    item.setAttribute('role', 'alert');
+    item.textContent = text;
+    this.element.querySelector('.title')?.append(item);
   }
 
   showCard(address: string): void {

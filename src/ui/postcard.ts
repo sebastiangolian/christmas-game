@@ -146,7 +146,7 @@ export const drawCard = (photo: CanvasImageSource, card: Card): HTMLCanvasElemen
   fit(paint, card.greeting, (size) => `700 ${size}px ${DISPLAY}`, 96, 960);
   paint.fillText(card.greeting, MARGIN + 6, below + 90);
   paint.fillStyle = '#3a3040';
-  const presents = `${card.delivered} ${card.delivered === 1 ? 'present' : 'presents'} delivered ${card.place}`;
+  const presents = card.delivered ? `${card.delivered} ${card.delivered === 1 ? 'present' : 'presents'} delivered ${card.place}` : `Written ${card.place}`;
   fit(paint, presents, (size) => `500 ${size}px ${TEXT}`, 32, 960);
   paint.fillText(presents, MARGIN + 8, below + (card.from ? 152 : 160));
   if (card.from) {

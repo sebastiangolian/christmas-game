@@ -1,6 +1,6 @@
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
-import { nightOf, readChallenge, verdict, writeChallenge, type Challenge } from './game/challenge';
+import { isChallenge, nightOf, readChallenge, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily';
 import { Flight, RULES, STEP, type Controls } from './game/flight';
 import { ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
@@ -59,6 +59,8 @@ export class Game {
   private received = '';
   /** Whether this flight is a part of the journey: it can earn stars, wishes and days in a row. */
   private counts = true;
+  /** The flight that the result or the panel between two turns is about. */
+  private landed: Flight | null = null;
   /** Several players take turns. */
   private party: Party | null = null;
   private photo: HTMLCanvasElement | null = null;
@@ -116,6 +118,7 @@ export class Game {
     window.addEventListener('hashchange', () => this.receive());
     this.flight = this.demo();
     if (!this.receive()) this.enter('title');
+    if (!this.challenge && isChallenge(location.hash)) this.menus.notice('This challenge is damaged: a part of the link is missing. Ask your friend to send it again.');
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
@@ -223,7 +226,7 @@ export class Game {
 
   /** A menu is open and the autopilot flies behind it. */
   private get idle(): boolean {
-    return this.state === 'title' || this.state === 'challenge' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'gather' || (this.state === 'turn' && this.party?.flown === 0);
+    return this.state === 'title' || this.state === 'challenge' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'gather' || (this.state === 'turn' && this.flight !== this.landed);
   }
 
   /** Escape: one step back from wherever the player is. */
@@ -271,8 +274,14 @@ export class Game {
     if (action === 'accept') return this.start(nightOf(this.challenge!.course)!);
     if (action === 'ready') return this.start(this.party!.night);
     if (action === 'give-up') return this.enter('result');
+    if (action === 'end-party' && this.party?.flown && !this.party.over) {
+      this.party.stop();
+      this.saved.party = null;
+      save(this.saved);
+      return this.enter('turn');
+    }
     this.dropChallenge();
-    if (action === 'party') return this.gatherParty();
+    if (action === 'party' || action === 'continue') return this.gatherParty(action === 'continue');
     this.party = null;
     if (action === 'fly') this.start(id);
     else if (action === 'next') this.start(nightAfter(this.night));
@@ -286,8 +295,14 @@ export class Game {
   }
 
   /** A new evening with the players of the panel, or once more with the same ones. */
-  private gatherParty(): void {
+  private gatherParty(again: boolean): void {
     const { saved } = this;
+    if (again) {
+      this.party = Party.read(saved.party);
+      this.flight = this.demo();
+      return this.enter('turn');
+    }
+    saved.party = null;
     if (this.state === 'gather') {
       saved.players = this.menus.evening.players;
       save(saved);
@@ -310,7 +325,7 @@ export class Game {
       this.greeting = GREETINGS.indexOf(this.night.land === 'newyear' ? 'Happy New Year!' : 'Merry Christmas!');
       this.photo = this.stage.photo(PHOTO.width, PHOTO.height);
       const probe = { files: [new File([''], 'card.jpg', { type: 'image/jpeg' })] };
-      this.menus.postcard(navigator.canShare?.(probe) ?? false, this.saved.signature);
+      this.menus.postcard(navigator.canShare?.(probe) ?? false, this.saved.signature, this.challenge && (this.challenge.name || 'your friend'));
       this.showCard();
     } else if (action === 'challenge') {
       void this.sendChallenge();
@@ -416,7 +431,7 @@ export class Game {
     } else if (state === 'stable') {
       menus.stable(this.saved);
     } else if (state === 'gather') {
-      menus.gather(this.saved.players);
+      menus.gather(this.saved.players, Party.read(this.saved.party));
     } else if (state === 'turn') {
       menus.turn(this.party!);
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name);
@@ -430,8 +445,11 @@ export class Game {
     const { flight, night, before, menus, challenge, party } = this;
     const result = rate(flight);
     this.trace.close(flight);
+    this.landed = flight;
     if (party) {
       party.land(this.trace);
+      this.saved.party = party.over ? null : party.toSaved();
+      save(this.saved);
       return this.enter('turn');
     }
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;

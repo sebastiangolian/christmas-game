@@ -169,7 +169,9 @@ export class Hud {
     const left = Math.ceil((flight.finish - flight.s) / flight.speed);
     if (left >= this.countdown || left < 1) return;
     this.countdown = left;
-    this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, String(left), 'count');
+    // With a comet the seconds run faster than a number fades.
+    this.element.querySelectorAll('.float-count').forEach((item) => item.remove());
+    this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.42 }, String(left), 'count');
     if (left === 10) this.say('Ten seconds to midnight');
   }
 
@@ -219,7 +221,7 @@ export class Hud {
       if (event.points) this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `All ${event.all} presents saved! +${number.format(event.points)}`, 'perfect');
       this.say(`The magpie is gone. ${event.count} of ${event.all} presents saved.`);
     } else if (event.type === 'arrived' && this.countdown < 11) {
-      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, 'Happy New Year!', 'count');
+      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, 'Happy New Year!', 'midnight');
       this.say('Midnight. Happy New Year!');
     } else if (event.type === 'close') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
@@ -278,7 +280,7 @@ export class Hud {
     return this.element.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
   }
 
-  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'bad' | 'count'): void {
+  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'bad' | 'count' | 'midnight'): void {
     if (!at) return;
     const item = document.createElement('span');
     item.className = `float float-${tone}`;

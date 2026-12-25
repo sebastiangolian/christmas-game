@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { nightOf, readChallenge, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
+import { isChallenge, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
 import { NIGHTS } from '../src/game/nights';
 import { TEAMS } from '../src/game/teams';
 import { Trace } from '../src/game/trace';
@@ -16,7 +16,7 @@ it.each([...NIGHTS.map(({ id }) => id), '2026-12-25'])('sends a flight over %s i
 
 it.each(['Żółć i Łoś', 'A. B. C.', '100% & <b>"\'', '🎅🏽🦌', ''])('keeps the name %j', (name) => {
   const link = writeChallenge(challenge({ name }));
-  expect(link).toMatch(/^[\x21-\x7e]+go$/);
+  expect(link).toMatch(/^[\x21-\x7e]+\.[a-z0-9]+$/);
   expect(readChallenge(link)!.name).toBe(name);
 });
 
@@ -25,8 +25,17 @@ it('cuts names that are too long or try to hide something', () => {
   expect(readChallenge(writeChallenge(challenge({ name: '  Ma\n\u202e\u200bja  K ' })))!.name).toBe('Maja K');
 });
 
-it.each(['', '#', '#race=', '#race=1.hollow.0.reindeer.AAAA', '#race=1.moon.0.reindeer.AAAABBBB.x.go', '#race=1.1950-01-01.0.reindeer.AAAABBBB.x.go', '#race=1.0000-01-01.0.reindeer.AAAABBBB.x.go', '#race=2.hollow.0.reindeer.AAAABBBB.x.go', '#race=1.2026-02-31.0.reindeer.AAAABBBB.x.go', '#race=1.hollow.0.reindeer.AAAABBBB.%E0%A4%A.go', '#race=1.hollow.0.reindeer.AAAAAAAA.x.go'])('ignores the damaged link %j', (hash) => {
-  expect(readChallenge(hash)).toBeNull();
+it.each(['2.hollow.0.reindeer.AAAA.x', '2.moon.0.reindeer.AAAABBBB.x', '2.1950-01-01.0.reindeer.AAAABBBB.x', '2.0000-01-01.0.reindeer.AAAABBBB.x', '9.hollow.0.reindeer.AAAABBBB.x', '2.2026-02-31.0.reindeer.AAAABBBB.x', '2.hollow.0.reindeer.AAAABBBB.%E0%A4%A', '2.hollow.0.reindeer.AAAAAAAA.x', ''])('ignores a challenge that makes no sense: %j', (text) => {
+  expect(readChallenge(`#${sealed(text)}`)).toBeNull();
+});
+
+it('notices a link that was cut off or changed', () => {
+  const link = `#${writeChallenge(challenge())}`;
+  expect(readChallenge(link)).not.toBeNull();
+  for (let end = 0; end < link.length; end++) expect(readChallenge(link.slice(0, end))).toBeNull();
+  expect(readChallenge(link.replace('Maja', 'Maya'))).toBeNull();
+  expect(isChallenge(link.slice(0, 40))).toBe(true);
+  expect(isChallenge('')).toBe(false);
 });
 
 it('names the winner', () => {
