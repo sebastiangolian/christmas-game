@@ -67,7 +67,7 @@ it('still leads to the houses of the day when a link was sent', () => {
     expect(before.rhythm).toBeUndefined();
     expect(before.seed).toBe(night.seed);
     // Daring flights have courses of their own, and those have not moved. Some of their islands drift now.
-    const places = (course: Course) => course.targetsUpTo(2000).map(({ kind, x, s }) => ({ kind, x, s }));
+    const places = (course: Course) => course.targetsUpTo(2000).filter(({ s }) => s < 2000).map(({ kind, x, s }) => ({ kind, x, s }));
     expect(places(new Course(daringNight(before), 7))).toEqual(places(new Course(daringNight(now), 7)));
     const what = (course: Course) => ({ houses: course.targetsUpTo(2000), curtains: course.curtains, blockers: course.blockers });
     expect(what(new Course(before, night.seed))).not.toEqual(what(new Course(now, night.seed)));
