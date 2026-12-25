@@ -88,6 +88,8 @@ export class Flight {
   strokes = 0;
   /** Golden chimneys reached. */
   golds = 0;
+  /** Presents for islands that drift. */
+  adrift = 0;
   closeCalls = 0;
   /** The same for every kind of danger. */
   readonly closeTo: Partial<Record<HazardKind, number>> = {};
@@ -589,6 +591,7 @@ export class Flight {
     this.delivered++;
     if (perfect) this.perfects++;
     if (target.gold) this.golds++;
+    if (target.drift) this.adrift++;
     this.deliveredIds.add(target.id);
     const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
     this.score += points;
