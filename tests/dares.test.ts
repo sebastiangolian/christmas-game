@@ -94,6 +94,17 @@ it('no trail hangs in another danger, a wreath or a present of the way', () => {
   }
 });
 
+it('no trail costs a chimney on the other side, least of all a golden one', () => {
+  for (const night of NIGHTS.slice(1)) {
+    const flight = new Flight(night, night.seed);
+    fly(flight, bold);
+    // Whoever takes every trail misses a tenth of the presents at most, and nearly never a golden one.
+    expect(rate(flight).share, night.id).toBeGreaterThan(0.89);
+    const golds = flight.course.targetsUpTo(night.length).filter(({ target }) => target!.gold).length;
+    expect(golds - flight.golds, night.id).toBeLessThanOrEqual(1);
+  }
+});
+
 it('nobody is led into danger on a gentle flight or with the last heart', () => {
   const night = NIGHTS[4]!;
   for (const [rules, hearts] of [[RULES.gentle, 5], [RULES.classic, 1]] as const) {

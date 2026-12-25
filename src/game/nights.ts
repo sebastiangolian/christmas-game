@@ -28,6 +28,8 @@ export interface Night {
   rhythm?: readonly number[];
   /** Goes up when the course changes. A ghost or a challenge of the old one would fly through the new houses. */
   edition?: number;
+  /** The rhythms of the editions before, the oldest first. Links that people have sent still lead to them. */
+  earlier?: readonly Night['rhythm'][];
   /** Metres between hazards. */
   hazardGap: Ramp;
   /** How much closer than usual clouds and balloons float to the good line, metres at the hardest point. */
@@ -52,8 +54,8 @@ export interface Night {
   daringly?: Partial<Pick<Night, 'seed' | 'daring' | 'gap'>> & { edition?: number };
 }
 
-/** Volleys of three, a gallop, and one that starts slowly. All of them have about as many chimneys as an even course. */
-export const RHYTHMS = { threes: [0.6, 0.6, 1.8], gallop: [0.6, 1.2, 0.6, 1.6], fours: [0.6, 0.6, 0.6, 2.2] } as const;
+/** Volleys of three, a gallop, and volleys of four. All of them have about as many chimneys as an even course. */
+export const RHYTHMS = { threes: [0.6, 0.6, 1.8], gallop: [0.55, 1.45], fours: [0.6, 0.6, 0.6, 2.2] } as const;
 
 /** Arches and snowmen want a sleigh that has time to turn away. A volley there would only be harder. */
 const EVEN: ReadonlySet<Land> = new Set(['pines', 'peaks', 'blizzard']);
@@ -171,8 +173,10 @@ export const NIGHTS: readonly Night[] = [
     length: 2400,
     speed: [26, 30],
     gap: [58, 42],
-    rhythm: RHYTHMS.threes,
-    edition: 2,
+    // Three, five, three: before anybody gets used to it there is something else.
+    rhythm: [0.6, 0.6, 1.8, 0.6, 0.6, 0.6, 0.6, 2.2, 0.6, 0.6, 1.8],
+    edition: 3,
+    earlier: [undefined, [0.6, 0.6, 1.8]],
     hazardGap: [66, 36],
     daring: 2.1,
     hazards: { geyser: 4, lollipop: 4, cloud: 1 },
@@ -209,7 +213,8 @@ export const NIGHTS: readonly Night[] = [
     speed: [27, 31],
     gap: [58, 41],
     rhythm: RHYTHMS.gallop,
-    edition: 2,
+    edition: 3,
+    earlier: [undefined, [0.6, 1.2, 0.6, 1.6]],
     hazardGap: [62, 35],
     daring: 2.2,
     hazards: { jack: 4, plane: 3, pine: 2, snowman: 1 },
@@ -231,6 +236,7 @@ export const NIGHTS: readonly Night[] = [
     gap: [57, 41],
     rhythm: RHYTHMS.fours,
     edition: 2,
+    earlier: [undefined],
     hazardGap: [62, 35],
     daring: 2.1,
     hazards: { rocket: 6, balloon: 2, tower: 1 },
@@ -262,8 +268,8 @@ export const ENDLESS: Night = {
 /** What a course is called in links and on the shelf of best flights. */
 export const courseId = ({ id, edition }: Night): string => (edition ? `${id}-${edition}` : id);
 
-/** Nights as they were before their houses moved. Links that people have sent still lead there. */
-export const FIRST_EDITIONS: readonly Night[] = NIGHTS.filter(({ edition }) => edition).map(({ rhythm: _, edition: __, ...night }) => night);
+/** Nights as they were before their houses moved. */
+export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((rhythm, i) => ({ ...night, rhythm, edition: i ? i + 1 : undefined })));
 
 /** Where the best flight over the second course of a night is kept. A course that has changed gets a new edition: a ghost of the old one would fly through its houses. */
 export const daringCourse = ({ id, daringly }: Night): string => `${id}!${daringly?.edition ?? ''}`;
