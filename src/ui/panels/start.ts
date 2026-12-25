@@ -7,14 +7,17 @@ import { icons } from '../icons';
 import { escape } from '../text';
 import { number, switches } from './parts';
 
-export const title = (settings: Settings): string => {
+export const title = (settings: Settings, first: boolean): string => {
   return `
     <main class="title">
       <p class="eyebrow">Christmas Eve, one hour before dawn</p>
       <h1><span>Starlight</span> <span>Sleigh</span></h1>
       <p class="lead">Fly low, line up the ring and drop every present down its chimney.</p>
       <button type="button" class="main-button" data-action="play" data-focus>${icons.play} Start flying</button>
-      <button type="button" data-action="gather">${icons.people} Play together</button>
+      <div class="others">
+        ${first ? `<button type="button" data-action="child">${icons.gentle} Fly with a small child</button>` : ''}
+        <button type="button" data-action="gather">${icons.people} Play together</button>
+      </div>
       ${switches(settings)}
     </main>`;
 };

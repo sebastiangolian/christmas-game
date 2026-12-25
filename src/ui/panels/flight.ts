@@ -1,4 +1,5 @@
 import { NAME_LENGTH } from '../../game/challenge';
+import type { Level } from '../../game/flight';
 import type { Night } from '../../game/nights';
 import { RATING_STEPS, type Result } from '../../game/rating';
 import type { Settings } from '../../store';
@@ -24,8 +25,8 @@ export interface ResultDetails {
   distance: number | null;
   /** The longest endless flight before this one, or 0. */
   record: number;
-  /** Flown with two hearts on the course for experts. */
-  daring: boolean;
+  /** Daring: flown with two hearts on the course for experts. */
+  level: Level;
   /** How a challenge has ended. */
   race: { headline: string; message: string; won: boolean } | null;
   /** There is a lit tree to take a picture of. */
@@ -80,6 +81,7 @@ export const camera = (canShare: boolean, device: Device): string => {
 };
 
 export const result = (night: Night, result: Result, details: ResultDetails): string => {
+  const daring = details.level === 'daring';
   const percent = Math.round(result.share * 100);
   const next = RATING_STEPS[result.rating as 0 | 1 | 2];
   const endless = details.distance !== null;
@@ -102,7 +104,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
     : details.lost
     ? `You lost your last heart after ${percent}% of the presents.`
     : next
-      ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for ${details.daring && result.rating === 2 ? 'the crown' : details.daring ? `the next star, ${Math.ceil(RATING_STEPS[2] * result.targets) - result.delivered} for the crown` : 'the next star'}.`
+      ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for ${daring && result.rating === 2 ? 'the crown' : daring ? `the next star, ${Math.ceil(RATING_STEPS[2] * result.targets) - result.delivered} for the crown` : 'the next star'}.`
       : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;
   // After a lost flight most people want to try the same night again.
   const goOn = details.canGoOn && !details.lost;
@@ -112,7 +114,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const again = `<button type="button" ${goOn || more ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-      <p class="eyebrow">${night.name}${details.daring ? ', daring flight' : ''}</p>
+      <p class="eyebrow">${night.name}${daring ? ', daring flight' : details.level === 'gentle' ? ', gentle flight' : ''}</p>
       <h2 id="panel-title">${headline}</h2>
       ${endless ? '' : rating(result.rating)}
       <p>${message}</p>

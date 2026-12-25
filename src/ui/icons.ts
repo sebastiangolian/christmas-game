@@ -30,6 +30,7 @@ export const icons = {
   camera: svg('<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M3 7.500h4.500L9 5h6l1.500 2.500H21V19H3z"/><circle cx="12" cy="13" r="3.400" fill="none" stroke="currentColor" stroke-width="2.2"/>'),
   earlier: svg('<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m14.500 6-6 6 6 6"/>'),
   later: svg('<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m9.500 6 6 6-6 6"/>'),
+  hand: svg('<path fill="#fff" stroke="#22306a" stroke-width="1.300" stroke-linejoin="round" d="M9 13V4.500a1.700 1.700 0 0 1 3.400 0V10l5.200 1.200c1.600.4 2.400 1.500 2.200 3.100l-.6 4.200c-.3 2-1.500 3-3.400 3h-3.300c-1.500 0-2.500-.5-3.400-1.700L4.900 14.600c-.6-.9-.4-1.800.4-2.300.8-.4 1.600-.2 2.300.4z"/>'),
   left: svg('<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M9 5 4 9.500 9 14M4.500 9.500H14a5 5 0 0 1 0 10h-3"/>'),
   right: svg('<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m15 5 5 4.500L15 14m4.500-4.500H10a5 5 0 0 0 0 10h3"/>'),
   plus: svg('<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M12 5v14M5 12h14"/>'),

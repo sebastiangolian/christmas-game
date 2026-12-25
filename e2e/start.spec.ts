@@ -22,7 +22,7 @@ const open = async (page: Page, quality = 'minimal'): Promise<string[]> => {
 test('a night can be flown from the title to the result', async ({ page }) => {
   const errors = await open(page);
   await page.getByRole('button', { name: 'Start flying' }).click();
-  await expect(page.getByText('Arrow keys steer the sleigh')).toBeVisible();
+  await expect(page.getByText('Steer with the mouse or the arrow keys')).toBeVisible();
   await page.evaluate(() => {
     window.sleigh.auto = true;
     window.sleigh.skip(110);
@@ -451,6 +451,37 @@ test('a day that was missed waits in the calendar', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Calendar/ })).toBeFocused();
 });
 
+test('a small child begins with a gentle flight and flies by tapping the chimneys', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true })).newPage();
+  await open(page);
+  await page.getByRole('button', { name: 'Fly with a small child' }).tap();
+  await expect(page.getByText('Drag anywhere to steer, or tap a chimney')).toBeVisible();
+  await expect(page.locator('.hud')).toHaveClass(/shows-hand/);
+  for (let i = 0; i < 4; i++) {
+    await page.evaluate(() => {
+      const { flight } = window.sleigh;
+      const next = flight.course.targetsUpTo(flight.s + 300).find(({ target }) => target!.s > flight.s + 30)!.target!;
+      while (next.s - flight.s > 110) window.sleigh.skip(0.1);
+      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    });
+    const at = await page.evaluate(() => {
+      const { flight, stage } = window.sleigh as unknown as { flight: typeof window.sleigh.flight; stage: { project(x: number, y: number, s: number): { x: number; y: number } } };
+      const next = flight.course.targetsUpTo(flight.s + 300).find(({ target }) => target!.s > flight.s + 30)!.target!;
+      return stage.project(next.x, next.y + 3, next.s);
+    });
+    await page.touchscreen.tap(at.x, at.y);
+    await page.evaluate(() => window.sleigh.skip(3));
+  }
+  expect(await page.evaluate(() => window.sleigh.flight.delivered)).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('.hud')).not.toHaveClass(/shows-hand/);
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(120);
+  });
+  await expect(page.getByText('Snowy Hollow, gentle flight')).toBeVisible();
+  await page.context().close();
+});
+
 test('a postcard can be signed and saved', async ({ page }) => {
   const errors = await open(page);
   await page.getByRole('button', { name: 'Start flying' }).click();
@@ -581,7 +612,7 @@ test('whoever is still throwing at the end sees the result first', async ({ page
   await page.keyboard.press('Space');
   await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
   // Nobody has to read again how to steer.
-  await expect(page.getByText('Arrow keys steer the sleigh')).toBeHidden();
+  await expect(page.getByText('Steer with the mouse or the arrow keys')).toBeHidden();
 });
 
 test('a result that has just come keeps the chosen button and ignores a throw with B', async ({ page }) => {

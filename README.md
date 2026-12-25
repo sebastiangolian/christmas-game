@@ -44,7 +44,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - **Take your journey to another device** in the Tree tab of the workshop makes a link to yourself. Open it on the phone or the computer, and the best of both journeys stays.
 - **Play together** on the title: two to six people take turns with one sleigh, small children on a gentle flight, and meet on the podium.
 - Two can also fly one sleigh **at the same time**: one steers, the other throws, on one keyboard, with a mouse and a keyboard, with two gamepads, or with four hands on a tablet.
-- **Gentle** flights are for children: five hearts, and Santa throws by himself. A night without a star offers one. **Daring** ones are for experts: two hearts, faster, on courses of their own, and a crown for three stars.
+- **Gentle** flights are for children: five hearts, and Santa throws by himself; a tap on a chimney is enough to fly there. A night without a star offers one. **Daring** ones are for experts: two hearts, faster, on courses of their own, and a crown for three stars.
 
 Music and sounds have their own volume on the title screen and in the pause.
 

@@ -1,9 +1,11 @@
+import { clamp } from './core/math';
 import { adviceFor } from './game/advice';
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
 import { isDay, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dayName, monthOf } from './game/calendar';
 import { dailyFlight, dayOf } from './game/daily';
+import { HALF_WIDTH } from './game/course';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
@@ -113,7 +115,7 @@ export class Game {
     this.stage.onWhistle = () => this.state === 'flying' && this.sound.whistle();
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action, night) => this.act(action, night), (name) => this.sign(name));
-    this.input = new Input(this.surface, () => this.flight, () => this.back());
+    this.input = new Input(this.surface, () => this.flight, () => this.back(), (x, y) => this.flyTo(x, y));
     this.orbit = new Orbit(this.surface);
     root.append(this.hud.element, this.hud.spoken, this.menus.element);
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.unlock(), { capture: true });
@@ -253,6 +255,24 @@ export class Game {
     return this.past !== null && this.night.id === 'daily';
   }
 
+  /** Where Santa throws by himself, a tap has another meaning: fly there. A chimney near the finger is meant. */
+  private flyTo(px: number, py: number): { x: number; y: number } | null {
+    const { flight, stage } = this;
+    if (!flight.rules.autoThrow) return null;
+    const { s, y } = flight;
+    let nearest = Math.max(70, Math.min(window.innerWidth, window.innerHeight) * 0.14);
+    let x: number | null = null;
+    for (const { target } of flight.course.targetsUpTo(s + 190)) {
+      const at = target!.s > s + 12 && !flight.deliveredIds.has(target!.id) && stage.project(target!.x, target!.y + 3, target!.s);
+      const away = at ? Math.hypot(at.x - px, at.y - py) : Infinity;
+      if (away < nearest) [nearest, x] = [away, target!.x];
+    }
+    if (x !== null) return { x, y };
+    // Somewhere else: as far to the side as the finger is, a little ahead of the sleigh.
+    const [left, right] = [-HALF_WIDTH, HALF_WIDTH].map((edge) => stage.project(edge, y, s + 25)?.x ?? 0) as [number, number];
+    return { x: clamp(((px - left) / (right - left)) * 2 - 1, -1, 1) * HALF_WIDTH, y };
+  }
+
   /** Another land to begin in than last time. The first flight without an end begins at home. */
   private nextEndless(): Night {
     if (!this.saved.distance) return endlessNight(0);
@@ -372,10 +392,11 @@ export class Game {
     if (action === 'resume') return this.resume();
     // Whatever comes now, this flight is over.
     if (this.still) this.log();
-    if (action === 'gentle') {
+    if (action === 'gentle' || action === 'child') {
       this.saved.settings.level = 'gentle';
       save(this.saved);
     }
+    if (action === 'child') return this.start(NIGHTS[0]);
     if (action === 'retry' || action === 'gentle') return this.start();
     if (action === 'accept') return this.start(nightOf(this.challenge!.course)!);
     if (action === 'ready') return this.start(this.party!.night);
@@ -572,7 +593,7 @@ export class Game {
     hud.element.hidden = this.idle || state === 'camera' || state === 'result' || state === 'turn';
     document.body.dataset.state = state;
     if (state === 'title') {
-      menus.title(this.saved.settings);
+      menus.title(this.saved.settings, !Object.keys(this.saved.nights).length);
       const { damage } = this.inbox;
       if (damage) {
         menus.notice(damage);
@@ -657,7 +678,7 @@ export class Game {
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
       advice: result.rating === 3 || race ? null : adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow),
-      newBest, news, distance, record: this.record, race, daring: this.level === 'daring', postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      newBest, news, distance, record: this.record, race, level: this.level, postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       late: this.late,
       offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !this.saved.nights[night.id]?.rating,
     });
@@ -724,6 +745,7 @@ export class Game {
       this.orbit.push(x, -y, closer, dt);
     }
     if (press || back || start) this.sound.unlock();
+    if (move || press || back || start) this.input.device = 'pad';
     // A present can be thrown with this button too, so it is no way back from a result that has just come.
     const early = back && this.menus.waiting;
     if (press || back) this.menus.pressed();
