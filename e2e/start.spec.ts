@@ -1824,3 +1824,100 @@ test('a day without anything special promises nothing', async ({ page }) => {
   expect(await page.evaluate(() => window.sleigh.flight.night.land)).toBe('pole');
   await expect(page.locator('.hint')).not.toContainText('three');
 });
+
+test('two sleighs side by side: each hand has its own keys, and the first one gets the golden chimney', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}},"players":[{"name":"Zosia","gentle":false},{"name":"<b>Ben</b>","gentle":true},{"name":"Third","gentle":false}]}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
+  const display = page.getByRole('region', { name: 'Side by side' });
+  await expect(display).toContainText('Zosia');
+  await expect(display).toContainText('<b>Ben</b>');
+  await expect(display.getByText('Santa throws')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Flight' })).toBeHidden();
+  // Both at once: A goes left with the first sleigh, the arrow goes right with the second one.
+  const places = () => page.evaluate(() => [window.sleigh.duel!.placeOf(0).x, window.sleigh.duel!.placeOf(1).x] as const);
+  await page.waitForFunction(() => window.sleigh.flight.s > 5);
+  const [left, right] = await places();
+  await page.keyboard.down('KeyA');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('KeyA');
+  await page.keyboard.up('ArrowRight');
+  const [further, away] = await places();
+  expect(further).toBeLessThan(left - 1);
+  expect(away).toBeGreaterThan(right + 1);
+  // Space throws only for the first one; Santa throws for the second.
+  await page.keyboard.press('Space');
+  expect(await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(window.sleigh.duel!.flights.map(({ presents }) => presents.length)))))).toEqual([1, 0]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toContainText('Zosia: A D W S steer');
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 400 && window.sleigh.state !== 'duel'; i++) window.sleigh.skip(0.5);
+  });
+  await expect(page.getByRole('dialog', { name: /wins!|draw/ })).toContainText('golden');
+  expect(await page.evaluate(() => window.sleigh.duel!.middles.size)).toBeGreaterThan(3);
+  // It is only for fun, but the presents are in the logbook, and the list of players stays.
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!));
+  expect(Object.keys(saved.nights)).toEqual(['hollow']);
+  expect(saved.logbook.presents).toBeGreaterThan(30);
+  expect(saved.players.length).toBe(3);
+  const land = await page.evaluate(() => window.sleigh.night.land);
+  await expect(page.getByRole('button', { name: 'Once more' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Once more' }).click();
+  await expect(display).toBeVisible();
+  expect(await page.evaluate(() => window.sleigh.night.land)).not.toBe(land);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(display).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'The journey' })).toBeVisible();
+  // The journey goes on as usual.
+  await page.evaluate(() => window.sleigh.start('hollow'));
+  await expect(page.getByRole('region', { name: 'Flight' })).toBeVisible();
+  expect(await page.evaluate(() => window.sleigh.duel)).toBeNull();
+});
+
+test('two gamepads and two halves of a screen steer two sleighs', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}}}');
+    const pads = [0, 1].map(() => ({ connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }));
+    Object.assign(window, { pads });
+    navigator.getGamepads = () => pads as unknown as (Gamepad | null)[];
+  });
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
+  await page.waitForFunction(() => window.sleigh.flight.s > 5);
+  const wish = (left: number, right: number) => page.evaluate(([left, right]) => {
+    const { pads } = window as unknown as { pads: { axes: number[] }[] };
+    [pads[0]!.axes[0], pads[1]!.axes[0]] = [left!, right!];
+  }, [left, right]);
+  const places = () => page.evaluate(() => [window.sleigh.duel!.placeOf(0).x, window.sleigh.duel!.placeOf(1).x] as const);
+  const before = await places();
+  await wish(-1, 1);
+  await page.waitForTimeout(350);
+  await wish(0, 0);
+  const after = await places();
+  expect(after[0]).toBeLessThan(before[0] - 1);
+  expect(after[1]).toBeGreaterThan(before[1] + 1);
+  await expect(page.getByRole('region', { name: 'Side by side' })).toContainText('The left stick steers');
+  // Two fingers, one on each half.
+  const touch = (type: string, id: number, x: number) => page.evaluate(([type, id, x]) => document.querySelector('.scene')!.dispatchEvent(new PointerEvent(type as string, { pointerId: id as number, pointerType: 'touch', clientX: x as number, clientY: 400, bubbles: true })), [type, id, x] as const);
+  const { width } = page.viewportSize()!;
+  await touch('pointerdown', 11, width * 0.2);
+  await touch('pointerdown', 12, width * 0.8);
+  await touch('pointermove', 11, width * 0.2 + 60);
+  await touch('pointermove', 12, width * 0.8 - 60);
+  await page.waitForTimeout(300);
+  const drawn = await places();
+  expect(drawn[0]).toBeGreaterThan(after[0] + 1);
+  expect(drawn[1]).toBeLessThan(after[1] - 1);
+  // A tap throws for the half that it is on.
+  await touch('pointerup', 12, width * 0.8 - 60);
+  await touch('pointerdown', 13, width * 0.8);
+  await touch('pointerup', 13, width * 0.8);
+  await page.waitForFunction(() => window.sleigh.duel!.flights[1].presents.length > 0);
+  expect(await page.evaluate(() => window.sleigh.duel!.flights[0].presents.length)).toBe(0);
+});

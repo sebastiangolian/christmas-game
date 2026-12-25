@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { smoothstep } from '../core/math';
 import { Random } from '../core/random';
-import { CHUNK, FEAST, xOf, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
+import { CHUNK, FEAST, isMiddle, xOf, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
 import type { Aim } from '../game/events';
 import { crossing, type Flight } from '../game/flight';
 import { WAGONS } from '../game/express';
@@ -306,6 +306,9 @@ export class Actors {
     [this.snowballs, this.warnings, this.beams, this.wreaths].forEach((pool) => pool.prepare());
   }
 
+  /** In a race of two: the other sleigh, and whether this is the half that is seen in a mirror. The chimneys in the middle are drawn once. */
+  partner: { flight: Flight; isSecond: boolean } | null = null;
+
   /** `closeUp`: the camera is next to the sleigh, where a wreath would hide it. `plain`: a picture without the marks that help to aim. */
   update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false, plain = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
@@ -386,8 +389,11 @@ export class Actors {
       if (target.s < flight.s - 6 || !inside(target) || (flight.deliveredIds.has(target.id) && !more)) continue;
       if (target.s >= flight.s + 230) continue;
       const present = more ? undefined : flight.presents.find((item) => item.target === target);
+      const { partner } = this;
+      if (partner?.isSecond && isMiddle(target.id) && !present) continue;
+      const isWanted = flight.aim.target === target || (partner !== null && isMiddle(target.id) && partner.flight.aim.target?.id === target.id);
       // A thrown present is as good as delivered. Back to red would look like a miss.
-      this.placeBeam(target.drift ? { ...target, x: xOf(target, flight.s) } : target, present !== undefined || flight.aim.target === target, time, target.s - flight.s, present ? present.age / present.fallTime : null, target.gold ? GOLD : target.feast ? FEASTING : this.wish, 1, target.feast ? more || FEAST.presents : 1);
+      this.placeBeam(target.drift ? { ...target, x: xOf(target, flight.s) } : target, present !== undefined || isWanted, time, target.s - flight.s, present ? present.age / present.fallTime : null, target.gold ? GOLD : target.feast ? FEASTING : this.wish, 1, target.feast ? more || FEAST.presents : 1);
     }
     const { express } = flight;
     if (express?.inView(flight.s) && flight.phase === 'flying') {

@@ -1,7 +1,7 @@
 import type { Action } from './ui/menus';
 
 /** What is on the screen. */
-export type State = 'title' | 'challenge' | 'arrival' | 'gift' | 'wrap' | 'map' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'home' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
+export type State = 'title' | 'challenge' | 'arrival' | 'gift' | 'wrap' | 'map' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'home' | 'gather' | 'turn' | 'duel' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
 
 export interface Place {
   /** A menu is open and the autopilot flies behind it. */
@@ -30,6 +30,8 @@ export const PLACES: Record<State, Place> = {
   calendar: { idle: true, dated: true, back: 'map' },
   // Before the first flight of an evening there is a scene behind it, afterwards the lit tree.
   turn: {},
+  // Who has won a race of two, in front of the lit tree.
+  duel: { back: 'gather' },
   flying: {},
   paused: { back: 'resume' },
   camera: { back: 'paused' },

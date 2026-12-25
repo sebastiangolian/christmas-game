@@ -173,8 +173,8 @@ export class Flight {
     this.dawn = rules.dawn ? new Dawn(night) : null;
     this.finish = night.length;
     this.express = hasTrack(night, 1) ? new Express(night) : null;
-    this.crown = Number.isFinite(night.length) && !night.giantAt ? new Crown(seed) : null;
-    this.theft = theftFor(this.course, 0);
+    this.crown = Number.isFinite(night.length) && !night.giantAt && !night.duel ? new Crown(seed) : null;
+    this.theft = night.duel ? null : theftFor(this.course, 0);
     this.updateAim();
   }
 
@@ -190,6 +190,12 @@ export class Flight {
   /** Presents to deliver this night, with those for the giant. */
   get presentCount(): number {
     return Number.isFinite(this.night.length) ? this.course.targetCount + (this.night.giantAt ? HEART_SIZE : 0) : this.passed;
+  }
+
+  /** Somebody else has got this one: nothing is missed. */
+  leave({ id }: Target): void {
+    this.promised.set(id, 1);
+    this.deliveredIds.add(id);
   }
 
   /** A present is on its way there, or it has one. */

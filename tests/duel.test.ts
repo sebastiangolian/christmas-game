@@ -1,0 +1,87 @@
+import { expect, it } from 'vitest';
+import { CHUNK, Course, HALF_WIDTH, isMiddle } from '../src/game/course';
+import { Duel, DUEL_LANDS, duelNight, Mirrored, mirrored } from '../src/game/duel';
+import type { Controls } from '../src/game/flight';
+import { autopilot } from '../src/game/pilot';
+import { human, SKILLS } from './human';
+
+const racers = [{ name: 'Zosia', gentle: false }, { name: 'Ben', gentle: false }] as const;
+/** A pilot flies on the right half. For the first player his wishes are turned, as they would come from the keys. */
+const seen = (controls: Controls): Controls => ({ ...controls, x: -controls.x, goal: controls.goal && { x: -controls.goal.x, y: controls.goal.y } });
+const run = (duel: Duel, pilots = [autopilot, autopilot]) => {
+  const events = [];
+  for (let i = 0; i < 60 * 150 && !duel.isOver; i++) {
+    duel.step([seen(pilots[0]!(duel.flights[0])), pilots[1]!(duel.flights[1])], 1 / 60);
+    events.push(...duel.drainEvents());
+  }
+  return events;
+};
+
+it.each(DUEL_LANDS)('on $name both have the same half of the valley, and the middle belongs to nobody', ({ land }) => {
+  for (const seed of [1, 22, 333]) {
+    const night = duelNight(land, seed);
+    const course = new Course(night, seed);
+    const houses = course.targetsUpTo(night.length);
+    expect(houses.length, `${seed}`).toBeGreaterThan(20);
+    for (const { target, x } of houses) {
+      if (isMiddle(target!.id)) expect(target!.x).toBeCloseTo(0);
+      else expect(x).toBeGreaterThan(5);
+      expect(target!.gold).toBe(isMiddle(target!.id));
+    }
+    const parts = Array.from({ length: Math.ceil(night.length / CHUNK) }, (_, i) => course.chunk(i));
+    for (const hazard of parts.flatMap(({ hazards }) => hazards)) {
+      expect(hazard.x, `${seed} ${hazard.kind}`).toBeGreaterThan(4);
+      expect(hazard.x).toBeLessThanOrEqual(HALF_WIDTH);
+    }
+    expect(parts.flatMap(({ dares }) => dares)).toEqual([]);
+    // The picture shows both halves, and every house in the middle once.
+    const all = new Mirrored(night, seed).chunk(5).houses;
+    const half = course.chunk(5).houses;
+    expect(all.length).toBe(half.length * 2 - half.filter(({ target }) => target && isMiddle(target.id)).length);
+  }
+});
+
+it.each(DUEL_LANDS)('two good pilots fly side by side over $name to the tree', ({ land }) => {
+  const duel = new Duel(duelNight(land, 7), racers);
+  const events = run(duel);
+  const [left, right] = duel.flights;
+  expect([left.phase, right.phase]).toEqual(['arrived', 'arrived']);
+  expect(left.s).toBeCloseTo(right.s, 0);
+  const middles = left.course.targetsUpTo(3000).filter(({ target }) => isMiddle(target!.id)).length;
+  expect(duel.middles.size).toBe(middles);
+  // Everything else both have got, and one of them every golden one.
+  expect(left.delivered + right.delivered).toBeGreaterThan((left.course.targetCount - middles) * 2 + middles - 4);
+  expect(left.golds + right.golds).toBe(middles);
+  expect(events.filter(({ player }) => player === 0).length).toBeGreaterThan(20);
+});
+
+it('the one who is there first gets the golden chimney, and the other one has missed nothing', () => {
+  const duel = new Duel(duelNight('hollow', 3), racers);
+  run(duel, [(flight) => ({ ...autopilot(flight), throwing: autopilot(flight).throwing && !isMiddle(flight.aim.target?.id ?? 0) }), autopilot]);
+  const [left, right] = duel.flights;
+  expect([...duel.middles.values()].every((who) => who === 1)).toBe(true);
+  expect(left.golds).toBe(0);
+  expect(left.mishaps.skipped).toBe(0);
+  expect(right.score).toBeGreaterThan(left.score);
+  expect(duel.winner).toBe(1);
+});
+
+it('a hit costs points but ends nothing, and nobody falls behind', () => {
+  const duel = new Duel(duelNight('candy', 5), [{ name: 'A', gentle: false }, { name: 'B', gentle: true }]);
+  run(duel, [human(SKILLS.child, 3), () => ({ x: 0, y: 0, goal: null, throwing: false })]);
+  expect(duel.flights.map(({ phase }) => phase)).toEqual(['arrived', 'arrived']);
+  expect(Math.abs(duel.flights[0].s - duel.flights[1].s)).toBeLessThan(1);
+});
+
+it('the first player sees everything in a mirror', () => {
+  expect(mirrored({ type: 'x', x: 3, target: { x: -2, y: 1 }, list: [1] })).toEqual({ type: 'x', x: -3, target: { x: 2, y: 1 }, list: [1] });
+  const duel = new Duel(duelNight('hollow', 3), racers);
+  const before = duel.placeOf(0).x;
+  for (let i = 0; i < 40; i++) duel.step([{ x: -1, y: 0, goal: null, throwing: false }, { x: -1, y: 0, goal: null, throwing: false }], 1 / 60);
+  expect(duel.placeOf(0).x).toBeLessThan(before);
+  expect(duel.placeOf(1).x).toBeLessThan(6);
+  // Nobody crosses the middle.
+  for (let i = 0; i < 200; i++) duel.step([{ x: 1, y: 0, goal: null, throwing: false }, { x: -1, y: 0, goal: null, throwing: false }], 1 / 60);
+  expect(duel.placeOf(0).x).toBeLessThan(-1);
+  expect(duel.placeOf(1).x).toBeGreaterThan(1);
+});
