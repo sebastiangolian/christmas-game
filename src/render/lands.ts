@@ -83,7 +83,7 @@ export const LANDS: Record<Land, LandLook> = {
     storm: 0.25,
     lamps: '#ffd08a',
     beam: '#ff5a78',
-    props: { ship: 1.1, boat: 2.4, lighthouse: 0.45, lamp: 4, pine: 8, rock: 5, igloo: 1, fence: 1, banner: 1, gifts: 0.6, skaters: 1.4, people: 1.4 },
+    props: { ship: 2.2, boat: 2.4, lighthouse: 0.45, lamp: 4, pine: 8, rock: 5, igloo: 1, fence: 1, banner: 1, gifts: 0.6, skaters: 1.4, people: 1.4 },
   },
   peaks: {
     sky: { zenith: '#0c061f', middle: '#2c1c50', horizon: '#ac306f' },

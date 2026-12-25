@@ -93,6 +93,9 @@ export const footOf = (kind: HouseKind): number => HOUSES[kind].width * 0.6;
 const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch', 'carousel', 'gumdrop', 'cookie', 'gingerMan', 'donut', 'teddy', 'blocks', 'bauble', 'elves', 'penguins']);
 const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'ship', 'spire', 'church', 'bonfire', 'chalet', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel', 'iceCream', 'workshop', 'northPole']);
 
+/** Metres that long or wide things need to every side of their middle; they would stick out of a house or stand on the rails. */
+const ROOM: Partial<Record<PropKind, number>> = { ship: 11, deer: 7, spire: 6, chalet: 7, church: 8, bonfire: 5 };
+
 /** Decorations of one part of the valley. They never influence the rules. */
 export const decorate = (night: Night, seed: number, chunk: Chunk): { props: PlacedProp[]; houses: PlacedHouse[] } => {
   const { land } = landAt(night, chunk.index * CHUNK);
@@ -231,9 +234,11 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       if (kind === 'donut' && Math.abs(x) < 18) scale *= 0.6;
       if (!clear(s) && Math.abs(x) < 34 && kind !== 'cloudPuff') continue;
       if (inHill(x, s)) continue;
-      if (hasTrack(night, start) && Math.abs(x - trackX(s)) < (BIG.has(kind) ? 9 : 4.2)) continue;
-      const near = BIG.has(kind) ? (kind === 'ferrisWheel' || kind === 'workshop' ? 12 : 7) : 4.6;
+      if (hasTrack(night, start) && Math.abs(x - trackX(s)) < Math.max(BIG.has(kind) ? 9 : 4.2, (ROOM[kind] ?? 0) + 1.5)) continue;
+      const near = Math.max(BIG.has(kind) ? (kind === 'ferrisWheel' || kind === 'workshop' ? 12 : 7) : 4.6, ROOM[kind] ?? 0);
       if (kind !== 'cloudPuff' && houses.some((house) => Math.abs(house.s - s) < near && Math.abs(house.x - x) < near + 0.6)) continue;
+      const room = ROOM[kind];
+      if (room && props.some((other) => Math.hypot(other.x - x, other.s - s) < room + (ROOM[other.kind] ?? 1.5))) continue;
       props.push({ kind, variant, x, s, turn, scale });
     }
   }

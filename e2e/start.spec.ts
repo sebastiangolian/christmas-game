@@ -543,6 +543,21 @@ test('a wish and the team it brings are told during the flight', async ({ page }
   expect(told).toMatch(/A wish came true: \w+, \d\. New in the stable: Huskies\. Delivered\. \d+ in a row\.$/);
 });
 
+test('two wishes that come true together can both be read', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  const boxes = await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    for (const from of ['The Snow Giant', 'Grandpa Joe']) (window.sleigh as unknown as { hud: { wish: (wish: object, team?: string) => void } }).hud.wish({ from, text: '', measure: 'row', goal: 1 }, from === 'The Snow Giant' ? 'Polar bears' : undefined);
+    return [...document.querySelectorAll<HTMLElement>('.float-wish')].map((item) => ({ top: item.offsetTop, height: item.offsetHeight, width: item.offsetWidth }));
+  });
+  expect(boxes).toHaveLength(3);
+  for (const [i, { top, width }] of boxes.entries()) {
+    expect(width).toBeLessThanOrEqual(312);
+    if (i) expect(top - boxes[i - 1]!.top).toBeGreaterThanOrEqual(boxes[i - 1]!.height * 0.9);
+  }
+});
+
 test('whoever is still throwing at the end sees the result first', async ({ page }) => {
   // A small picture keeps a computer without a graphics card fast enough.
   await page.setViewportSize({ width: 320, height: 180 });

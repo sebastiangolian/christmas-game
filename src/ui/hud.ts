@@ -125,13 +125,15 @@ export class Hud {
 
   /** A child gets what the letter asked for, and a new team may thank for it. */
   wish({ from }: Wish, team?: string): void {
-    const middle = window.innerWidth / 2;
-    const y = this.firstLine();
-    this.float({ x: middle, y }, `A wish came true: ${from}`, 'wish');
-    this.say(`A wish came true: ${from}`);
-    if (!team) return;
-    this.float({ x: middle, y: y + this.line }, `New in the stable: ${team}`, 'wish');
-    this.say(`New in the stable: ${team}`);
+    this.tell(`A wish came true: ${from}`);
+    if (team) this.tell(`New in the stable: ${team}`);
+  }
+
+  /** Good news in a line of its own: below those that are still there. */
+  private tell(text: string): void {
+    const lines = this.element.querySelectorAll('.float-wish').length;
+    this.float({ x: window.innerWidth / 2, y: this.firstLine() + this.line * lines }, text, 'wish');
+    this.say(text);
   }
 
   /** Height of the highest words over the scene: below the place for the magnet and the comet, which stand above one another on a narrow phone. */
@@ -176,9 +178,7 @@ export class Hud {
       }
       if (this.ahead && flight.s >= this.ahead.metres && flight.phase === 'flying') {
         const { metres, name } = this.ahead;
-        const text = `${number.format(metres / 1000)} km!${metres > this.best ? ` ${name}` : ''}`;
-        this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.28 }, text, 'wish');
-        this.say(text);
+        this.tell(`${number.format(metres / 1000)} km!${metres > this.best ? ` ${name}` : ''}`);
         this.ahead = nextRank(flight.s);
       }
     }

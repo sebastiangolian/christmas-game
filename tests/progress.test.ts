@@ -100,10 +100,10 @@ it('remembers how close a night was, and leads to the closest one when every nig
   record(progress, first, flown(12, 0));
   record(progress, first, { ...flown(29, 1), targets: 60 }, true);
   expect(progress[first.id]).toMatchObject({ rating: 1, missing: 8, missingCrown: 25 });
+  // One that was lost had enough presents and still no star: they were not what was missing.
+  record(progress, first, { ...flown(33, 0), lost: true });
+  expect(progress[first.id]!.missing).toBe(8);
   record(progress, first, flown(29, 1));
-  expect(progress[first.id]!.missing).toBe(1);
-  // A flight that was lost shortly before its end can have enough presents.
-  record(progress, first, flown(33, 0));
   expect(progress[first.id]!.missing).toBe(1);
   record(progress, first, flown(37, 3));
   expect(progress[first.id]).not.toHaveProperty('missing');

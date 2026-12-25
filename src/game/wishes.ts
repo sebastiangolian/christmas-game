@@ -1,3 +1,4 @@
+import { WAGONS } from './express';
 import type { Flight } from './flight';
 import type { HazardKind } from './nights';
 
@@ -100,20 +101,43 @@ export const isSure = (wish: Wish, flight: Flight): boolean => !AT_HOME.has(wish
 /** Only the landing decides about these. */
 const AT_HOME: ReadonlySet<Measure> = new Set<Measure>(['unhurt', 'whole']);
 
+/** How much more of something a flight can reach at most. */
+const LEFT: Record<Measure, (flight: Flight) => number> = {
+  // The giant's heart and the train make a row longer too.
+  row: (flight) => flight.presentCount - flight.course.targetCount + chimneysLeft(flight).length + (flight.express ? (flight.express.fillable(flight.s) + 1) * WAGONS.length : 0),
+  perfects: (flight) => chimneysLeft(flight).length,
+  golds: (flight) => chimneysLeft(flight).filter(({ target }) => target!.gold).length,
+  // With a magnet stars come from behind too.
+  stars: (flight) => ahead(flight.course.content.stars, flight.s - 16),
+  trains: (flight) => flight.express?.fillable(flight.s) ?? 0,
+  wreaths: (flight) => flight.course.wreathCount - flight.pastWreaths.size,
+  saved: (flight) => flight.lootAhead,
+  close: (flight) => ahead(flight.course.content.hazards.map(({ s }) => s), flight.s - PASSED),
+  thunder: (flight) => hazardsLeft(flight, 'thunder'),
+  rockets: (flight) => hazardsLeft(flight, 'rocket'),
+  whole: (flight) => (flight.rules.hearts - flight.hearts <= ahead(flight.course.content.cocoa, flight.s - PASSED) ? 1 : 0),
+  unhurt: () => 0,
+};
+
+/** Metres behind something where the flight has done with it. */
+const PASSED = 8;
+
+const ahead = (places: readonly number[], from: number): number => places.reduce((count, s) => count + Number(s > from), 0);
+
+const hazardsLeft = (flight: Flight, kind: HazardKind): number => ahead(flight.course.content.hazards.filter((hazard) => hazard.kind === kind).map(({ s }) => s), flight.s - PASSED);
+
+/** Marked chimneys that are still ahead, or that a present in the air may reach. */
+const chimneysLeft = (flight: Flight) =>
+  flight.course.targetsUpTo(Infinity).filter(({ target }) => !flight.deliveredIds.has(target!.id) && (target!.s > flight.s || flight.presents.some((present) => present.target === target)));
+
+/** What a row goes on from; everything else goes on from what the flight has. */
+const NOW: Partial<Record<Measure, (flight: Flight) => number>> = { row: (flight) => flight.combo, wreaths: (flight) => flight.wreathStreak };
+
 /** Cannot come true on this flight any more. Says so only when nothing that is still ahead could change it. */
 export const isLost = (wish: Wish, flight: Flight): boolean => {
   const { measure, goal } = wish;
-  if (progressOf(wish, flight) >= goal) return false;
-  if (measure === 'unhurt') return true;
-  // Presents in the air may still arrive, and the train takes some too.
-  const ahead = flight.presentCount - flight.passed + flight.presents.length;
-  if (measure === 'row') return flight.combo + ahead + (flight.express ? 6 : 0) < goal;
-  if (measure === 'perfects') return flight.perfects + ahead < goal;
-  if (measure === 'golds') {
-    const golden = flight.course.targetsUpTo(Infinity).filter(({ target }) => target!.gold && !flight.deliveredIds.has(target!.id));
-    return flight.golds + golden.filter(({ target }) => target!.s > flight.s || flight.presents.some((present) => present.target === target)).length < goal;
-  }
-  return false;
+  const has = progressOf(wish, flight);
+  return has < goal && (NOW[measure]?.(flight) ?? has) + LEFT[measure](flight) < goal;
 };
 
 /** Numbers of the wishes a flight has granted so far. Coming home without a hit takes coming home. */

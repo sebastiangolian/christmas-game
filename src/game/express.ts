@@ -9,6 +9,9 @@ export const WAGONS = [2, 4, 6] as const;
 /** From here on to the right a present can reach the train. */
 export const EXPRESS_X = 11;
 const REACH = 3.6;
+/** It has fallen behind when the engine is so many metres back, and comes again so far ahead. */
+const BEHIND = 30;
+const AGAIN = 290;
 
 /** The Christmas express. It drives along the valley and lets the sleigh overtake it again and again. */
 export class Express {
@@ -31,11 +34,22 @@ export class Express {
   step(sleighS: number, dt: number): void {
     // Slower than the sleigh. When it has fallen behind, it comes again far ahead.
     this.s += this.speed * dt;
-    if (this.s >= sleighS - 30 && this.s <= sleighS + 420) return;
-    this.s = sleighS + 290;
+    if (this.s >= sleighS - BEHIND && this.s <= sleighS + 420) return;
+    this.s = sleighS + AGAIN;
     this.trip++;
     this.loaded.clear();
     this.promised.clear();
+  }
+
+  /** How often at most all open cars can still be filled, for a sleigh at `sleighS`. */
+  fillable(sleighS: number): number {
+    const last = this.end - 6;
+    const open = WAGONS.filter((index) => !this.loaded.has(index));
+    const now = open.length > 0 && open.every((index) => this.promised.has(index) || (this.car(index).s > sleighS - REACH && this.car(index).s < last));
+    let count = Number(now);
+    // Each time the sleigh has to overtake it first; then it comes again far ahead.
+    for (let at = Math.max(sleighS, this.s + BEHIND); at + AGAIN - WAGONS[0] * CAR < last; at += AGAIN + BEHIND) count++;
+    return count;
   }
 
   /** Some part of it is outside the tunnel and close enough to be seen. */

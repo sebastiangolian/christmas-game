@@ -11,6 +11,8 @@ export interface Result {
   score: number;
   /** Flew through every wreath of the night. */
   allWreaths: boolean;
+  /** Ended before the tree. */
+  lost?: boolean;
 }
 
 export const rate = (flight: Flight): Result => {
@@ -20,5 +22,6 @@ export const rate = (flight: Flight): Result => {
   return {
     delivered: flight.delivered, targets, share, rating: reached as Result['rating'], score: flight.score,
     allWreaths: flight.phase === 'arrived' && flight.wreaths === flight.course.wreathCount,
+    ...(flight.phase === 'lost' ? { lost: true } : {}),
   };
 };

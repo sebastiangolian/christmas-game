@@ -7,8 +7,10 @@ const root = document.documentElement;
 
 export const isFull = (): boolean => document.fullscreenElement !== null;
 
-export const canFill = (): boolean =>
-  document.fullscreenEnabled === true && (isFull() || !window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches);
+/** Asked once: a browser that is just leaving the full screen says for a moment that it is still there. */
+const hasAll = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+
+export const canFill = (): boolean => document.fullscreenEnabled === true && (isFull() || !hasAll);
 
 export const toggleFull = async (): Promise<void> => {
   try {

@@ -171,6 +171,7 @@ export class Game {
   private adopt(saved: Saved): void {
     const { sleigh, team, settings } = this.saved;
     Object.assign(this.saved, saved);
+    this.hud.known = this.saved.known;
     this.sound.set(saved.settings.music, saved.settings.effects);
     if (saved.settings.picture !== settings.picture) this.applyPicture();
     if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh), currentTeam(saved.nights, saved.team));

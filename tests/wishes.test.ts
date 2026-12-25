@@ -94,7 +94,10 @@ describe('letters with wishes', () => {
         wishesOf(night.id).forEach((wish, i) => isLost(wish, now) && lost.add(i));
         return pilot(now);
       });
-      for (const i of granted(night.id, flight)) expect(lost.has(i), `${night.id} ${i}`).toBe(false);
+      const all = granted(night.id, flight);
+      for (const i of all) expect(lost.has(i), `${night.id} ${i}`).toBe(false);
+      // At the latest at the end everybody knows.
+      if (flight.phase === 'arrived') wishesOf(night.id).forEach((wish, i) => expect(isLost(wish, flight), `${night.id} ${i} at home`).toBe(!all.includes(i)));
     }
     // A chimney that is behind makes "all golden ones" impossible at once.
     const night = NIGHTS.find(({ id }) => id === 'candy')!;
@@ -105,6 +108,37 @@ describe('letters with wishes', () => {
     expect(isLost(wish, flight)).toBe(false);
     while (flight.s < first.s + 1) fly(flight, (now) => ((now.safe = 1), { ...autopilot(now), throwing: false }), 0.5);
     expect(isLost(wish, flight)).toBe(true);
+  });
+
+  it('for the train are given up when it does not come again', () => {
+    for (const night of NIGHTS) for (const wish of wishesOf(night.id).filter(({ measure }) => measure === 'trains')) {
+      // Passes the time until late in the night, then fills as many trains as there are.
+      for (const from of [0, 0.3, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+        const flight = new Flight(night, night.seed);
+        let lost = false;
+        fly(flight, (now) => {
+          now.safe = 1;
+          lost ||= isLost(wish, now);
+          return now.progress < from ? { ...autopilot(now), throwing: false } : { x: 0, y: 0, goal: { x: 15, y: 15 }, throwing: now.aim.wagon !== null };
+        });
+        const done = progressOf(wish, flight) === wish.goal;
+        expect(lost, `${night.id} from ${from}: ${flight.fullTrains}`).toBe(!done);
+        if (!from) expect(done).toBe(true);
+      }
+    }
+  });
+
+  it('for the magpie are given up when she is gone', () => {
+    const night = NIGHTS.find(({ id }) => id === 'city')!;
+    const wish = wishesOf('city').find(({ measure }) => measure === 'saved')!;
+    const flight = new Flight(night, night.seed);
+    const { from, to } = flight.theft!;
+    const idle = (now: Flight) => ((now.safe = 1), (now.x = now.x < 0 ? -15 : 15), { ...autopilot(now), throwing: false });
+    while (flight.s < from + 5) fly(flight, idle, 0.5);
+    expect(isLost(wish, flight)).toBe(false);
+    while (flight.s < to + 1) fly(flight, idle, 0.5);
+    expect(isLost(wish, flight)).toBe(progressOf(wish, flight) < wish.goal);
+    expect(flight.caughtLoot.size).toBeLessThan(wish.goal);
   });
 
   it('that came true on the way stay true, whatever happens then', () => {
