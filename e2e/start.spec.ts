@@ -539,7 +539,13 @@ test('two fly one sleigh: one steers, the other throws', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Start flying' }).click();
   await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two on one sleigh/ }).click();
+  // It is meant for this visit: a child who flies alone later still has Santa.
+  await page.getByRole('button', { name: 'Classic' }).click();
   await page.getByRole('button', { name: 'Gentle' }).click();
+  await expect(page.getByRole('button', { name: 'Two on one sleigh' })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Two on one sleigh' }).click();
   const pair = page.getByRole('button', { name: 'Two on one sleigh' });
   await expect(pair).toHaveAttribute('aria-pressed', 'true');
@@ -596,10 +602,26 @@ test('a small child begins with a gentle flight and flies by tapping the chimney
   await expect(page.locator('.hud')).not.toHaveClass(/shows-hand/);
   await page.evaluate(() => {
     window.sleigh.auto = true;
-    window.sleigh.skip(120);
+    while (window.sleigh.state === 'flying') window.sleigh.skip(0.2);
+    window.sleigh.skip(5.2);
+    window.sleigh.auto = false;
   });
+  // At the end a tap is no place to fly to: it leads on.
+  await page.touchscreen.tap(400, 500);
+  expect(await page.evaluate(() => (window.sleigh.skip(0.02), window.sleigh.state))).toBe('result');
   await expect(page.getByText('Snowy Hollow, gentle flight')).toBeVisible();
   await page.context().close();
+});
+
+test('somebody who is taken off the list of a running evening keeps the points', async ({ page }) => {
+  const players = ['Ola', 'Tata', 'Mia'].map((name) => ({ name, gentle: false }));
+  await page.addInitScript((saved) => localStorage.setItem('starlight-sleigh', JSON.stringify(saved)), { nights: { hollow: { rating: 1, score: 9 } }, players, party: { players, courses: [['hollow', 5, 2]], points: [9000, 100], leader: null } });
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: "Go on together: Mia's turn" }).click();
+  await page.getByRole('button', { name: 'Remove player 1' }).click();
+  await expect(page.getByText('That game goes on with its 3 players.')).toBeVisible();
+  await page.getByRole('button', { name: "Go on: it is Mia's turn" }).click();
+  await expect(page.getByRole('list', { name: 'Standings' })).toHaveText(/Ola9,000.*Tata100.*Mia–/);
 });
 
 test('a child who reaches the tree with few presents gets a star and kind words', async ({ page }) => {
@@ -613,11 +635,18 @@ test('a child who reaches the tree with few presents gets a star and kind words'
     window.sleigh.skip(10);
   });
   const result = page.getByRole('dialog', { name: 'The tree is glowing' });
-  await expect(result).toContainText('You reached the tree, and 2 presents found their chimneys.');
+  await expect(result).toContainText('You reached the tree and delivered 2 presents.');
   await expect(result).toContainText('Whispering Pines is open now.');
   // Nobody asks for ten in a row now.
   await expect(result).not.toContainText('Deliver 10 presents');
   await expect(result.getByRole('button', { name: 'Next night' })).toBeVisible();
+  // Without any present there is one thing to say.
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.flight.s = window.sleigh.flight.finish - 5;
+    window.sleigh.skip(10);
+  });
+  await expect(page.getByText('The first present that finds a chimney brings a star.')).toBeVisible();
 });
 
 test('a postcard can be signed and saved', async ({ page }) => {

@@ -109,7 +109,9 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
     : details.lost
     ? `${percent ? `You lost your last heart after ${percent}% of the presents.` : 'You lost your last heart before the first present found its chimney.'}${percent >= RATING_STEPS[0] * 100 ? ' That is enough for a star, but only a flight that reaches the tree earns one.' : ''}`
     : result.kind
-    ? `You reached the tree, and ${result.delivered === 1 ? 'one present found its chimney' : `${result.delivered} presents found their chimneys`}.`
+    ? `You reached the tree and delivered ${result.delivered === 1 ? 'a present' : `${result.delivered} presents`}.`
+    : !result.rating && details.level === 'gentle'
+    ? 'You reached the tree. The first present that finds a chimney brings a star.'
     : next
       ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for ${daring && result.rating === 2 ? 'the crown' : daring ? `the next star, ${Math.ceil(RATING_STEPS[2] * result.targets) - result.delivered} for the crown` : 'the next star'}.`
       : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;

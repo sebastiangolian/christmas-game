@@ -7,7 +7,7 @@ import { number } from './parts';
 const FLIGHT_MINUTES = 1.6;
 
 /** Who plays? `unfinished`: an evening that can go on. */
-export const gather = (players: readonly Player[], courses: number, unfinished: Party | null): string => {
+export const gather = (players: readonly (Player & { seat?: number })[], courses: number, unfinished: Party | null): string => {
   const rows = players.map(({ name, gentle }, i) => `
     <li>
       <input type="text" maxlength="${PLAYER_NAME}" autocomplete="off" data-player="${i}" value="${escape(name)}" placeholder="Player ${i + 1}" aria-label="Name of player ${i + 1}" />
@@ -23,8 +23,8 @@ export const gather = (players: readonly Player[], courses: number, unfinished: 
       <button type="button" class="two" data-action="two">${icons.sleigh}<span>Two on one sleigh<small>One steers, the other throws. Five hearts, on the journey.</small></span></button>
       <h3>Or one after another</h3>
       <p>You take turns on the same course, each beside the ghost of the leader.</p>
-      ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(players[unfinished.turn]?.name.trim() || unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
-      ${unfinished && players.length !== unfinished.players.length ? `<p class="small">That game goes on with its ${unfinished.players.length} players.</p>` : ''}
+      ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(players.find(({ seat }) => seat === unfinished.turn)?.name.trim() || unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
+      ${unfinished && (players.length !== unfinished.players.length || players.some(({ seat }) => seat === undefined)) ? `<p class="small">That game goes on with its ${unfinished.players.length} players.</p>` : ''}
       <ul class="players">${rows.join('')}</ul>
       <p class="small">${icons.gentle} Gentle flight for children: five hearts, and Santa throws.</p>
       <div class="card-choices">

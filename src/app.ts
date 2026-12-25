@@ -250,7 +250,7 @@ export class Game {
     const edition = challenge && wanted !== 'daily' ? nightOf(challenge.course)! : night === ENDLESS ? this.nextEndless() : night;
     const course = this.level === 'daring' && night !== ENDLESS ? daringNight(edition) : edition;
     this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : RULES[this.level]);
-    this.hud.pair = this.input.pair = this.pair;
+    this.hud.pair = this.pair;
     this.hold = 0;
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, to the flight of another day or to houses that have moved since. Those are only for fun.
@@ -271,7 +271,7 @@ export class Game {
     this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
     if (this.rival && !party && !challenge) this.hud.introduceGhost();
-    this.input.reset();
+    this.input.begin(this.pair);
     this.enter('flying');
   }
 
@@ -294,7 +294,8 @@ export class Game {
   /** Where Santa throws by himself, a tap has another meaning: fly there. A chimney near the finger is meant. */
   private flyTo(px: number, py: number): (() => { x: number; y: number } | null) | null {
     const { flight, stage } = this;
-    if (!flight.rules.autoThrow) return null;
+    // At the end a tap means that somebody has seen enough.
+    if (!flight.rules.autoThrow || this.state === 'ending') return null;
     if (this.errands?.flight !== flight) this.errands = new Errands(flight);
     const { errands } = this;
     const { s, y } = flight;
@@ -383,11 +384,9 @@ export class Game {
   private act(action: Action, id?: string): void {
     if (action === 'music' || action === 'effects' || action === 'level' || action === 'pair') {
       const { settings } = this.saved;
-      // Whoever chooses here chooses for good.
-      if (action === 'level' || action === 'pair') {
-        Object.assign(settings, this.visit);
-        this.visit = {};
-      }
+      // Whoever chooses here chooses for good. Another level is no word about the two on one sleigh of this visit.
+      if (action === 'pair' || (action === 'level' && id === 'gentle')) Object.assign(settings, this.visit);
+      if (action === 'level' || action === 'pair') this.visit = {};
       if (action === 'level') settings.level = id as Level;
       else if (action === 'pair') settings.pair = !settings.pair;
       // One step quieter with every press, and from silence back to loud.
@@ -505,7 +504,7 @@ export class Game {
       // Names and gentle flights that were changed meanwhile.
       if (this.state === 'gather') {
         const { players } = this.menus.evening;
-        this.party.rename(players.slice(0, this.party.players.length).map(({ name, gentle }, i) => ({ name: name || `Player ${i + 1}`, gentle })));
+        this.party.rename(this.menus.seats);
         saved.party = this.party.toSaved();
         saved.players = players;
         save(saved);
@@ -565,7 +564,7 @@ export class Game {
   private async sendChallenge(): Promise<void> {
     const { flight, saved, trace } = this;
     const metres = Math.floor(flight.s);
-    const course = this.night === ENDLESS ? endlessCourse(flight.night.seed, metres) : this.night.id === 'daily' ? this.day : courseId(flight.night);
+    const course = this.night === ENDLESS ? endlessCourse(flight.night, metres) : this.night.id === 'daily' ? this.day : courseId(flight.night);
     const link = writeChallenge({ course, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace });
     const text = this.night === ENDLESS ? `I have flown ${metres.toLocaleString('en-US')} metres through Endless Night. Can you fly further?` : `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name.replace(/^The /, 'the ')}. Can you beat that?`;
     await this.send(link, text, 'Link to the challenge', 'Paste it into a message.');
@@ -739,7 +738,7 @@ export class Game {
     const metres = challenge && metresOf(challenge.course);
     const race = challenge && this.rival ? (metres ? verdict(Math.floor(flight.s), this.rival.name, metres, 'metres') : verdict(flight.score, this.rival.name, this.rival.trace.total)) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
-    const { newBest, news } = this.counts ? keep(this.saved, { night, day: this.day, late: this.late, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
+    const { newBest, news } = this.counts ? keep(this.saved, { night, day: this.day, late: this.late, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : isOpen(this.saved.nights, night) && night.id !== 'daily' ? 'Only for fun: the houses of this night have moved since.' : 'Only for fun: your journey has not come to this flight yet.'] };
     this.triumph = this.counts ? triumphOf(this.saved.nights, this.saved.told) : null;
     const near = this.counts && this.level !== 'daring' && NIGHTS.includes(night) && isComplete(this.saved.nights) ? suggested(this.saved.nights, this.level, night.id) : night.id;
     const missing = near !== night.id && this.saved.nights[near]?.missing;
@@ -832,7 +831,7 @@ export class Game {
       this.orbit.push(x, -y, closer, dt);
     }
     if (press || back || start) this.sound.unlock();
-    if (move || press || back || start) this.input.device = 'pad';
+    if (move || press || back || start) this.input.use('pad');
     // A present can be thrown with this button too, so it is no way back from a result that has just come.
     const early = back && this.menus.waiting;
     if (press || back) this.menus.pressed();

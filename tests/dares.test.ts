@@ -81,7 +81,9 @@ it('no trail hangs in another danger, a wreath or a present of the way', () => {
   for (const night of NIGHTS.slice(1)) for (const seed of [night.seed, 11, 12, 13]) {
     const course = new Course(night, seed);
     for (let i = 0; i * CHUNK < night.length; i++) {
-      const { dares, hazards, pickups, wreaths } = course.chunk(i);
+      const { dares, hazards: here, pickups, wreaths } = course.chunk(i);
+      // Also what stands right behind the end of this part.
+      const hazards = [...here, ...course.chunk(i + 1).hazards];
       for (const { stars } of dares) {
         const [middle] = [stars[2]!];
         for (const star of stars) for (const hazard of hazards) for (let time = 0; time < 40; time += 0.9)
