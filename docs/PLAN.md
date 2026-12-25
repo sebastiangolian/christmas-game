@@ -129,6 +129,7 @@ Each step was one pull request that left the game working.
 17. Reasons to come back: the express, letters and teams, a flight for every day, postcards
 18. Fresh eyes: reviews and playtests by somebody who had not seen the game, and what they found
 19. Company: a ghost to race, challenges by link, an evening with one sleigh, a magpie, New Year's Eve
+20. More to come home to: daring flights with crowns, keepsakes for the own tree, pictures from any side
 
 ## Done means
 
