@@ -66,3 +66,15 @@ it('has names of its own', () => {
   expect(nextRank(2500, true)).toBe(DAWN_RANKS[1]);
   expect([DAWN_RANKS[0]!, DAWN_RANKS[1]!].map(called)).toEqual(['an Early Bird', 'a Dawn Chaser']);
 });
+
+it('far out a present alone keeps nobody in the air, so the night ends for everybody', () => {
+  const { dawn } = race(3);
+  expect(dawn!.worthOf(21000, true, false)).toBeLessThan(dawn!.worthOf(10000, true, false) * 0.65);
+  // Takes every trail, and is never tired.
+  for (let i = 0; i < 3; i++) {
+    const flight = race(i);
+    fly(flight, (now) => ({ ...autopilot(now), ...(alongTrail(now) ? { goal: alongTrail(now) } : {}) }), 1500, 1 / 30);
+    expect(flight.phase, String(i)).toBe('lost');
+    expect(flight.s).toBeLessThan(26000);
+  }
+});

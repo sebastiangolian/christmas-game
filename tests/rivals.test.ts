@@ -45,3 +45,10 @@ it('they fly over today too, each better than the one before', () => {
     expect(opponentsOver(dailyFlight(day).night)[0]!.points).toBe(first);
   }
 });
+
+it('on a day when somebody has bad luck, the one with the most points still comes last', () => {
+  for (const day of ['2027-05-07', '2027-05-23', '2027-06-13', '2027-07-11']) {
+    const all = opponentsOver(dailyFlight(day).night).map(({ points }) => points);
+    expect(all, day).toEqual([...all].sort((a, b) => a - b));
+  }
+});

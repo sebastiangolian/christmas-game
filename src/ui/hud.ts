@@ -251,12 +251,12 @@ export class Hud {
   private showDawn(left: number): void {
     const seconds = Math.ceil(left);
     this.set('hearts', `<span class="until-dawn${seconds <= DAWN_SOON ? ' is-soon' : ''}">${icons.sun}<b>${seconds}</b><i><u style="width:${Math.round((left / DAWN.most) * 50) * 2}%"></u></i></span>`, (slot) =>
-      slot.setAttribute('aria-label', `${seconds} seconds until dawn`),
+      slot.setAttribute('aria-label', `${seconds} ${seconds === 1 ? 'second' : 'seconds'} until dawn`),
     );
     if (seconds > DAWN_SOON) this.warned = false;
     else if (!this.warned) {
       this.warned = true;
-      this.say(`${seconds} seconds until dawn`);
+      this.say(`${seconds} ${seconds === 1 ? 'second' : 'seconds'} until dawn`);
     }
   }
 

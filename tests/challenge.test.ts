@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { endlessCourse, isDamaged, metresOf, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
 import { Course } from '../src/game/course';
 import { LEVELS } from '../src/game/rules';
-import { courseId, daringNight, endlessNight, NIGHTS } from '../src/game/nights';
+import { courseId, daringNight, EARLIER, endlessNight, isSameDaring, NIGHTS } from '../src/game/nights';
 import { TEAMS } from '../src/game/teams';
 import { Trace } from '../src/game/trace';
 
@@ -85,4 +85,12 @@ it('names the winner', () => {
 it('still reads the first links, which had no checksum', () => {
   expect(readChallenge('#race=1.pines.1.bears.AAAABBBB.Ola.go')).toMatchObject({ course: 'pines', level: 'gentle', name: 'Ola' });
   expect(readChallenge('#race=1.pines.1.bears.AAAABB')).toBeNull();
+});
+
+it('a daring flight from an old link counts only where it asks for the same as today', () => {
+  const same = (id: string) => isSameDaring(daringNight(nightOf(id)!), daringNight(NIGHTS.find((night) => id.startsWith(night.id))!));
+  // Without the curtains, the countdown, the drifting islands or the elves who want three.
+  for (const id of ['city', 'clouds', 'clouds-2', 'newyear', 'newyear-2', 'pole-3']) expect(same(id), id).toBe(false);
+  for (const id of ['harbour', 'candy', 'candy-3', 'newyear-3', ...NIGHTS.map(courseId)]) expect(same(id), id).toBe(true);
+  expect(EARLIER.length).toBeGreaterThan(5);
 });

@@ -16,7 +16,8 @@ export class Dawn {
   worthOf(s: number, perfect: boolean, gold: boolean): number {
     const hard = difficulty(this.night, s);
     const way = ramp(this.night.gap, hard) / ramp(this.night.speed, hard);
-    const share = ramp([WORTH.start, WORTH.end], clamp(s / WORTH.over, 0, 1));
+    // Trails and cocoa bring time too, so far out a present alone has to be worth less and less.
+    const share = ramp([WORTH.start, WORTH.end], clamp(s / WORTH.over, 0, 1)) * Math.min(1, (WORTH.over * 1.5) / Math.max(1, s));
     return Math.round(way * share * (perfect ? 1 : 0.65) * (gold ? 2 : 1) * 10) / 10;
   }
 

@@ -1572,3 +1572,45 @@ test("today's flight has opponents and a line for the chat", async ({ page }) =>
   await page.getByRole('button', { name: 'Start flying' }).click();
   await expect(page.getByRole('button', { name: /^Today's flight/ })).toContainText(/[23] of 3 opponents beaten/);
 });
+
+test('with everything complete, the triumph fits on a phone and all its buttons can be reached', async ({ page }) => {
+  const ids = ['hollow', 'pines', 'harbour', 'peaks', 'city', 'blizzard', 'candy', 'clouds', 'pole', 'newyear'];
+  const night = { rating: 3, score: 123450, classic: 123450, daring: 123450, wreaths: true, crown: true, wishes: [0, 1, 2] };
+  const nights = { ...Object.fromEntries(ids.map((id) => [id, night])), harbour: { ...night, classic: 5 } };
+  await page.addInitScript((saved) => localStorage.setItem('starlight-sleigh', saved), JSON.stringify({ nights }));
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('harbour');
+    for (let i = 0; i < 400 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  const outside = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.panel, .panel .buttons button, .panel .tallies > span')]
+        .map((element) => ({ text: element.textContent!.trim().slice(0, 30), ...element.getBoundingClientRect().toJSON() }))
+        .filter(({ width, left, right }) => width > 0 && (left < 0 || right > innerWidth)),
+    );
+  await expect(page.locator('.panel .buttons button')).toHaveCount(5);
+  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [390, 844], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(outside, { message: `result at ${width}` }).toEqual([]);
+  }
+  await page.getByRole('button', { name: 'Home to your tree' }).click();
+  for (const [width, height] of [[361, 800], [390, 844], [412, 915], [568, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(outside, { message: `triumph at ${width}` }).toEqual([]);
+  }
+});
+
+test('a race against the dawn begins somewhere else every time', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"settings":{"level":"daring"},"dawn":2500,"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":3,"score":9}}}'));
+  await page.goto('/?test&quality=minimal');
+  const seeds = await page.evaluate(() =>
+    [0, 1, 2].map(() => {
+      window.sleigh.start('endless');
+      return window.sleigh.flight.seed;
+    }),
+  );
+  expect(seeds).not.toContain(0);
+});

@@ -329,6 +329,10 @@ export const daringNight = (night: Night): Night => {
   return { ...night, rhythm: undefined, blockers: undefined, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
 };
 
+/** Whether two daring courses ask for the same. Their houses may be the same without it. */
+export const isSameDaring = (a: Night, b: Night): boolean =>
+  a.curtains === b.curtains && a.countdown === b.countdown && a.drifting === b.drifting && a.feasts === b.feasts;
+
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
 
 /** Endless Night reaches its top difficulty after this many metres. */

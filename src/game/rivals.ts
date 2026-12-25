@@ -58,7 +58,8 @@ export const opponentsOver = (night: Night): Opponent[] =>
   night.id !== 'daily' ? opponentsOf(night.id) : TODAY.map(([leaves, sure], i) => {
     const who = { ...WHO[i]!, team: teamById(WHO[i]!.team), points: 0, leaves, sure };
     return { ...who, points: flightOf(night, who).total };
-  });
+    // On a few days somebody has bad luck.
+  }).sort((a, b) => a.points - b.points);
 
 /** The first one above the best score of a classic flight, or nobody when all of them are beaten. */
 export const firstAbove = (opponents: readonly Opponent[], best = 0): Opponent | null => opponents.find(({ points }) => points >= best) ?? null;
