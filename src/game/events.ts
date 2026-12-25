@@ -75,6 +75,8 @@ export type FlightEvent =
   | { type: 'warm' }
   /** The last present of the night has reached the star of the tree, or gone past it. */
   | { type: 'crown'; hit: boolean; points: number; x: number; y: number; s: number }
+  /** One of the last seconds of the year. Points only when all of them had a present. */
+  | { type: 'stroke'; left: number; hit: boolean; points: number; x: number; s: number }
   | { type: 'multiplier'; value: number; up: boolean }
   | { type: 'arrived' }
   | { type: 'lost' };

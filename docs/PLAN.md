@@ -52,7 +52,7 @@ they will do before they do it. Later nights place them closer to the good line.
 | 7 | Candy Canyon | Pink dawn, slopes of cake | Geysers that come and go |
 | 8 | Cloud Kingdom | Islands above clouds at sunrise | Lightning with a warning, flocks that cross the way |
 | 9 | The North Pole | Red carpet, strong aurora | Toys: a jack-in-the-box, planes. The giant waits at Santa's home |
-| 10 | New Year's Eve | Purple town, paper lanterns, fireworks | Rockets that start under the way. A countdown to midnight |
+| 10 | New Year's Eve | Purple town, paper lanterns, fireworks | Rockets that start under the way. The last ten chimneys are the last ten seconds of the year: they cross the street from side to side, and every present strikes one |
 
 Nights 7 to 9 are the way home after the storm. They look warm and bright, because six nights in a row were blue.
 Night 10 is an encore, a week later.

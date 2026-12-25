@@ -31,7 +31,7 @@ export interface Night {
   /** Goes up when the course changes. A ghost or a challenge of the old one would fly through the new houses. */
   edition?: number;
   /** What was different in the editions before, the oldest first. Links that people have sent still lead to them. */
-  earlier?: readonly Partial<Pick<Night, 'rhythm' | 'curtains'>>[];
+  earlier?: readonly Partial<Pick<Night, 'rhythm' | 'curtains' | 'countdown'>>[];
   /** Metres between hazards. */
   hazardGap: Ramp;
   /** How much closer than usual clouds and balloons float to the good line, metres at the hardest point. */
@@ -44,6 +44,8 @@ export interface Night {
   harsh?: boolean;
   /** Curtains of lanterns across the whole street, or banks of cloud in the sky. The way on is above or below them. */
   curtains?: number;
+  /** The last chimneys are the last seconds of the year: a way from side to side, and nothing dangerous on it. */
+  countdown?: boolean;
   /** The magpie comes with stolen presents after this many metres, on an endless night again and again. */
   magpieAt?: number;
   /** Headline after a night that ends a part of the story. */
@@ -251,8 +253,9 @@ export const NIGHTS: readonly Night[] = [
     speed: [27, 31],
     gap: [57, 41],
     rhythm: RHYTHMS.fours,
-    edition: 2,
-    earlier: [{ rhythm: undefined }],
+    countdown: true,
+    edition: 3,
+    earlier: [{ rhythm: undefined, countdown: undefined }, { countdown: undefined }],
     hazardGap: [62, 35],
     daring: 2.1,
     hazards: { rocket: 6, balloon: 2, tower: 1 },
@@ -302,7 +305,7 @@ export const endlessNight = (seed: number): Night => {
 export const daringNight = (night: Night): Night => {
   const scale = ([start, end]: Ramp, by: number): Ramp => [start * by, end * by];
   const { daring, seed, gap } = { ...night, ...night.daringly };
-  return { ...night, rhythm: undefined, curtains: undefined, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
+  return { ...night, rhythm: undefined, curtains: undefined, countdown: undefined, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
 };
 
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };

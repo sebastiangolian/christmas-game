@@ -16,6 +16,8 @@ export const MAX_Y = 22;
 /** Quiet stretch before the first chimney and before the tree at the end. */
 const INTRO = 130;
 const OUTRO = 110;
+/** The last ten chimneys of the year: where they stand, from the side where the way begins, and rows from the one before. */
+export const COUNTDOWN = [[11, 5], [6, 2], [-6, 3], [-11, 2], [-6, 2], [6, 3], [11, 2], [6, 2], [-6, 3], [-11, 2]] as const;
 /** From one ice arch to the next: long enough to see the second one and to fly over to its opening. */
 const ARCH_GAP = 48;
 /** The first snowman waits until the hands know what they do. */
@@ -103,6 +105,9 @@ const CURTAIN_ROOM = 40;
 const UNDER = 12.4;
 const OVER = 19.4;
 
+/** Metres of the countdown, with a breath before it. */
+const COUNT_LENGTH = COUNTDOWN.reduce((sum, [, rows]) => sum + rows, 0) * ROW - 3 * ROW;
+
 /** Hazards that touch no ground. */
 const FLOATING: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'thunder', 'geese', 'plane']);
 
@@ -159,7 +164,7 @@ export class Course {
   /** Marked houses in order, at least up to the given distance. */
   targetsUpTo(s: number): readonly House[] {
     const { night, random, targetHouses } = this;
-    const last = this.openFrom - OUTRO;
+    const last = this.openFrom - OUTRO - (night.countdown ? COUNT_LENGTH : 0);
     while (!this.complete && (targetHouses.at(-1)?.s ?? 0) <= s) {
       const previous = targetHouses.at(-1);
       const rhythm = previous && rhythmAt(night, previous.s);
@@ -172,6 +177,7 @@ export class Course {
       const at = (row + 0.5) * ROW;
       if (at > last) {
         this.complete = true;
+        if (night.countdown) this.countDown();
         break;
       }
       const kind = weighted(random, madeOf(night, at).houses);
@@ -184,6 +190,29 @@ export class Course {
       targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold } });
     }
     return targetHouses;
+  }
+
+  /** Ten, nine, eight: one chimney for every second to midnight. */
+  private countDown(): void {
+    const { night, random, targetHouses } = this;
+    const side = Math.sign(targetHouses.at(-1)!.x);
+    let row = Math.round((this.openFrom - OUTRO - COUNT_LENGTH) / ROW - 0.5) - 3;
+    COUNTDOWN.forEach(([x, rows], i) => {
+      const s = ((row += rows) + 0.5) * ROW;
+      const house: House = { kind: weighted(random, madeOf(night, s).houses), x: x * side, s, facing: random.sign(), look: random.int(0, 99) };
+      const id = targetHouses.length;
+      targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold: night.golds === 1 || i % 5 === 4 } });
+    });
+  }
+
+  /** How many seconds of the year are left with this chimney, 10 to 1, or 0 for one before the countdown. */
+  strokeOf({ id, s }: Target): number {
+    return s > this.countFrom ? this.targetCount - id : 0;
+  }
+
+  /** From here on the last seconds of the year are counted down. */
+  get countFrom(): number {
+    return this.night.countdown ? this.openFrom - OUTRO - COUNT_LENGTH - ROW : Infinity;
   }
 
   /** From here on there are no houses and hazards: the square with the tree, or the plain of the giant. */
@@ -302,6 +331,12 @@ export class Course {
     this.addStars(chunk, start, end);
     this.addWreath(chunk, start);
     this.addDare(chunk, start, end);
+    // The sky is clear for the countdown, and a moment before it.
+    const free = (thing: { s: number }) => thing.s < this.countFrom - 3 * ROW;
+    chunk.hazards = chunk.hazards.filter(free);
+    chunk.pickups = chunk.pickups.filter(free);
+    chunk.wreaths = chunk.wreaths.filter(free);
+    chunk.dares = chunk.dares.filter(({ stars }) => stars.every(free));
     // Nothing to collect or to avoid around the tree at the end.
     const { openFrom } = this;
     // Behind the last chimney there is one question left: the star. Whoever steers for it is not led into a tree.

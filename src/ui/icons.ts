@@ -18,6 +18,7 @@ export const icons = {
   magpie: svg('<path fill="#cdd8ff" d="M1.500 7.500 6 4.500c3-1.500 6 .5 6.500 3.500l9.500 9-3 1-4-1.500c-5 1.500-9-1-9.500-6.500z"/><path fill="#22306a" d="M9 9.500c4 0 6.500 2.500 8 6.500-4 .5-7-1.500-8-6.500z"/><circle cx="7.500" cy="7.300" r="1" fill="#22306a"/>'),
   letter: svg('<path fill="#fff1de" d="M2.5 5.5h19v13.5h-19z"/><path fill="none" stroke="#d9a46a" stroke-width="1.6" stroke-linejoin="round" d="m2.8 6 9.2 7.2L21.2 6"/><circle cx="12" cy="13" r="2.6" fill="#e2304a"/>'),
   calendar: svg('<path fill="#fff1de" d="M3 5h18v16H3z"/><path fill="#e2304a" d="M3 4h18v5.500H3z"/><path fill="none" stroke="#fff1de" stroke-width="2" stroke-linecap="round" d="M8 2.500v4M16 2.500v4"/><path fill="#2f9f62" d="M6 12h3v3H6zm9 0h3v3h-3zm-4.500 4.500h3v3h-3z"/><path fill="#b9791c" d="M10.500 12h3v3h-3zM6 16.500h3v3H6z"/>'),
+  clock: svg('<circle cx="12" cy="12" r="8.700" fill="#fff1de" stroke="#ffd45c" stroke-width="2.400"/><path fill="none" stroke="#22306a" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 6.500V12l3.200 2.200"/>'),
   check: svg('<path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.5 5 5 10-11"/>'),
   lock: svg('<path fill="currentColor" d="M5 10h14v11H5z"/><path fill="none" stroke="currentColor" stroke-width="2.4" d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   cross: svg('<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/>'),
