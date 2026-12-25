@@ -19,6 +19,12 @@ export interface ResultDetails {
   newBest: boolean;
   /** What this flight has opened: nights and sleighs. */
   news: string[];
+  /** How far the opponent was ahead. */
+  behind: string | null;
+  /** Stars and points of this night before the flight. */
+  before: { rating: number; score: number };
+  /** Another night that is close to its next star. */
+  near: { id: string; name: string; missing: number } | null;
   /** One thing to do better next time. */
   advice: string | null;
   /** Metres of an endless flight, and whether nobody has flown further. */
@@ -45,7 +51,7 @@ export interface ResultDetails {
 
 /** One line for each piece of news. A great flight brings so many that they share lines, so the buttons stay on the screen. */
 const newsLines = (news: readonly string[]): string =>
-  (news.length > 3 ? [news.join(' ')] : news).map((item) => `<p class="news">${item}</p>`).join('');
+  (news.length > 3 ? [news[0]!, news.slice(1).join(' ')] : news).map((item) => `<p class="news">${item}</p>`).join('');
 
 export const pause = (night: Night, settings: Settings, wishes: readonly WishState[], player?: string, roles?: string): string => {
   return `
@@ -87,8 +93,11 @@ export const camera = (canShare: boolean, device: Device): string => {
 
 export const result = (night: Night, result: Result, details: ResultDetails): string => {
   const daring = details.level === 'daring';
-  const percent = Math.round(result.share * 100);
-  const next = RATING_STEPS[result.rating as 0 | 1 | 2];
+  // 89.8 percent are not the 90 of the next star.
+  const percent = Math.floor(result.share * 100 + 1e-6);
+  // Stars that this night has already are no goal any more. A crown needs three on one flight.
+  const reached = daring ? result.rating : Math.max(result.rating, details.before.rating);
+  const next = RATING_STEPS[reached as 0 | 1 | 2];
   const endless = details.distance !== null;
   const { race } = details;
   const headline = race && (!details.lost || endless)
@@ -114,10 +123,15 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
     ? 'You reached the tree. The first present that finds a chimney brings a star.'
     : next
       ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for ${daring && result.rating === 2 ? 'the crown' : daring ? `the next star, ${Math.ceil(RATING_STEPS[2] * result.targets) - result.delivered} for the crown` : 'the next star'}.`
+      : result.rating < 3
+      ? `${percent}% delivered. This night has all of its stars already.`
       : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;
   // After a lost flight most people want to try the same night again.
   const goOn = details.canGoOn && !details.lost && !details.triumph;
-  const nextNight = details.canGoOn ? `<button type="button" ${goOn ? 'class="main-button" data-focus' : ''} data-action="next">${goOn ? icons.play : ''} Next night</button>` : '';
+  const { near } = details;
+  const nextNight = near
+    ? `<button type="button" data-action="fly" data-id="${near.id}">${near.name}: ${near.missing} more for a star</button>`
+    : details.canGoOn ? `<button type="button" ${goOn ? 'class="main-button" data-focus' : ''} data-action="next">${goOn ? icons.play : ''} Next night</button>` : '';
   // Whoever has opened a window looks for the next one.
   const more = (details.late && result.rating > 0) || details.triumph;
   const again = `<button type="button" ${goOn || more ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
@@ -127,11 +141,12 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       <h2 id="panel-title">${headline}</h2>
       ${endless ? '' : rating(result.rating)}
       <p>${message}</p>
+      ${details.behind && !race ? `<p class="behind">${icons.race} ${details.behind}</p>` : ''}
       ${details.advice && details.news.length < 3 ? `<p class="advice">${details.advice}</p>` : ''}
       ${details.offerGentle ? '<p>A gentle flight has five hearts, and Santa throws by himself.</p>' : ''}
       ${newsLines(details.news)}
       <dl class="numbers">
-        <div ${details.newBest && !endless ? 'class="is-best"><dt>New best' : '><dt>Score'}</dt><dd>${number.format(result.score)}</dd></div>
+        <div ${details.newBest && !endless ? 'class="is-best"><dt>New best' : '><dt>Score'}</dt><dd>${number.format(result.score)}</dd>${!details.newBest && !endless && details.before.score > result.score ? `<dd class="was">Best ${number.format(details.before.score)}</dd>` : ''}</div>
         <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>
         <div><dt>Perfect</dt><dd>${details.perfects}</dd></div>
         <div><dt>Best row</dt><dd>${details.bestCombo}</dd></div>

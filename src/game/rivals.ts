@@ -43,6 +43,9 @@ export const opponentsOf = (nightId: string): Opponent[] =>
 /** The first one above the best score of a classic flight, or nobody when all of them are beaten. */
 export const nextOpponent = (nightId: string, best = 0): Opponent | null => opponentsOf(nightId).find(({ points }) => points >= best) ?? null;
 
+/** How many of the three somebody has left behind. */
+export const beatenOn = (nightId: string, best = 0): number => opponentsOf(nightId).filter(({ points }) => points < best).length;
+
 const flown = new Map<string, Trace>();
 
 /** The flight of an opponent over a night of the journey. */

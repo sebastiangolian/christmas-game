@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { ENDLESS, NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
 import { SLEIGHS } from '../src/game/sleighs';
-import { bestOf, currentSleigh, isOpen, isUnlocked, needOf, newSleighs, nextNight, record, stillOpen, suggested, totalStars, triumphOf, type Progress } from '../src/progress';
+import { bestOf, currentSleigh, isOpen, isUnlocked, needOf, newSleighs, nextNight, record, stillOpen, suggested, totalStars, triumphOf, type Progress, totalBeaten } from '../src/progress';
+import { opponentsOf } from '../src/game/rivals';
 
 const [first, second] = NIGHTS as [(typeof NIGHTS)[number], (typeof NIGHTS)[number]];
 const result = (rating: Result['rating'], score: number): Result => ({ rating, score, delivered: 1, targets: 2, share: 0.5, allWreaths: false });
@@ -36,10 +37,15 @@ it('opens sleighs with stars, and the last ones with crowns, wreaths and windows
   expect(SLEIGHS.filter((sleigh) => isUnlocked(progress, sleigh)).map(({ id }) => id)).toEqual(['classic']);
   expect(currentSleigh(progress, 'gold').id).toBe('classic');
   for (const night of NIGHTS) record(progress, night, result(3, 1));
-  expect(SLEIGHS.filter((sleigh) => !isUnlocked(progress, sleigh)).map(({ id }) => id)).toEqual(['storm', 'comet', 'forest', 'candlelight', 'advent']);
+  expect(SLEIGHS.filter((sleigh) => !isUnlocked(progress, sleigh)).map(({ id }) => id)).toEqual(['storm', 'comet', 'slipstream', 'northwind', 'forest', 'candlelight', 'advent']);
   const before = structuredClone(progress);
   for (const night of NIGHTS) record(progress, night, { ...result(3, 0), allWreaths: true }, 'daring');
   expect(newSleighs(before, progress).map(({ id }) => id)).toEqual(['storm', 'comet', 'forest']);
+  // The first two of every night bring twenty, all three bring thirty.
+  for (const night of NIGHTS) record(progress, night, result(3, opponentsOf(night.id)[1]!.points + 5));
+  expect(totalBeaten(progress)).toBe(20);
+  expect(needOf(progress, SLEIGHS.find(({ id }) => id === 'northwind')!)).toBe('10 more beaten opponents will bring it.');
+  for (const night of NIGHTS) record(progress, night, result(3, 99_999));
   expect(SLEIGHS.every((sleigh) => isUnlocked(progress, sleigh, 24))).toBe(true);
   expect(newSleighs(progress, progress, 6, 23).map(({ id }) => id)).toEqual(['candlelight']);
   expect(currentSleigh(progress, 'advent', 23).id).toBe('classic');
@@ -160,7 +166,8 @@ it('tells about everything great that is complete, one after another and once', 
   expect(triumphOf(all(), ['stars'])).toBeNull();
   expect(triumphOf(all({ crown: true, wishes: [0, 1, 2] }), ['stars'])).toBe('crowns');
   expect(triumphOf(all({ crown: true, wishes: [0, 1, 2] }), ['stars', 'crowns'])).toBe('wishes');
-  const full = all({ crown: true, wishes: [0, 1, 2], wreaths: true });
+  expect(triumphOf(all({ classic: 99_999 }), ['stars'])).toBe('rivals');
+  const full = all({ classic: 99_999, crown: true, wishes: [0, 1, 2], wreaths: true });
   expect(triumphOf(full, ['stars'])).toBe('everything');
   // Whoever has heard of everything does not hear of its parts.
   expect(triumphOf(full, ['everything'])).toBeNull();

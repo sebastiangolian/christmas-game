@@ -32,7 +32,7 @@ test('a night can be flown from the title to the result', async ({ page }) => {
   await expect(page.getByText('Whispering Pines is open now.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next night' })).toBeFocused();
   await page.getByRole('button', { name: 'Journey' }).click();
-  await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText('A quiet village');
+  await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText('Nobody is better than you here.');
   await expect(page.getByRole('button', { name: /Crystal Peaks/ })).toHaveCount(0);
   await page.getByRole('button', { name: /Whispering Pines/ }).click();
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.night.name)).toBe('Whispering Pines');
@@ -1305,7 +1305,7 @@ test('after the last night the map leads to the closest star', async ({ page }) 
     }
   });
   const result = page.getByRole('dialog', { name: 'Happy New Year!' });
-  await expect(result).toContainText('Frozen Harbour is only 2 presents away from another star.');
+  await expect(result.getByRole('button', { name: 'Frozen Harbour: 2 more for a star' })).toBeVisible();
   await expect(result).toContainText(/\d+ chimneys got no throw/);
   await page.getByRole('button', { name: 'Journey' }).click();
   const card = page.getByRole('button', { name: /Frozen Harbour/ });

@@ -4,7 +4,7 @@ import { NIGHTS } from '../../game/nights';
 import { SLEIGHS } from '../../game/sleighs';
 import { TEAMS } from '../../game/teams';
 import { WISH_COUNT } from '../../game/wishes';
-import { collected, currentSleigh, currentTeam, hasTeam, isUnlocked, stillOpen, suggested, totalCrowns, totalStars, totalWishes, totalWreaths, type Progress, type Triumph } from '../../progress';
+import { collected, currentSleigh, currentTeam, hasTeam, isUnlocked, stillOpen, suggested, totalBeaten, totalCrowns, totalStars, totalWishes, totalWreaths, type Progress, type Triumph } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
 import type { Action } from '../menus';
@@ -24,7 +24,7 @@ export const workshop = ({ nights: progress, sleigh, windows }: Saved): string =
     const swatch = `<i class="swatch" style="--body:${look.body};--dark:${look.dark};--trim:${look.trim};--dust:${look.dust}"></i>`;
     return open
       ? `<li><button type="button" class="sleigh" data-action="sleigh" data-id="${look.id}" aria-pressed="${look === current}" ${look === current ? 'data-focus' : ''}>${swatch}<span>${look.name}</span></button></li>`
-      : `<li><button type="button" class="sleigh is-locked" data-action="sleigh" data-id="${look.id}">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${totalWreaths(progress)}/${look.wreaths} nights` : look.crowns ? `${icons.crown}${totalCrowns(progress)}/${look.crowns} crowns` : look.windows ? `${icons.calendar}${count}/${look.windows} windows` : `${icons.star}${totalStars(progress)}/${look.stars} stars`}</small></span></button></li>`;
+      : `<li><button type="button" class="sleigh is-locked" data-action="sleigh" data-id="${look.id}">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${totalWreaths(progress)}/${look.wreaths} nights` : look.crowns ? `${icons.crown}${totalCrowns(progress)}/${look.crowns} crowns` : look.rivals ? `${icons.race}${totalBeaten(progress)}/${look.rivals} beaten` : look.windows ? `${icons.calendar}${count}/${look.windows} windows` : `${icons.star}${totalStars(progress)}/${look.stars} stars`}</small></span></button></li>`;
   });
   return `
     <section class="panel" aria-labelledby="panel-title">
@@ -59,7 +59,7 @@ export const stable = ({ nights: progress, team }: Saved): string => {
     </section>`;
 };
 
-const TALLY = [['stars', 'star', 'Stars', 'Stars'], ['wishes', 'letter', 'Letters', 'Letters'], ['wreaths', 'wreath', 'Wreaths', 'Nights with every wreath'], ['crowns', 'crown', 'Crowns', 'Crowns']] as const;
+const TALLY = [['stars', 'star', 'Stars', 'Stars'], ['wishes', 'letter', 'Letters', 'Letters'], ['wreaths', 'wreath', 'Wreaths', 'Nights with every wreath'], ['crowns', 'crown', 'Crowns', 'Crowns'], ['rivals', 'race', 'Races', 'Opponents beaten']] as const;
 
 /** How much of everything the player has. */
 const tallies = (progress: Progress, named = false): string => {
@@ -70,8 +70,9 @@ const tallies = (progress: Progress, named = false): string => {
 const WORDS: Record<Triumph, { title: string; text: string }> = {
   stars: { title: 'Every star is yours!', text: 'Ten nights, and behind every window somebody is unwrapping a present. Thank you, from Santa and the whole team!' },
   crowns: { title: 'Ten crowns!', text: 'Nobody has ever flown like this. Even the Snow Giant takes off his hat.' },
+  rivals: { title: 'You have beaten them all!', text: 'Elf Pim, Mrs. Claus and even the North Wind wait at the finish and clap. On every night of the journey you were faster at every chimney.' },
   wishes: { title: 'No letter is left!', text: 'Thirty children have asked, and thirty wishes have come true. Santa puts his feet up.' },
-  everything: { title: 'You have done it all!', text: 'Every star, every letter, every wreath, every crown. The sleigh is yours whenever you want it: there is a new flight every day, and a night without an end.' },
+  everything: { title: 'You have done it all!', text: 'Every star, every letter, every wreath, every crown, and nobody left to beat. The sleigh is yours whenever you want it: there is a new flight every day, and a night without an end.' },
 };
 
 /** The end of the journey, or of a large part of it, beside the player's own tree. */
