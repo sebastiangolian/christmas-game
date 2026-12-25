@@ -69,7 +69,9 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .tally-star { color: var(--gold); }
 .tally-star b { color: var(--ink); }
 .round { width: 2.8rem; min-height: 2.8rem; padding: 0; background: var(--glass); }
-.lead-by { font-size: 1.05rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; min-height: 1.4em; }
+/* Long names stay out of the way of the button for a pause. */
+.hud-left { min-width: 0; }
+.lead-by { width: max-content; max-width: calc(100vw - 2.4rem); overflow: hidden; text-overflow: ellipsis; padding: 0.1em 0.2em; margin: -0.1em -0.2em; font-size: 1.05rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; min-height: 1.4em; }
 .lead-by .is-ahead { color: var(--pine); }
 .lead-by .is-behind { color: #ffc2a8; }
 .lead-by:empty { display: none; }
@@ -107,6 +109,7 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .float { position: absolute; translate: -50% -50%; font-weight: 800; font-size: 1.25rem; white-space: nowrap; animation: float 0.95s ease-out forwards; }
 .float-perfect { color: var(--gold); font-size: 1.5rem; }
 .float-count { color: #fff3c4; font-family: var(--display); font-size: clamp(3rem, 9vw, 6rem); animation-duration: 1.2s; }
+.float-midnight { color: #fff3c4; font-family: var(--display); font-size: min(6rem, 8.6vw); animation-duration: 3s; }
 .float-bad { color: #e4ebff; font-size: 1.25rem; animation-duration: 1.4s; }
 @keyframes float {
   0% { opacity: 0; transform: scale(0.5); }
@@ -148,6 +151,7 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .title .lead { margin: 0 0 0.6rem; font-size: 1.2rem; max-width: 32rem; text-wrap: balance; text-shadow: 0 1px 8px rgb(5 10 35 / 0.9); }
 .title [data-action='gather'] { background: var(--glass); }
 .title .main-button { font-size: 1.3rem; padding-inline: 1.9em; }
+.notice { max-width: 34rem; margin: 0.4rem 0 0; padding: 0.6rem 1.2rem; border-radius: 1.2rem; background: var(--glass); border: 1px solid var(--gold); }
 .no-graphics { min-height: 100dvh; align-content: center; padding: 2rem; }
 
 .panel { width: min(32rem, 100%); background: linear-gradient(rgb(28 44 98 / 0.94), rgb(13 22 58 / 0.96)); border: 1.5px solid var(--edge); border-radius: 1.6rem; padding: 1.7rem 1.8rem; text-align: center; box-shadow: 0 1.5rem 4rem rgb(3 6 24 / 0.6); }
@@ -198,6 +202,7 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .menus[data-open='postcard'] header { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.8rem; }
 .menus[data-open='postcard'] h2 { font-size: 2rem; margin: 0; }
 .card-picture { display: block; width: auto; max-width: 100%; max-height: 56dvh; aspect-ratio: 1500 / 1060; margin: 0 auto; border-radius: 0.4rem; box-shadow: 0 0.6rem 1.8rem rgb(3 6 24 / 0.6); rotate: -0.6deg; }
+@media (max-height: 800px) { .card-picture { max-height: 46dvh; } }
 .card-choices { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7rem; margin-top: 1rem; }
 .card-choices label { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; }
 .card-choices input { font: inherit; color: var(--ink); width: 13rem; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 99px; border: 1.5px solid var(--edge); background: rgb(6 12 38 / 0.6); user-select: text; -webkit-user-select: text; }
@@ -233,6 +238,12 @@ button:disabled { opacity: 0.35; cursor: default; }
 .podium b { width: 100%; display: grid; place-items: start center; padding-top: 0.35rem; font-size: 1.6rem; border-radius: 0.6rem 0.6rem 0 0; background: linear-gradient(#6d84c9, #33457f); height: 3rem; }
 .podium [data-place='1'] b { height: 6rem; background: linear-gradient(#ffd45c, #b9791c); color: #3a2205; }
 .podium [data-place='2'] b { height: 4.4rem; background: linear-gradient(#e6edff, #8093c4); color: #1b2750; }
+
+/* The way on never is below the edge. */
+.gather > .buttons { position: sticky; bottom: calc(-1 * var(--edge-bottom)); margin: 0.6rem -1.8rem -1.7rem; padding: 0.8rem 1rem 1.2rem; background: linear-gradient(transparent, rgb(13 22 58 / 0.97) 24%); border-radius: 0 0 1.6rem 1.6rem; }
+@media (max-width: 640px) { .gather > .buttons { margin: 0.6rem -1rem -1.3rem; } }
+@media (max-height: 480px) { .gather > .buttons { margin: 0.6rem -1.2rem -0.9rem; } }
+.gather .resume { margin: 0.8rem 0; }
 
 /* A challenge from a friend */
 .link { color: var(--dim); font-size: 0.95rem; }

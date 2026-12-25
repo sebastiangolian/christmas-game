@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Game } from '../src/app';
+import { sealed } from '../src/game/challenge';
 
 declare global {
   interface Window {
@@ -475,7 +476,7 @@ test('a flight can be sent as a challenge, and the friend races it', async ({ pa
   await page.getByRole('textbox', { name: 'From' }).fill('Maja <3');
   await page.getByRole('button', { name: 'Send a challenge' }).click();
   const link = await page.getByRole('textbox', { name: 'Link to the challenge' }).inputValue();
-  expect(link).toContain('#race=1.hollow.');
+  expect(link).toContain('#race=2.hollow.');
 
   const friend = await (await browser.newContext()).newPage();
   await friend.goto(link.replace('/#', '/?test&quality=minimal#'));
@@ -494,7 +495,7 @@ test('a flight can be sent as a challenge, and the friend races it', async ({ pa
 });
 
 test('a challenge over a locked night is only for fun', async ({ page }) => {
-  await page.goto('/?test&quality=minimal#race=1.city.0.bears.AAAABBBB..go');
+  await page.goto(`/?test&quality=minimal#${sealed('2.city.0.bears.AAAABBBB.')}`);
   await expect(page.getByRole('dialog', { name: 'A friend challenges you!' })).toBeVisible();
   await page.getByRole('button', { name: 'Take off' }).click();
   await page.keyboard.press('Escape');
@@ -550,6 +551,7 @@ test('a family plays together on one computer', async ({ page }) => {
 });
 
 test("New Year's Eve counts down to midnight", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/?test&quality=minimal');
   await page.evaluate(() => {
     window.sleigh.auto = true;
@@ -558,25 +560,27 @@ test("New Year's Eve counts down to midnight", async ({ page }) => {
     while (flight.finish - flight.s > flight.speed * 5) window.sleigh.skip(0.1);
   });
   await expect(page.locator('.float-count', { hasText: /^[1-5]$/ }).first()).toBeVisible();
-  await expect(page.locator('.float-count', { hasText: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator('.float-midnight', { hasText: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
+  // The words fit on the smallest phone, also at the moment when they are largest.
+  expect(await page.locator('.float-midnight').evaluate((item) => (item as HTMLElement).offsetWidth)).toBeLessThan(320 / 1.12);
   await expect(page.getByRole('heading', { name: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
 });
 
 test('a link opened in the middle of a flight waits until the player leaves', async ({ page }) => {
   await page.goto('/?test&quality=minimal');
-  await page.evaluate(() => {
+  await page.evaluate((hash) => {
     window.sleigh.auto = true;
     window.sleigh.start('hollow');
     window.sleigh.skip(5);
-    location.hash = '#race=1.city.0.bears.AAAABBBB.Ola.go';
-  });
+    location.hash = hash;
+  }, sealed('2.city.0.bears.AAAABBBB.Ola'));
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   await page.getByRole('button', { name: 'Resume' }).click();
   await page.evaluate(() => {
     while (window.sleigh.state === 'flying') window.sleigh.skip(1);
   });
   // Another one comes while the tree lights up: the night is saved first.
-  await page.evaluate(() => (location.hash = '#race=1.pines.0.bears.AAAABBBB.Maja.go'));
+  await page.evaluate((hash) => (location.hash = hash), sealed('2.pines.0.bears.AAAABBBB.Maja'));
   await expect(page.getByRole('dialog', { name: 'Maja challenges you!' })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights.hollow.rating)).toBe(3);
   await page.getByRole('button', { name: 'Not now' }).click();
@@ -587,7 +591,7 @@ test('a link opened in the middle of a flight waits until the player leaves', as
 test("a friend's flight of today that ends after midnight still counts for today", async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-25T23:59:00') });
   await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"daily":{"day":"2026-12-24","score":5,"rating":1,"streak":4}}'));
-  await page.goto('/?test&quality=minimal#race=1.2026-12-25.0.bears.AAAABBBB.Ola.go');
+  await page.goto(`/?test&quality=minimal#${sealed('2.2026-12-25.0.bears.AAAABBBB.Ola')}`);
   await page.clock.runFor(200);
   await page.getByRole('button', { name: 'Take off' }).click();
   await page.clock.setSystemTime(new Date('2026-12-26T00:01:00'));
@@ -597,4 +601,43 @@ test("a friend's flight of today that ends after midnight still counts for today
   });
   await expect(page.getByText('5 days in a row!')).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).daily)).toMatchObject({ day: '2026-12-25', streak: 5 });
+});
+
+test('a damaged challenge says so', async ({ page }) => {
+  await page.goto('/?test&quality=minimal#race=2.city.0.bears.AAAABB');
+  await expect(page.getByRole('alert')).toContainText('This challenge is damaged');
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+});
+
+test('an evening together survives a reload and ends on the podium when somebody has to go to bed', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Ola');
+  await page.getByRole('textbox', { name: 'Name of player 2' }).fill('Tata');
+  await page.getByRole('button', { name: /Courses to fly: 1/ }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const turn = async (player: string) => {
+    await page.getByRole('button', { name: `${player} is ready` }).click();
+    await page.evaluate(() => {
+      window.sleigh.auto = true;
+      for (let i = 0; i < 200 && window.sleigh.state !== 'turn'; i++) window.sleigh.skip(1);
+    });
+  };
+  await turn('Ola');
+  await page.reload();
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: "Go on: it is Tata's turn" }).click();
+  await expect(page.getByRole('heading', { name: /^Ola: .* points$/ })).toBeVisible();
+  await turn('Tata');
+  // Those points were won on the first course.
+  await expect(page.getByText(/^Course 1 of 2/)).toBeVisible();
+  await expect(page.getByText(/The next course is/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ola is ready' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'End the game' }).click();
+  await expect(page.getByRole('heading', { name: / wins?!$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
 });

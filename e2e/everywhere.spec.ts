@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { sealed } from '../src/game/challenge';
 import { devices, expect, test, type Page } from '@playwright/test';
 
 const SAVED = '{"nights":{"hollow":{"rating":3,"score":900},"pines":{"rating":3,"score":900}},"distance":1200}';
@@ -47,7 +48,7 @@ test('no accessibility problems on any panel', async ({ page }) => {
 
 test('a challenge has no accessibility problems and fits on the smallest phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(`/?test&quality=minimal#race=1.harbour.1.bears.AAAABBBB.${'W'.repeat(28)}.go`);
+  await page.goto(`/?test&quality=minimal#${sealed(`2.harbour.1.bears.AAAABBBB.${'W'.repeat(28)}`)}`);
   await expect(page.getByRole('button', { name: 'Take off' })).toBeFocused();
   expect(await problems(page)).toEqual([]);
   expect(await page.evaluate(() => [...document.querySelectorAll('.menus *')].filter((item) => item.getBoundingClientRect().right > window.innerWidth).length)).toBe(0);
@@ -297,3 +298,17 @@ for (const [name, viewport] of [
     });
   });
 }
+
+test('a long name beside the score never moves the button for a pause', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/?test&quality=minimal#${sealed(`2.hollow.1.bears.AAAABBBB.${'W'.repeat(28)}`)}`);
+  await page.getByRole('button', { name: 'Take off' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(12);
+  });
+  await expect(page.locator('.lead-by')).toContainText('WWW');
+  const box = (await page.getByRole('button', { name: 'Pause' }).boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  expect((await page.locator('.lead-by').boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height - 2);
+});

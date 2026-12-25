@@ -70,3 +70,25 @@ it('remembers who played', () => {
   storage.value = '{"players":[{"name":"Ola"}]}';
   expect(load(storage).players).toEqual([]);
 });
+
+it('goes on after a break, and forgets an evening that makes no sense', () => {
+  const party = new Party(players, partyNights(NIGHTS, 2, 5));
+  expect(Party.read(party.toSaved())).toBeNull();
+  party.land(points(300));
+  party.land(points(500));
+  const again = Party.read(JSON.parse(JSON.stringify(party.toSaved())))!;
+  expect(again).toMatchObject({ turn: 2, round: 0 });
+  expect(again.nights).toEqual(party.nights);
+  expect(again.standings).toEqual(party.standings);
+  const good = party.toSaved();
+  for (const bad of [null, 7, {}, { ...good, players: [] }, { ...good, courses: [['moon', 3]] }, { ...good, courses: [['city', 'x']] }, { ...good, points: ['a'] }, { ...good, points: Array(6).fill(1) }]) expect(Party.read(bad)).toBeNull();
+});
+
+it('only those who have flown are on the podium of an evening that ends early', () => {
+  const party = new Party(players, partyNights(NIGHTS, 1, 5));
+  party.land(points(0));
+  party.land(points(0));
+  party.stop();
+  expect(party.over).toBe(true);
+  expect(party.standings.map(({ player }) => player)).toEqual([0, 1]);
+});
