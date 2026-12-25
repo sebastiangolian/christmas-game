@@ -1,3 +1,4 @@
+import { adviceFor } from './game/advice';
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
 import { nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
@@ -20,7 +21,7 @@ import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { rumble } from './pads';
 import { granted, isLost, isSure, progressOf, wishesOf } from './game/wishes';
-import { currentSleigh, currentTeam, hasTeam, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newTeams, grant, record, suggested, totalStars, type Progress } from './progress';
+import { currentSleigh, currentTeam, hasTeam, isComplete, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newTeams, grant, record, suggested, totalStars, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
 import { Hud } from './ui/hud';
@@ -618,6 +619,10 @@ export class Game {
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
     const { newBest, news } = this.counts ? keep(this.saved, { night, day: this.day, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
+    const near = this.counts && this.level !== 'daring' && NIGHTS.includes(night) && isComplete(this.saved.nights) ? suggested(this.saved.nights, this.level, night.id) : night.id;
+    const missing = near !== night.id && this.saved.nights[near]?.missing;
+    // After the last night nothing else says where to go.
+    if (missing) news.push(`${NIGHTS.find(({ id }) => id === near)!.name} is only ${missing} ${missing === 1 ? 'present' : 'presents'} away from another star.`);
     const round = milestone(this.saved.logbook);
     if (round) {
       news.push(`${round.toLocaleString('en-US')} presents are in your logbook!`);
@@ -635,6 +640,7 @@ export class Game {
         progress: wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
+      advice: result.rating === 3 || race ? null : adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow),
       newBest, news, distance, record: this.record, race, daring: this.level === 'daring', postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !this.saved.nights[night.id]?.rating,
     });

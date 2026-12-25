@@ -18,6 +18,8 @@ export interface ResultDetails {
   newBest: boolean;
   /** What this flight has opened: nights and sleighs. */
   news: string[];
+  /** One thing to do better next time. */
+  advice: string | null;
   /** Metres of an endless flight, and whether nobody has flown further. */
   distance: number | null;
   /** The longest endless flight before this one, or 0. */
@@ -98,7 +100,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
     : details.lost
     ? `You lost your last heart after ${percent}% of the presents.`
     : next
-      ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for the next star.`
+      ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for ${details.daring && result.rating === 2 ? 'the crown' : details.daring ? `the next star, ${Math.ceil(RATING_STEPS[2] * result.targets) - result.delivered} for the crown` : 'the next star'}.`
       : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;
   // After a lost flight most people want to try the same night again.
   const goOn = details.canGoOn && !details.lost;
@@ -110,6 +112,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       <h2 id="panel-title">${headline}</h2>
       ${endless ? '' : rating(result.rating)}
       <p>${message}</p>
+      ${details.advice && details.news.length < 3 ? `<p class="advice">${details.advice}</p>` : ''}
       ${details.offerGentle ? '<p>A gentle flight has five hearts, and Santa throws by himself.</p>' : ''}
       ${newsLines(details.news.length ? details.news : details.newBest ? [details.distance === null ? 'A new best score!' : 'Your longest flight so far!'] : [])}
       <dl class="numbers">

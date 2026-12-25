@@ -1,7 +1,7 @@
 import type { Level } from './game/flight';
 import { NIGHTS, type Night } from './game/nights';
 import { sleighById, SLEIGHS, type SleighLook } from './game/sleighs';
-import type { Result } from './game/rating';
+import { RATING_STEPS, type Result } from './game/rating';
 import { TEAMS, teamById, type Team } from './game/teams';
 
 export interface NightRecord {
@@ -13,6 +13,9 @@ export interface NightRecord {
   crown?: boolean;
   /** Best score of a daring flight, which has a course of its own. */
   daring?: number;
+  /** Presents that the best flight so far would have needed for the next star, and a daring one for the crown. */
+  missing?: number;
+  missingCrown?: number;
   /** Numbers of the wishes that have come true, on any flight. */
   wishes?: number[];
 }
@@ -36,17 +39,31 @@ export const nextNight = (progress: Progress): Night =>
   NIGHTS.find((night) => isOpen(progress, night) && !progress[night.id]?.rating) ?? NIGHTS[NIGHTS.length - 1]!;
 
 /**
- * What the map offers first: the way on, or, when every night has a star, the flight before this moment.
+ * What the map offers first: the way on, or, when every night has a star, the night that needs the fewest presents for another one.
  * On daring flights the way on leads to the crowns that are missing.
  */
 export const suggested = (progress: Progress, level: Level, last: string | null): string => {
   const way = nextNight(progress);
   if (!progress[way.id]?.rating) return way.id;
-  const missing = (night: Night): boolean => (level === 'daring' ? !progress[night.id]?.crown : (progress[night.id]?.rating ?? 0) < 3);
-  const before = NIGHTS.find(({ id }) => id === last);
-  if (last && (!before || missing(before))) return last;
-  return (NIGHTS.slice(before ? NIGHTS.indexOf(before) : 0).find(missing) ?? NIGHTS.find(missing) ?? before ?? way).id;
+  // Another flight of today or without an end.
+  if (last && !NIGHTS.some(({ id }) => id === last)) return last;
+  // Whoever has just flown over a night has seen enough of it for the moment, unless it is much closer than the others.
+  const distance = ({ id }: Night): number => (missingFor(progress[id], level) ?? UNKNOWN) + (id === last ? 3 : 0);
+  const open = NIGHTS.filter(({ id }) => (level === 'daring' ? !progress[id]?.crown : (progress[id]?.rating ?? 0) < 3));
+  return open.length ? open.reduce((best, night) => (distance(night) < distance(best) ? night : best)).id : (last ?? way.id);
 };
+
+/** Older journeys do not know how close a flight was. */
+const UNKNOWN = 6;
+
+/** Presents missing for the next star or for the crown, if that is known. */
+export const missingFor = (record: NightRecord | undefined, level: Level): number | undefined => (level === 'daring' ? record?.missingCrown : record?.missing);
+
+/** Every night has a star: from now on the journey goes where the player wants. */
+export const isComplete = (progress: Progress): boolean => NIGHTS.every(({ id }) => progress[id]?.rating);
+
+/** The fewest presents that were ever missing for a step. */
+const fewest = (a: number | undefined, b: number | undefined): number | undefined => (a === undefined ? b : b === undefined ? a : Math.min(a, b));
 
 export const totalStars = (progress: Progress): number =>
   NIGHTS.reduce((sum, night) => sum + (progress[night.id]?.rating ?? 0), 0);
@@ -56,12 +73,20 @@ export const record = (progress: Progress, night: Night, result: Result, daring 
   const before: NightRecord = progress[night.id] ?? { rating: 0, score: 0 };
   const next = nightAfter(night);
   const wasOpen = next ? isOpen(progress, next) : true;
+  const rating = Math.max(before.rating, result.rating) as NightRecord['rating'];
+  const crown = before.crown || (daring && result.rating === 3);
+  const need = (step: number): number => Math.max(1, Math.ceil(step * result.targets) - result.delivered);
+  // A daring course has other chimneys, so it says nothing about the usual one.
+  const missing = rating === 3 ? undefined : fewest(rating === before.rating ? before.missing : undefined, daring ? undefined : need(RATING_STEPS[rating]!));
+  const missingCrown = crown ? undefined : fewest(before.missingCrown, daring ? need(RATING_STEPS[2]) : undefined);
   progress[night.id] = {
-    rating: Math.max(before.rating, result.rating) as NightRecord['rating'],
+    rating,
+    ...(missing ? { missing } : {}),
+    ...(missingCrown ? { missingCrown } : {}),
     score: daring ? before.score : Math.max(before.score, result.score),
     ...(daring || before.daring ? { daring: Math.max(before.daring ?? 0, daring ? result.score : 0) } : {}),
     ...(before.wreaths || result.allWreaths ? { wreaths: true } : {}),
-    ...(before.crown || (daring && result.rating === 3) ? { crown: true } : {}),
+    ...(crown ? { crown: true } : {}),
     ...(before.wishes ? { wishes: before.wishes } : {}),
   };
   return {
@@ -77,8 +102,13 @@ export const bestOf = (a: Progress, b: Progress): Progress => {
     const [one, two] = [a[id], b[id]].map((night): NightRecord => night ?? { rating: 0, score: 0 }) as [NightRecord, NightRecord];
     const daring = Math.max(one.daring ?? 0, two.daring ?? 0);
     const wishes = [...new Set([...(one.wishes ?? []), ...(two.wishes ?? [])])].sort();
+    const rating = Math.max(one.rating, two.rating) as NightRecord['rating'];
+    const missing = fewest(one.rating === rating ? one.missing : undefined, two.rating === rating ? two.missing : undefined);
+    const missingCrown = one.crown || two.crown ? undefined : fewest(one.missingCrown, two.missingCrown);
     best[id] = {
-      rating: Math.max(one.rating, two.rating) as NightRecord['rating'],
+      rating,
+      ...(missing ? { missing } : {}),
+      ...(missingCrown ? { missingCrown } : {}),
       score: Math.max(one.score, two.score),
       ...(daring ? { daring } : {}),
       ...(one.wreaths || two.wreaths ? { wreaths: true } : {}),

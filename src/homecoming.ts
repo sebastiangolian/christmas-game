@@ -48,6 +48,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
       ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
       ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
       ...(best.opened ? [`${best.opened.name} is open now.`] : []),
+      ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
       ...(now[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
       ...namesOf('New on your tree', newKeepsakes(before, now).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
       ...(result.allWreaths && !endless && !daily && !before[night.id]?.wreaths ? ['Every wreath of this night is yours!'] : []),

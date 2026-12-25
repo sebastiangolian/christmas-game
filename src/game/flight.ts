@@ -1,3 +1,4 @@
+import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target, type Wreath } from './course';
 import { Express, EXPRESS_X } from './express';
@@ -22,6 +23,8 @@ const SAFE_TIME = 1.8;
 const COMET_TIME = 4.5;
 const MAGNET_TIME = 9;
 const BODY = 1.1;
+/** No throw for this many metres before a chimney: nobody tried to reach it. */
+const UNTRIED = 48;
 const SNOWBALL_GRAVITY = 9;
 /** How far from the middle of a wreath the sleigh still flies through. */
 export const WREATH_REACH = 3.1;
@@ -171,6 +174,9 @@ export class Flight {
   wreathStreak = 0;
   bestWreaths = 0;
   hits = 0;
+  readonly mishaps = noMishaps();
+  /** Where the last present left the sleigh. */
+  private lastThrow = -Infinity;
   safe = 0;
   comet = 0;
   magnet = 0;
@@ -399,6 +405,7 @@ export class Flight {
     if (aim.wagon !== null) this.express!.promised.add(aim.wagon);
     this.presents.push(present);
     this.events.push({ type: 'throw', present });
+    this.lastThrow = this.s;
   }
 
   private faultOf({ x, s, target, giant, wagon }: Aim): Fault | null {
@@ -448,6 +455,7 @@ export class Flight {
         else if (present.target) this.deliver(present.target, present.perfect);
         else {
           this.breakCombo();
+          if (present.fault) this.mishaps.faults[present.fault] = (this.mishaps.faults[present.fault] ?? 0) + 1;
           this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s, fault: present.fault });
         }
       }
@@ -525,6 +533,7 @@ export class Flight {
       if (!this.promised.has(target.id)) {
         this.breakCombo();
         this.events.push({ type: 'passed', target });
+        if (this.s - this.lastThrow > UNTRIED) this.mishaps.skipped++;
       }
     }
   }
@@ -632,7 +641,7 @@ export class Flight {
       ball.s += ball.vs * dt;
       if (Math.hypot(ball.x - this.x, ball.y - this.y, ball.s - this.s) < BODY + 0.7) {
         this.snowballs.splice(i, 1);
-        this.hit(ball);
+        this.hit(ball, 'snowball');
       } else if (ball.y < 0 || ball.s < this.s - 15) {
         this.snowballs.splice(i, 1);
       }
@@ -659,7 +668,7 @@ export class Flight {
           this.events.push({ type: 'smashed', hazard });
         } else {
           this.closest.set(hazard.id, Infinity);
-          this.hit({ x: this.x, y: this.y, s: this.s });
+          this.hit({ x: this.x, y: this.y, s: this.s }, hazard.kind);
         }
       }
     }
@@ -693,9 +702,10 @@ export class Flight {
     this.events.push({ type: 'snowball', ball });
   }
 
-  private hit(at: { x: number; y: number; s: number }): void {
+  private hit(at: { x: number; y: number; s: number }, by: HazardKind | 'snowball'): void {
     if (this.safe > 0 || this.comet > 0 || this.phase !== 'flying') return;
     this.hits++;
+    this.mishaps.hits[by] = (this.mishaps.hits[by] ?? 0) + 1;
     this.hearts--;
     this.safe = SAFE_TIME;
     this.breakCombo();
