@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { CHUNK, Course } from '../src/game/course';
 import { CROWN } from '../src/game/crown';
 import type { FlightEvent } from '../src/game/events';
 import { Flight, type Controls } from '../src/game/flight';
@@ -23,6 +24,14 @@ it.each(WITH_STAR)('the last present of $name reaches the star and pays like a g
   expect(flight.phase).toBe('arrived');
   // A nice ending, but not what decides about a record.
   expect(event!.points).toBeLessThan(flight.score * 0.06);
+});
+
+it('nothing dangerous stands on the way to the star', () => {
+  for (const night of [...WITH_STAR, ...WITH_STAR.map(daringNight)]) for (const seed of [night.seed, 4, 9]) {
+    const course = new Course(night, seed);
+    const last = course.targetsUpTo(night.length).at(-1)!.s;
+    for (let i = Math.floor(last / CHUNK); i * CHUNK < night.length; i++) expect(course.chunk(i).hazards.filter(({ s }) => s > last), `${night.name} ${seed}`).toEqual([]);
+  }
 });
 
 it('the giant and endless nights have an ending of their own', () => {

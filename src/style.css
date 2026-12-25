@@ -134,6 +134,8 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 /* Between the left edge and the button for the thumb. */
 .hud[data-device='touch'] .hint { left: max(1rem, env(safe-area-inset-left)); right: 7.6rem; bottom: 2rem; translate: none; width: auto; max-width: none; border-radius: 1.4rem; padding: 0.6rem 1rem; }
 .hud.is-gentle[data-device='touch'] .hint { right: max(1rem, env(safe-area-inset-right)); }
+/* A tablet has room for the words in the middle. */
+@media (min-width: 900px) { .hud[data-device='touch'] .hint { left: 50%; right: auto; bottom: max(8%, 2rem); translate: -50%; width: max-content; max-width: 34rem; border-radius: 99px; padding: 0.6rem 1.3rem; } }
 .float { position: absolute; translate: -50% -50%; font-weight: 800; font-size: 1.25rem; white-space: nowrap; animation: float 0.95s ease-out forwards; }
 .float-perfect { color: var(--gold); font-size: 1.5rem; }
 /* Seldom and worth reading: it stays longer, and does not rise into the magnet or the comet above it. */
