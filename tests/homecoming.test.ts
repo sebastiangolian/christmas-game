@@ -91,6 +91,15 @@ it('measures Endless Night in metres', () => {
   expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 3100, phase: 'lost' } }).news).toEqual([]);
 });
 
+it('keeps a race against the dawn apart', () => {
+  const saved = start({ hollow: { rating: 3, score: 1 }, pines: { rating: 1, score: 1 } });
+  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 900, phase: 'lost' } }).news).toEqual(['On Daring, Endless Night is a race against the dawn.']);
+  const race = { night: ENDLESS, level: 'daring', rating: 0, record: 0 } as const;
+  expect(land(saved, { ...race, flight: { s: 2100, phase: 'lost' } }).news).toEqual(['From now on you are an Early Bird!']);
+  expect(land(saved, { ...race, record: 2100, flight: { s: 2300, phase: 'lost' } })).toMatchObject({ newBest: true, news: ['Your longest flight so far!'] });
+  expect(saved).toMatchObject({ distance: 900, dawn: 2300 });
+});
+
 it('opens Endless Night with the fourth star', () => {
   const saved = start({ hollow: { rating: 3, score: 1 } });
   expect(land(saved, { night: second, rating: 1 }).news).toContain('Endless Night is open now.');

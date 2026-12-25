@@ -288,6 +288,13 @@ export class Stage {
       if (this.giant.group.visible) this.giant.update(this.friend, flight.s, { x: GIANT_PLACE.x, z: -flight.finish - TREE_AHEAD + GIANT_PLACE.z }, time, dt);
       return;
     }
+    if (flight.dawn) {
+      // The sky tells how much of the night is left.
+      this.dawn = damp(this.dawn, 0.9 * smoothstep(20, 0, flight.dawn.left), 2, dt);
+      this.sky.storm = land.storm * (1 - this.dawn);
+      this.sky.dawn = this.dawn;
+      this.setWeather(land);
+    }
     if (!giant || !this.giant) return;
     this.giant.group.visible = true;
     this.giant.update(giant, flight.s, { x: GIANT_PLACE.x, z: -flight.finish - TREE_AHEAD + GIANT_PLACE.z }, time, dt);

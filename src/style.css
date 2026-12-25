@@ -59,6 +59,11 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .hearts svg { width: 1.7rem; height: 1.7rem; }
 .hearts .empty { color: rgb(16 22 64 / 0.5); }
 .hearts .empty svg { stroke: rgb(255 255 255 / 0.7); stroke-width: 1.6; }
+.until-dawn { display: flex; align-items: center; gap: 0.5rem; color: var(--ink); }
+.until-dawn b { font-size: 1.6rem; line-height: 1; min-width: 2ch; font-variant-numeric: tabular-nums; -webkit-text-stroke: 0.2em rgb(16 14 52 / 0.72); paint-order: stroke fill; stroke-linejoin: round; }
+.until-dawn i { width: clamp(4rem, 12vw, 8rem); height: 0.55rem; border-radius: 9px; background: rgb(8 16 48 / 0.55); border: 1px solid var(--edge); }
+.until-dawn u { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff9a4c, var(--gold)); transition: width 0.3s; }
+.until-dawn.is-soon b { color: #ff9c8a; }
 .score b { font-size: 2.1rem; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .hud-middle { padding-top: 0.6rem; text-align: center; }
 .route { position: relative; height: 0.5rem; border-radius: 9px; background: rgb(8 16 48 / 0.55); border: 1px solid var(--edge); margin-right: 1.8rem; }

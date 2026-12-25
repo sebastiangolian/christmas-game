@@ -4,7 +4,7 @@ import type { Flight } from './game/flight';
 import type { Level } from './game/rules';
 import { keepsakeName, newKeepsakes } from './game/keepsakes';
 import { courseId, daringCourse, ENDLESS, NIGHTS, type Night } from './game/nights';
-import { rankOf } from './game/ranks';
+import { called, rankOf } from './game/ranks';
 import type { Result } from './game/rating';
 import { nextOpponent, opponentsOf } from './game/rivals';
 import { Trace } from './game/trace';
@@ -37,6 +37,9 @@ export const courseOf = (night: Night, day: string, level: Level): string =>
 const listOf = (items: readonly { name: string }[]): string => items.map(({ name }) => name).join(', ').replace(/, ([^,]*)$/, ' and $1');
 const namesOf = (what: string, items: readonly { name: string }[]): string[] => (items.length ? [`${what}: ${listOf(items)}.`] : []);
 
+/** Where the longest endless flight is kept: a race against the dawn has a record of its own. */
+export const longestKey = (level: Level): 'distance' | 'dawn' => (level === 'daring' ? 'dawn' : 'distance');
+
 /** Writes a flight of the journey down and tells what is new because of it. */
 export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: string[]; behind: string | null } => {
   const { night, level, flight, result, before } = landing;
@@ -46,21 +49,24 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   const daily = night.id === 'daily' ? keepDaily(saved, landing) : null;
   const best = daily ? { newBest: daily.newBest, opened: null } : record(saved.nights, night, result, level);
   const distance = endless ? Math.floor(flight.s) : 0;
-  saved.distance = Math.max(saved.distance, distance);
+  const race = endless && level === 'daring';
+  const longest = longestKey(level);
+  saved[longest] = Math.max(saved[longest], distance);
   keepTrace(saved, landing);
   const now = saved.nights;
-  const rank = endless ? rankOf(distance) : null;
+  const rank = endless ? rankOf(distance, race) : null;
   const newBest = endless ? landing.record > 0 && distance > landing.record : best.newBest;
-  const race = level === 'classic' && !daily ? raceOf(night.id, before[night.id], now[night.id], result.score) : null;
+  const duel = level === 'classic' && !daily ? raceOf(night.id, before[night.id], now[night.id], result.score) : null;
   const news = [
-    ...(rank && rank.metres > landing.record ? [`From now on you are a ${rank.name}!`] : []),
+    ...(rank && rank.metres > landing.record ? [`From now on you are ${called(rank)}!`] : []),
+    ...(endless && level === 'classic' && !landing.record && !saved.dawn ? ['On Daring, Endless Night is a race against the dawn.'] : []),
     ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
     ...(daily?.broken ? [`A new row of days begins. Your longest one: ${daily.broken}.`] : []),
     ...(daily && flight.phase === 'lost' ? [`Only a flight that reaches the tree ${landing.late ? 'opens its window' : 'counts for the day'}.`] : []),
     ...(daily?.month ? [`Every window of ${daily.month} is open!`] : daily?.opened && landing.late ? ['Another window of your calendar is open.'] : []),
     ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
     ...(best.opened ? [`${best.opened.name} is open now.`] : []),
-    ...(race?.won ? [race.text] : []),
+    ...(duel?.won ? [duel.text] : []),
     ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
     ...(now[night.id]?.crown && !before[night.id]?.crown ? [`Crown ${totalCrowns(now)} of ${NIGHTS.length}! It adds a golden ring to your tree.`] : []),
     ...namesOf('New on your tree', newKeepsakes(before, now).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
@@ -70,9 +76,9 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...namesOf('New in the workshop', newSleighs(before, now, windows, openCount(saved.windows))),
   ];
   // After the first star of a night, unless there is a lot to read already.
-  if (level === 'classic' && !race && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(night.id, now[night.id]!.classic)].filter(Boolean));
+  if (level === 'classic' && !duel && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(night.id, now[night.id]!.classic)].filter(Boolean));
   // Larger news say it well enough.
-  return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'], behind: race && !race.won ? race.text : null };
+  return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'], behind: duel && !duel.won ? duel.text : null };
 };
 
 const points = new Intl.NumberFormat('en-US');

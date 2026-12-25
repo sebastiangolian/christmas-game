@@ -7,7 +7,8 @@ import { icons } from '../icons';
 import type { OrbitStep } from '../orbit';
 import { escape } from '../text';
 import type { Device } from '../../input';
-import { letters, number, rating, switches, type WishState } from './parts';
+import { called, nextRank } from '../../game/ranks';
+import { DAWN_NAME, letters, number, rating, switches, type WishState } from './parts';
 
 export interface ResultDetails {
   wishes: readonly WishState[];
@@ -100,6 +101,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const next = RATING_STEPS[reached as 0 | 1 | 2];
   const endless = details.distance !== null;
   const { race } = details;
+  const goal = endless ? nextRank(Math.max(details.distance!, details.record), daring) : null;
   const headline = race && (!details.lost || endless)
     ? escape(race.headline)
     : endless
@@ -112,9 +114,11 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const message = race
     ? race.message
     : endless
-    ? details.record && !details.newBest
-      ? `The sleigh lands on a quiet roof. Your longest flight is ${number.format(details.record)} metres.`
-      : 'The sleigh lands on a quiet roof. Time for a rest and a carrot.'
+    ? [
+      daring ? 'The sun is up, and the sleigh lands on a quiet roof.' : 'The sleigh lands on a quiet roof.',
+      details.record && !details.newBest ? `Your longest flight is ${number.format(details.record)} metres.` : '',
+      goal ? `${number.format(goal.metres - details.distance!)} metres more make you ${called(goal)}.` : 'Time for a rest and a carrot.',
+    ].filter(Boolean).join(' ')
     : details.lost
     ? `${percent ? `You lost your last heart after ${percent}% of the presents.` : 'You lost your last heart before the first present found its chimney.'}${percent >= RATING_STEPS[0] * 100 ? ' That is enough for a star, but only a flight that reaches the tree earns one.' : ''}`
     : result.kind
@@ -137,7 +141,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const again = `<button type="button" ${goOn || more ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-      <p class="eyebrow">${night.name}${daring ? ', daring flight' : details.pair ? ', two on one sleigh' : details.level === 'gentle' ? ', gentle flight' : ''}</p>
+      <p class="eyebrow">${endless && daring ? DAWN_NAME : night.name}${daring ? (endless ? '' : ', daring flight') : details.pair ? ', two on one sleigh' : details.level === 'gentle' ? ', gentle flight' : ''}</p>
       <h2 id="panel-title">${headline}</h2>
       ${endless ? '' : rating(result.rating)}
       <p>${message}</p>

@@ -72,6 +72,8 @@ export type FlightEvent =
   | { type: 'snowball'; ball: Snowball }
   | { type: 'giant' }
   | { type: 'heart'; warmth: number; points: number; x: number; y: number; s: number }
+  /** Race the dawn: seconds won or lost. */
+  | { type: 'time'; seconds: number }
   | { type: 'warm' }
   /** The last present of the night has reached the star of the tree, or gone past it. */
   | { type: 'crown'; hit: boolean; points: number; x: number; y: number; s: number }

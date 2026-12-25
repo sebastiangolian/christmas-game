@@ -3,12 +3,12 @@ import { FIRST_DAY } from '../../game/challenge';
 import { dailyFlight, longestOf, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/rules';
-import { nextRank, rankOf } from '../../game/ranks';
+import { called, nextRank, rankOf } from '../../game/ranks';
 import { beatenOn, nextOpponent } from '../../game/rivals';
 import { ENDLESS_STARS, isComplete, isOpen, totalCrowns, totalStars, type NightRecord, type Progress } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
-import { levels, number, rating } from './parts';
+import { DAWN_NAME, levels, number, rating } from './parts';
 
 const presents = (count: number): string => `${count} ${count === 1 ? 'present' : 'presents'}`;
 
@@ -24,7 +24,7 @@ const best = (id: string, record: NightRecord | undefined, level: Level): string
 };
 
 /** Every night, today's flight and Endless Night. `here`: the card that stands out, `focus`: the one that is chosen, or the workshop. */
-export const cards = ({ nights: progress, settings, distance, daily }: Saved, today: string, here: string, focus = here): string => {
+export const cards = ({ nights: progress, settings, daily, ...saved }: Saved, today: string, here: string, focus = here): string => {
   const card = (id: string, open: boolean, inner: string, kind = ''): string =>
     open
       ? `<li${kind && ` class="${kind}"`}><button type="button" class="card${id === here ? ' is-next' : ''}" data-action="fly" data-id="${id}" ${id === focus ? 'data-focus' : ''}>${inner}</button></li>`
@@ -56,12 +56,15 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
       </span>`);
   });
   const stars = totalStars(progress);
+  const race = settings.level === 'daring';
+  const distance = race ? saved.dawn : saved.distance;
+  const goal = nextRank(distance, race);
   const wide = `
     <img src="./lands/endless.jpg" alt="" width="960" height="270" />
     <span class="card-text">
-      <span class="card-name">${ENDLESS.name}</span>
-      <span class="card-hint">${stars >= ENDLESS_STARS ? (distance && nextRank(distance) ? `${number.format(nextRank(distance)!.metres / 1000)} km make you a ${nextRank(distance)!.name}.` : ENDLESS.hint) : `Earn ${ENDLESS_STARS} stars on the journey to open it.`}</span>
-      ${distance ? `<span class="card-best"><span>${rankOf(distance)?.name ?? 'Longest flight'}</span><b>${number.format(distance)} m</b></span>` : ''}
+      <span class="card-name">${race ? DAWN_NAME : ENDLESS.name}</span>
+      <span class="card-hint">${stars >= ENDLESS_STARS ? (distance && goal ? `${number.format(goal.metres / 1000)} km make you ${called(goal)}.` : race ? 'No hearts. Every present buys time.' : ENDLESS.hint) : `Earn ${ENDLESS_STARS} stars on the journey to open it.`}</span>
+      ${distance ? `<span class="card-best"><span>${rankOf(distance, race)?.name ?? 'Longest flight'}</span><b>${number.format(distance)} m</b></span>` : ''}
     </span>`;
   const { night: flight, twist } = dailyFlight(today);
   const flown = daily?.day === today ? daily : null;

@@ -10,7 +10,7 @@ import { bestOf, type Progress } from './progress';
 import { firstWindows, readDaily, readAmount, readNights, type Saved } from './store';
 
 /** Everything that a player has reached. Settings, names and flights to fly against stay where they are. */
-export type Luggage = Pick<Saved, 'nights' | 'sleigh' | 'team' | 'distance' | 'daily' | 'windows' | 'logbook'>;
+export type Luggage = Pick<Saved, 'nights' | 'sleigh' | 'team' | 'distance' | 'dawn' | 'daily' | 'windows' | 'logbook'>;
 
 const KEY = 'journey=';
 const VERSION = 1;
@@ -25,7 +25,7 @@ const COURSES: readonly string[] = [...NIGHTS, ENDLESS].map(({ id }) => id);
 const real = (value: number, most: number): number => (value <= most ? value : 0);
 
 /** Only what the game knows, with numbers that can be true. */
-const honest = ({ nights, sleigh, team, distance, daily, windows, logbook }: Luggage, today: string): Luggage => ({
+const honest = ({ nights, sleigh, team, distance, dawn, daily, windows, logbook }: Luggage, today: string): Luggage => ({
   nights: Object.fromEntries(
     COURSES.filter((id) => Object.hasOwn(nights, id)).map((id) => {
       const { score, classic, daring, ...night } = nights[id]!;
@@ -36,6 +36,7 @@ const honest = ({ nights, sleigh, team, distance, daily, windows, logbook }: Lug
   sleigh: sleighById(sleigh).id,
   team: teamById(team).id,
   distance: real(distance, MOST.distance),
+  dawn: real(dawn, MOST.distance),
   daily: daily && isPossible(daily, today) ? daily : null,
   windows: readWindows(windows, dayAfter(today)),
   logbook: { flights: real(logbook.flights, MOST.flights), presents: real(logbook.presents, MOST.presents), metres: real(logbook.metres, MOST.metres), told: real(logbook.told, MOST.presents) },
@@ -51,9 +52,9 @@ const isPossible = ({ day, score, streak, longest = streak }: DailyRecord, today
 
 /** The journey for another device, as the part of the address behind the `#`. No server has to keep it. */
 export const writeJourney = (journey: Luggage, today: string): string => {
-  const { nights, sleigh, team, distance, daily, windows, logbook } = honest(journey, today);
+  const { nights, sleigh, team, distance, dawn, daily, windows, logbook } = honest(journey, today);
   // Only letters, digits and signs that no messenger takes for the end of a link.
-  const text = btoa(JSON.stringify([VERSION, nights, sleigh, team, distance, daily, logbook, windows]));
+  const text = btoa(JSON.stringify([VERSION, nights, sleigh, team, distance, daily, logbook, windows, dawn]));
   return seal(KEY, text.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
 };
 
@@ -61,9 +62,9 @@ export const readJourney = (hash: string, today: string): Luggage | null => {
   const link = hash.length > LONGEST ? null : unseal(KEY, hash);
   if (!link?.whole) return null;
   try {
-    const [version, nights, sleigh, team, distance, daily, logbook, windows] = JSON.parse(atob(link.text.replace(/-/g, '+').replace(/_/g, '/'))) as unknown[];
+    const [version, nights, sleigh, team, distance, daily, logbook, windows, dawn] = JSON.parse(atob(link.text.replace(/-/g, '+').replace(/_/g, '/'))) as unknown[];
     if (version !== VERSION || typeof sleigh !== 'string' || typeof team !== 'string') return null;
-    const journey = honest({ nights: readNights(nights), sleigh, team, distance: readAmount(distance), daily: readDaily(daily), windows: readWindows(windows), logbook: readLogbook(logbook) }, today);
+    const journey = honest({ nights: readNights(nights), sleigh, team, distance: readAmount(distance), dawn: readAmount(dawn), daily: readDaily(daily), windows: readWindows(windows), logbook: readLogbook(logbook) }, today);
     // The first links knew no calendar, only the days in a row.
     return windows === undefined ? { ...journey, windows: firstWindows(journey.daily) } : journey;
   } catch {
@@ -99,6 +100,7 @@ export const joined = (here: Luggage, there: Luggage): Luggage => ({
   sleigh: isNew(here.nights) ? there.sleigh : here.sleigh,
   team: isNew(here.nights) ? there.team : here.team,
   distance: Math.max(here.distance, there.distance),
+  dawn: Math.max(here.dawn, there.dawn),
   daily: joinedDays(here.daily, there.daily),
   windows: joinedWindows(here.windows, there.windows),
   logbook: fuller(here.logbook, there.logbook),

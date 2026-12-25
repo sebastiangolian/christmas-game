@@ -7,7 +7,7 @@ import { dayName, monthOf, openCount } from './game/calendar';
 import { dailyFlight, dayOf, isNewYear } from './game/daily';
 import { HALF_WIDTH, type Target } from './game/course';
 import { Flight, STEP, type Controls } from './game/flight';
-import { RULES, type Level } from './game/rules';
+import { DAWN_RULES, RULES, type Level } from './game/rules';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
 import { courseId, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
@@ -18,7 +18,7 @@ import { flightOf, nextOpponent } from './game/rivals';
 import { sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
-import { courseOf, keep } from './homecoming';
+import { courseOf, keep, longestKey } from './homecoming';
 import { Inbox } from './inbox';
 import { Input } from './input';
 import { joined, writeJourney, type Luggage } from './journey';
@@ -244,13 +244,13 @@ export class Game {
     this.day = day;
     this.night = night;
     const { level } = this.settings;
-    // Today's flight is the same for everybody, and an endless one gets daring by itself.
-    const wantedLevel = level === 'daring' && !NIGHTS.includes(night) ? 'classic' : level;
+    // Today's flight is the same for everybody.
+    const wantedLevel = level === 'daring' && night.id === 'daily' ? 'classic' : level;
     this.level = challenge?.level ?? (party ? (party.players[party.turn]!.gentle ? 'gentle' : 'classic') : wantedLevel);
     // The first flight without an end begins at home.
     const edition = challenge && wanted !== 'daily' ? nightOf(challenge.course)! : night === ENDLESS ? this.nextEndless() : night;
     const course = this.level === 'daring' && night !== ENDLESS ? daringNight(edition) : edition;
-    this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : RULES[this.level]);
+    this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : this.racing ? DAWN_RULES : RULES[this.level]);
     this.hud.pair = this.pair;
     this.hold = 0;
     this.trace = new Trace();
@@ -268,10 +268,10 @@ export class Game {
     this.stage.keepsakes = keepsakes(this.saved.nights);
     this.stage.show(this.flight, this.rival);
     this.before = structuredClone(this.saved.nights);
-    this.record = this.saved.distance;
+    this.record = this.saved[longestKey(this.level)];
     this.hud.known = this.saved.known;
     // New players have enough to read on their first night.
-    this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0);
+    this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0, this.racing);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
     if (opponent) this.hud.introduceOpponent(opponent);
     else if (this.rival && !party && !challenge) this.hud.introduceGhost();
@@ -288,6 +288,11 @@ export class Game {
   private get pair(): boolean {
     // Whoever sends a gentle challenge tells the friend that Santa throws.
     return this.level === 'gentle' && this.settings.pair && !this.party && !this.challenge;
+  }
+
+  /** The daring kind of Endless Night. */
+  private get racing(): boolean {
+    return this.night === ENDLESS && this.level === 'daring';
   }
 
   /** This is the flight of a day that was missed. */
@@ -337,8 +342,8 @@ export class Game {
   pause(): void {
     if (this.state !== 'flying') return;
     // A record stays one, even when the player leaves now.
-    if (this.counts && this.night === ENDLESS && this.flight.s > this.saved.distance) {
-      this.saved.distance = Math.floor(this.flight.s);
+    if (this.counts && this.night === ENDLESS && this.flight.s > this.saved[longestKey(this.level)]) {
+      this.saved[longestKey(this.level)] = Math.floor(this.flight.s);
       save(this.saved);
     }
     this.enter('paused');
@@ -570,7 +575,7 @@ export class Game {
     const metres = Math.floor(flight.s);
     const course = this.night === ENDLESS ? endlessCourse(flight.night, metres) : this.night.id === 'daily' ? this.day : courseId(flight.night);
     const link = writeChallenge({ course, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace });
-    const text = this.night === ENDLESS ? `I have flown ${metres.toLocaleString('en-US')} metres through Endless Night. Can you fly further?` : `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name.replace(/^The /, 'the ')}. Can you beat that?`;
+    const text = this.night === ENDLESS ? `I have flown ${metres.toLocaleString('en-US')} metres ${this.racing ? 'before the dawn came' : 'through Endless Night'}. Can you fly further?` : `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name.replace(/^The /, 'the ')}. Can you beat that?`;
     await this.send(link, text, 'Link to the challenge', 'Paste it into a message.');
   }
 
