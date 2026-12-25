@@ -44,6 +44,7 @@ interface Rocket {
 }
 
 const CROWN_COLORS = [new THREE.Color('#ffe27a'), new THREE.Color('#ffffff'), new THREE.Color('#ffb13c')];
+const LAMP_COLORS = [new THREE.Color('#ffd98a'), new THREE.Color('#ffffff')];
 const DARE_COLORS = [new THREE.Color('#3f8dff'), new THREE.Color('#ffffff')];
 const HEART_COLORS = ['#ff4d6d', '#ff9ab0', '#ffd98a'].map((color) => new THREE.Color(color));
 
@@ -110,6 +111,8 @@ export class Stage {
   private post: Post | null = null;
   /** 0 behind the sleigh, 1 in front of the tree. */
   private farewell = 0;
+  /** How much of the fog the lamps of the harbour have taken away. */
+  private lifted = 0;
   /** The free part of the window that the camera fills, also while it moves away again. */
   private drawnAt = -Infinity;
   private framed = { x: 0, y: 0, width: 1, height: 1, team: false };
@@ -194,6 +197,7 @@ export class Stage {
     this.flight = flight;
     this.farewell = 0;
     this.dawn = 0;
+    this.lifted = 0;
     this.world?.dispose();
     const land = this.enterLand(flight, true);
     this.world = new World(flight.course, this.quality);
@@ -267,15 +271,24 @@ export class Stage {
     shared.blowing.value = clamp((snowfall.side - 1) / 14, 0, 1) * (1 - calm);
   }
 
+  /** Every lamp in the harbour takes a part of the fog away. */
+  private liftFog({ clearness }: Flight, land: LandLook, dt: number): void {
+    if (Math.abs(clearness - this.lifted) < 0.002) return;
+    this.lifted = damp(this.lifted, clearness, 1.6, dt);
+    this.setWeather(land);
+  }
+
   /** Light and fog between the storm of the land and the morning after it. */
   private setWeather(land: LandLook): void {
     const { dawn, moonlight, ambient } = this;
     const fog = this.scene.fog as THREE.Fog;
     fog.color.set(land.fog.color).lerp(this.fogColor.set('#c98a96'), dawn);
     // Clear air around the big tree at the end.
-    const clear = Math.max(dawn, this.farewell);
-    fog.near = lerp(land.fog.near, 85, clear);
-    fog.far = lerp(land.fog.far, 330, clear);
+    const clear = Math.max(dawn, this.farewell, this.lifted);
+    // Where lamps wait for somebody to light them, it is thicker until then.
+    const thick = this.flight?.night.buoys ? 0.62 : 1;
+    fog.near = lerp(land.fog.near * thick, 85, clear);
+    fog.far = lerp(land.fog.far * thick, 330, clear);
     moonlight.color.set(land.moon.color).lerp(this.fogColor.set('#ffb98a'), dawn);
     moonlight.intensity = lerp(land.moon.intensity, 2.1, dawn);
     ambient.color.set(land.ambient.sky).lerp(this.fogColor.set('#ffc4c4'), dawn);
@@ -431,6 +444,10 @@ export class Stage {
         this.sleigh.celebrate();
         for (let i = 0; i < 3; i++) this.burst(event.x, event.y, event.s - 2, CROWN_COLORS, 60, 9 + i * 5, 0.9);
       } else this.burst(event.x, event.y, event.s, [new THREE.Color('#dfe9ff')], 22, 5, 0.6);
+    } else if (event.type === 'lit') {
+      const { x, s } = event.buoy;
+      this.burst(x, 9.5, s + 2, LAMP_COLORS, event.count === event.all ? 110 : 60, event.count === event.all ? 14 : 9, 0.6, flight.speed * 0.8);
+      if (event.count === event.all) this.sleigh.celebrate();
     } else if (event.type === 'friend') {
       const { x, s, id } = event.snowman;
       this.burst(x, 5, s, partyColors(id * 5 + 1), 50, 8);
@@ -463,6 +480,7 @@ export class Stage {
     this.snowfall.around = this.sleigh.seenFromAround = this.view !== null;
     this.actors.update(flight, time, dt, showAim, this.portrait !== null, this.view !== null);
     const { finale } = this;
+    this.liftFog(flight, land, dt);
     this.meetGiant(flight, land, time, dt);
     if (finale) {
       if (!finale.running) finale.place(flight.finish + TREE_AHEAD);

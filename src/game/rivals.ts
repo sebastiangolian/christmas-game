@@ -36,7 +36,7 @@ const WHO = [
 const LADDER: Record<string, readonly (readonly [leaves: number, sure: boolean, points: number])[]> = {
   hollow: [[7, true, 15400], [14, true, 19450], [14, true, 24680]],
   pines: [[14, false, 19950], [7, true, 23850], [14, true, 32860]],
-  harbour: [[7, false, 15700], [11, true, 27000], [7, true, 37080]],
+  harbour: [[7, false, 15700], [11, true, 27000], [7, true, 37090]],
   peaks: [[6, true, 16750], [11, true, 24300], [18, true, 34770]],
   city: [[8, false, 20820], [7, true, 31370], [9, true, 41000]],
   blizzard: [[6, true, 16250], [7, true, 21700], [11, true, 29930]],

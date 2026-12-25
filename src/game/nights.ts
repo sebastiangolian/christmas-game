@@ -50,6 +50,8 @@ export interface Night {
   feasts?: number;
   /** So many giant jellies wait in the longest gaps: whoever dives onto one is thrown up to the stars. */
   jellies?: number;
+  /** So many dark buoys wait in the longest gaps: whoever comes down to one lights it, and the fog lifts. */
+  buoys?: number;
   /** So many times something dangerous stands right between two chimneys, in the middle of the way. */
   blockers?: number;
   /** The last chimneys are the last seconds of the year: a way from side to side, and nothing dangerous on it. */
@@ -130,6 +132,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { balloon: 4, cloud: 2, tower: 1 },
     houses: { cottage: 2, townhouse: 3, cabin: 1 },
     blockers: 3,
+    buoys: 5,
     edition: 2,
     earlier: [{}],
     wind: 1.5,
@@ -313,7 +316,7 @@ export const ENDLESS: Night = {
 export const courseId = ({ id, edition }: Night): string => (edition ? `${id}-${edition}` : id);
 
 /** Nights as they were before their houses moved. */
-export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, blockers: undefined, drifting: undefined, feasts: undefined, jellies: undefined, ...before, edition: i ? i + 1 : undefined })));
+export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, blockers: undefined, drifting: undefined, feasts: undefined, jellies: undefined, buoys: undefined, ...before, edition: i ? i + 1 : undefined })));
 
 /** Where the best flight over the second course of a night is kept. A course that has changed gets a new edition: a ghost of the old one would fly through its houses. */
 export const daringCourse = ({ id, daringly }: Night): string => `${id}!${daringly?.edition ?? ''}`;
@@ -334,7 +337,7 @@ export const daringNight = (night: Night): Night => {
 
 /** Whether two daring courses ask for the same. Their houses may be the same without it. */
 export const isSameDaring = (a: Night, b: Night): boolean =>
-  a.curtains === b.curtains && a.countdown === b.countdown && a.drifting === b.drifting && a.feasts === b.feasts && a.jellies === b.jellies;
+  a.curtains === b.curtains && a.countdown === b.countdown && a.drifting === b.drifting && a.feasts === b.feasts && a.jellies === b.jellies && a.buoys === b.buoys;
 
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
 

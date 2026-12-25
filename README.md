@@ -45,6 +45,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - A day that was missed is not lost: in the **calendar** its flight waits behind a window, like in an Advent calendar. Open windows bring two sleighs.
 - The second flight over a night is a race. Elf Pim flies along as a pale sleigh, after him Mrs. Claus, and then the North Wind, who takes every trail of blue stars: follow him and see where the points are. The map counts who is beaten, on the ten nights and on today's flight. Fifteen and thirty of them bring a sleigh. Whoever has beaten all three flies against the own best flight.
 - Snowmen throw snowballs, and they like presents too. Fly over one while no chimney is due.
+- Dark buoys stand in the ice of Frozen Harbour. Swoop down to light them, and the fog lifts a little with every lamp.
 - Giant jellies stand in Candy Canyon. Dive onto one, and it throws you up to the stars.
 - In Cloud Kingdom some islands drift. The stars lead to the place where they will be.
 - At the North Pole many elves live in some of the houses: they catch three presents in a row, for more points.

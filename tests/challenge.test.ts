@@ -89,8 +89,8 @@ it('still reads the first links, which had no checksum', () => {
 
 it('a daring flight from an old link counts only where it asks for the same as today', () => {
   const same = (id: string) => isSameDaring(daringNight(nightOf(id)!), daringNight(NIGHTS.find((night) => id.startsWith(night.id))!));
-  // Without the curtains, the countdown, the drifting islands, the elves who want three or the jellies.
-  for (const id of ['city', 'clouds', 'clouds-2', 'newyear', 'newyear-2', 'pole-3', 'candy', 'candy-3']) expect(same(id), id).toBe(false);
-  for (const id of ['harbour', 'newyear-3', ...NIGHTS.map(courseId)]) expect(same(id), id).toBe(true);
+  // Without the curtains, the countdown, the drifting islands, the elves who want three, the jellies or the buoys.
+  for (const id of ['city', 'clouds', 'clouds-2', 'newyear', 'newyear-2', 'pole-3', 'candy', 'candy-3', 'harbour']) expect(same(id), id).toBe(false);
+  for (const id of ['newyear-3', ...NIGHTS.map(courseId)]) expect(same(id), id).toBe(true);
   expect(EARLIER.length).toBeGreaterThan(5);
 });

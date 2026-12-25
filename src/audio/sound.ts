@@ -125,6 +125,10 @@ export class Sound {
       case 'friend':
         this.chime(now, 76, 4, 0.2, 0.8);
         break;
+      case 'lit':
+        // One step higher with every lamp.
+        this.chime(now, 67 + event.count * 2, event.count === event.all ? 6 : 3, 0.2, 0.9);
+        break;
       case 'feast':
         this.chime(now, 69 + event.count * 2, event.isFull ? 6 : 3, 0.22, 0.9);
         break;
