@@ -290,6 +290,7 @@ test('a picture can be taken in a pause, from any side', async ({ page }) => {
   expect((await settled()).x).toBeGreaterThan(above.x + 1);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^starlight-sleigh-hollow-\d+\.jpg$/);
+  await expect(page.getByText(`Saved: ${download.suggestedFilename()}`)).toBeVisible();
   // Back to the pause, and on with the flight from the same place.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();

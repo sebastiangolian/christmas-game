@@ -65,11 +65,16 @@ export const QUALITY: Record<QualityName, Quality> = {
   high: { pixels: 1.5, shadows: true, bloom: true, snow: 2600, detail: 1, ahead: 4 },
 };
 
+/** Metres from the sleigh at which the lamp of the workshop has its full light. */
+const LAMP_FAR = 9;
+
 /** Metres around the own tree that stay in the picture. */
 const TREE_ROOM = { width: 33, height: 47 };
 
 /** Parts of the valley behind the sleigh that a picture may show. */
 const VIEW_BEHIND = 3;
+/** Half of the width of the shadows in it. */
+const VIEW_SHADOW = 84;
 
 /** Draws a flight. Knows nothing about menus or keys. */
 export class Stage {
@@ -416,7 +421,7 @@ export class Stage {
     shared.wind.value = damp(shared.wind.value, flight.gust, 3, dt);
     shared.bend.value.x = Math.sin(flight.s * 0.0021) * 0.00042;
     world.update(flight.s, false, this.view ? VIEW_BEHIND : 1);
-    this.snowfall.around = this.view !== null;
+    this.snowfall.around = this.sleigh.seenFromAround = this.view !== null;
     this.actors.update(flight, time, dt, showAim, this.portrait !== null, this.view !== null);
     const { finale } = this;
     this.meetGiant(flight, land, time, dt);
@@ -499,7 +504,7 @@ export class Stage {
     }
     // From the sleigh to the tree is a cut, not a glide: both want another part of the window.
     this.closeness = this.treeFrame ? 0 : damp(this.closeness, this.portrait ? 1 : 0, 4, dt);
-    this.lamp.intensity = this.closeness * 55;
+    if (this.closeness <= 0.001) this.lamp.intensity = 0;
     if (this.closeness > 0.001) {
       this.framed = this.portrait ?? this.framed;
       const { framed, camera } = this;
@@ -515,6 +520,8 @@ export class Stage {
       this.look.lerp(this.spot.set(x, y, z), this.closeness);
       this.centre(framed, this.closeness);
       this.camera.up.set(0, 1, 0);
+      // In a wide window the camera comes closer, and its lamp must not blind.
+      this.lamp.intensity = this.closeness * 55 * Math.min(1, (this.far / LAMP_FAR) ** 1.4);
       this.lamp.position.copy(this.camera.position).y += 3;
     } else if (this.camera.view?.enabled && !this.treeFrame) {
       this.camera.clearViewOffset();
@@ -543,6 +550,14 @@ export class Stage {
     const texel = (SHADOW_SIZE * 2) / 2048;
     const z = Math.round((-flight.s - 30) / texel) * texel;
     this.moonlight.target.position.set(0, 0, z);
+    // A camera that looks around sees more than the way ahead.
+    const { camera } = this.moonlight.shadow;
+    const size = this.view ? VIEW_SHADOW : SHADOW_SIZE;
+    if (camera.right !== size) {
+      camera.left = camera.bottom = -size;
+      camera.right = camera.top = size;
+      camera.updateProjectionMatrix();
+    }
     this.moonlight.position.copy(SKY_LIGHT).multiplyScalar(100).add(this.moonlight.target.position);
   }
 

@@ -50,6 +50,17 @@ describe('orbit', () => {
     expect(settle(orbit).turn).toBeGreaterThan(turned.turn);
   });
 
+  it('follows the sticks and triggers of a gamepad while they are held', () => {
+    const orbit = new Orbit(surface());
+    orbit.start();
+    const first = settle(orbit);
+    for (let i = 0; i < 60; i++) orbit.push(1, 0.5, 1, 1 / 60);
+    const now = settle(orbit);
+    expect(now.turn).toBeGreaterThan(first.turn + 1);
+    expect(now.lift).toBeGreaterThan(first.lift + 0.3);
+    expect(now.far).toBeLessThan(first.far * 0.6);
+  });
+
   it('takes a pinch on a trackpad for itself', () => {
     const target = surface();
     const orbit = new Orbit(target);

@@ -5,6 +5,7 @@ import type { Settings } from '../../store';
 import { icons } from '../icons';
 import type { OrbitStep } from '../orbit';
 import { escape } from '../text';
+import type { Device } from '../../input';
 import { letters, number, rating, switches, type WishState } from './parts';
 
 export interface ResultDetails {
@@ -51,12 +52,19 @@ export const pause = (night: Night, settings: Settings, wishes: readonly WishSta
     </section>`;
 };
 
+const LOOK: Record<Device, string> = {
+  keys: 'Drag or press the arrow keys to look around. Scroll to come closer.',
+  mouse: 'Drag to look around. Scroll to come closer.',
+  touch: 'Drag to look around. Pinch to come closer.',
+  pad: 'The sticks look around, the triggers come closer.',
+};
+
 /** Buttons for a look around the sleigh. The rest of the window belongs to the picture. */
-export const camera = (canShare: boolean): string => {
+export const camera = (canShare: boolean, device: Device): string => {
   const look = (step: OrbitStep, label: string, icon: string): string => `<button type="button" class="round" data-action="look" data-id="${step}" aria-label="${label}">${icon}</button>`;
   return `
     <section class="viewfinder" aria-label="Take a picture">
-      <p>Drag to look around. Scroll or pinch to come closer.</p>
+      <p aria-live="polite">${LOOK[device]}</p>
       <div>
         <button type="button" class="round" data-action="paused" aria-label="Back to the pause">${icons.back}</button>
         ${look('left', 'Turn left', icons.left)}${look('right', 'Turn right', icons.right)}${look('up', 'Higher', icons.plus.replace('M12 5v14M5 12h14', 'm6 14 6-6 6 6'))}${look('down', 'Lower', icons.plus.replace('M12 5v14M5 12h14', 'm6 10 6 6 6-6'))}${look('closer', 'Closer', icons.plus)}${look('further', 'Further away', icons.minus)}

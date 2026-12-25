@@ -88,6 +88,14 @@ export class Orbit {
     this.keepInside();
   }
 
+  /** Sticks and triggers of a gamepad, -1 to 1 each. */
+  push(turn: number, lift: number, closer: number, dt: number): void {
+    this.goal.turn += turn * 1.9 * dt;
+    this.goal.lift += lift * 1.1 * dt;
+    this.goal.far *= Math.exp(-closer * 1.4 * dt);
+    this.keepInside();
+  }
+
   /** The view for this frame, or null when nobody looks around. */
   follow(dt: number): View | null {
     if (!this.on) return null;

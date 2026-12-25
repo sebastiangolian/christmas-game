@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
 import { crossing, type Aim, type Flight } from '../game/flight';
@@ -285,7 +286,7 @@ export class Actors {
     for (let index = from; index <= to; index++) {
       const chunk = flight.course.chunk(index);
       for (const item of chunk.stars.filter(inside)) {
-        if (count >= MAX_STARS || item.s < flight.s - (plain ? 40 : 12) || flight.takenStars.has(item.id)) continue;
+        if (count >= MAX_STARS || item.s < flight.s - (plain ? 40 : 12) || flight.takenStars.has(item.id) || (closeUp && item.s - flight.s > -4 && item.s - flight.s < 14)) continue;
         this.placeStar(count++, item, time);
       }
       for (const hazard of chunk.hazards.filter(inside)) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
@@ -481,7 +482,7 @@ export class Actors {
     beam.scale.set(width, 1, width);
     beam.children[0]!.scale.y = tall;
     (material.uniforms.uColor!.value as THREE.Color).copy(good ? GREEN : color);
-    material.uniforms.uPower!.value = (good ? 1.5 : target.gold ? 1.05 : 0.95) * Math.min(1, (230 - ahead) / 60);
+    material.uniforms.uPower!.value = (good ? 1.5 : target.gold ? 1.05 : 0.95) * Math.min(1, (230 - ahead) / 60) * smoothstep(-6, 3, ahead);
     gift.visible = coming === null;
     gift.position.y = 3.1 + Math.sin(time * 3 + target.id) * 0.3;
     gift.rotation.y = time * 1.6;

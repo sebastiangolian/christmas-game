@@ -36,12 +36,25 @@ export const arrowOf = (code: string): readonly [number, number] | undefined => 
 export class PadMenu {
   private held = '';
 
-  read(): { move: readonly [number, number] | null; press: boolean; back: boolean; start: boolean } {
+  /** Both sticks and the triggers, for somebody who looks around. */
+  sticks(): { x: number; y: number; closer: number } {
+    const pad = activePad();
+    const push = (axis: number): number => {
+      const value = pad?.axes[axis] ?? 0;
+      // A stick at rest is never exactly in the middle.
+      return Math.abs(value) < 0.18 ? 0 : value;
+    };
+    const either = (a: number, b: number): number => (Math.abs(a) > Math.abs(b) ? a : b);
+    return { x: either(push(0), push(2)), y: either(push(1), push(3)), closer: (pad?.buttons[7]?.value ?? 0) - (pad?.buttons[6]?.value ?? 0) };
+  }
+
+  /** `sticks`: whether the left stick moves through the menu too. */
+  read(sticks = true): { move: readonly [number, number] | null; press: boolean; back: boolean; start: boolean } {
     const nothing = { move: null, press: false, back: false, start: false };
     const pad = activePad();
     if (!pad) return nothing;
     const down = (index: number): boolean => pad.buttons[index]?.pressed ?? false;
-    const [x = 0, y = 0] = pad.axes;
+    const [x = 0, y = 0] = sticks ? pad.axes : [];
     const now = down(9) ? 'start' : down(0) ? 'press' : down(1) ? 'back'
       : down(14) || x < -0.6 ? 'left' : down(15) || x > 0.6 ? 'right' : down(12) || y < -0.6 ? 'up' : down(13) || y > 0.6 ? 'down' : '';
     if (now === this.held) return nothing;

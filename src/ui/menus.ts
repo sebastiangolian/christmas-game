@@ -3,6 +3,7 @@ import type { Night } from '../game/nights';
 import { FEWEST_PLAYERS, MOST_PLAYERS, type Party, type Player } from '../game/party';
 import type { Result } from '../game/rating';
 import type { Saved, Settings } from '../store';
+import type { Device } from '../input';
 import * as inFlight from './panels/flight';
 import type { ResultDetails } from './panels/flight';
 import * as journey from './panels/journey';
@@ -188,8 +189,18 @@ export class Menus {
   }
 
   /** Buttons for a look around the sleigh. The rest of the window belongs to the picture. */
-  camera(canShare: boolean): void {
-    this.open('camera', inFlight.camera(canShare));
+  camera(canShare: boolean, device: Device): void {
+    this.open('camera', inFlight.camera(canShare, device));
+  }
+
+  /** The click of the camera: a flash, and what has become of the picture. */
+  snapped(text: string): void {
+    const finder = this.element.querySelector<HTMLElement>('.viewfinder');
+    if (!finder) return;
+    if (text) finder.querySelector('p')!.textContent = text;
+    finder.classList.remove('is-snapped');
+    void finder.offsetWidth; // Starts the flash again.
+    finder.classList.add('is-snapped');
   }
 
   result(night: Night, result: Result, details: ResultDetails): void {
