@@ -12,6 +12,7 @@ import { Trace, type Rival } from './game/trace';
 import { Input } from './input';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
+import { rumble } from './pads';
 import { granted, isSure, progressOf, wishesOf } from './game/wishes';
 import { currentSleigh, currentTeam, ENDLESS_STARS, isOpen, nextNight, nightAfter, newSleighs, newTeams, grant, record, totalStars, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
@@ -99,10 +100,12 @@ export class Game {
     const follow = () => (this.stage.still = calm.matches);
     calm.addEventListener('change', follow);
     follow();
-    this.menus.element.addEventListener('keydown', (event) => {
+    window.addEventListener('keydown', (event) => {
       const arrow = arrowOf(event.code);
       // Left and right belong to a text, up and down to a list that scrolls.
       if (!arrow || (event.target instanceof HTMLInputElement && arrow[0]) || (event.target instanceof HTMLUListElement && arrow[1])) return;
+      // A click beside the buttons takes the focus away; the arrows bring it back, but not from somebody who still steers.
+      if (this.state === 'flying' || this.state === 'ending' || (this.menus.waiting && !this.menus.element.contains(document.activeElement))) return;
       event.preventDefault();
       // The camera follows the arrows; the buttons are reached with Tab.
       if (this.state === 'camera') this.orbit.step(arrow[0] ? (arrow[0] < 0 ? 'left' : 'right') : arrow[1] < 0 ? 'up' : 'down');
@@ -129,7 +132,7 @@ export class Game {
     onSavedElsewhere((saved) => this.adopt(saved));
     window.addEventListener('hashchange', () => {
       // Said on the title, at once when nothing else is going on.
-      if (!this.receive() && isDamaged(location.hash) && this.idle && this.state !== 'gather') this.enter('title');
+      if (!this.receive() && isDamaged(location.hash) && this.idle && !this.party && this.state !== 'gather') this.enter('title');
     });
     this.flight = this.demo();
     if (!this.receive()) this.enter('title');
@@ -148,14 +151,14 @@ export class Game {
     if ((this.idle && this.state !== 'gather') || this.state === 'paused') this.enter(this.state);
   }
 
-  /** Opens the challenge in the address, if there is one. */
-  private receive(): boolean {
+  /** Opens the challenge in the address, if there is one. `leaving`: the flight or the evening is over because the player goes away. */
+  private receive(leaving = false): boolean {
     const challenge = readChallenge(location.hash);
     if (!challenge) return false;
     // The night that has just ended is saved by its result.
     if (this.state === 'ending') this.enter('result');
     // A link opened in the middle of a flight or of an evening together waits until the player leaves it.
-    if (this.party || this.state === 'flying' || this.still) {
+    if (!leaving && (this.party || this.state === 'flying' || this.still)) {
       this.pause();
       return false;
     }
@@ -330,7 +333,7 @@ export class Game {
     // New players go straight to the first night; the map would only be in the way.
     else if (action === 'play' && !Object.keys(nights).length) this.start(NIGHTS[0]);
     else {
-      if (this.receive()) return;
+      if (this.receive(true)) return;
       if (!this.idle || this.state === 'tree') this.flight = this.demo();
       this.enter(action === 'end-party' ? 'title' : action === 'title' || action === 'gather' || action === 'workshop' || action === 'stable' || action === 'tree' ? action : 'map');
     }
@@ -646,8 +649,11 @@ export class Game {
     }
   }
 
-  private buzz(pattern: number | number[]): void {
-    if (this.input.device === 'touch' && this.saved.settings.effects) navigator.vibrate?.(pattern);
+  /** A hit or something good is felt in the hands too: in a phone and in a gamepad. */
+  private buzz(hit: boolean): void {
+    if (!this.saved.settings.effects) return;
+    if (this.input.device === 'touch') navigator.vibrate?.(hit ? [60, 40, 90] : 18);
+    if (this.input.device === 'pad') rumble(hit ? 260 : 70, hit ? 0.8 : 0, hit ? 0.5 : 0.35);
   }
 
   private readPadMenu(): void {
@@ -710,8 +716,8 @@ export class Game {
       for (const event of flight.drainEvents()) {
         this.stage.react(event);
         this.sound.react(event);
-        if (event.type === 'hit') this.buzz([60, 40, 90]);
-        else if (event.type === 'delivered' || event.type === 'heart' || event.type === 'loaded' || event.type === 'caught') this.buzz(18);
+        if (event.type === 'hit') this.buzz(true);
+        else if (event.type === 'delivered' || event.type === 'heart' || event.type === 'loaded' || event.type === 'caught') this.buzz(false);
         this.hud.react(event, (x, y, s) => this.stage.project(x, y, s));
         if (event.type === 'arrived' || event.type === 'lost') {
           this.wait = ENDING[event.type];

@@ -226,7 +226,8 @@ test('a gamepad starts, steers, throws and pauses, with sound', async ({ page })
   });
   await open(page);
   await page.evaluate(() => {
-    const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+    const felt: number[] = [];
+    const pad = { vibrationActuator: { playEffect: (_: string, { strongMagnitude }: { strongMagnitude: number }) => (felt.push(strongMagnitude), Promise.resolve('complete')) }, felt, connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
     Object.assign(window, { pad });
     navigator.getGamepads = () => [pad as unknown as Gamepad];
   });
@@ -247,6 +248,14 @@ test('a gamepad starts, steers, throws and pauses, with sound', async ({ page })
   await hold(14, false);
   await press(0);
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.presents.length)).toBe(1);
+  // A hit is felt in the hands.
+  await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    const hazard = Array.from({ length: 12 }, (_, i) => flight.course.chunk(i + 1).hazards).flat().find(({ kind }) => kind === 'pine')!;
+    Object.assign(flight, { x: hazard.x, y: 4, s: hazard.s - 3, safe: 0 });
+    for (let i = 0; i < 60 && flight.hearts === 3; i++) window.sleigh.skip(1 / 60);
+  });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { pad: { felt: number[] } }).pad.felt.some((strong) => strong > 0.5))).toBe(true);
   await press(9);
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   await press(9);

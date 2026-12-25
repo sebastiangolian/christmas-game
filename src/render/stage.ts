@@ -343,6 +343,7 @@ export class Stage {
   skipCelebration(): void {
     this.finale?.skip();
     this.farewell = 1;
+    if (this.landLook) this.setWeather(this.landLook);
   }
 
   react(event: FlightEvent): void {
@@ -426,7 +427,7 @@ export class Stage {
     }
     this.sleigh.update(
       finale?.running ? finale.sleigh(flight, flight.speed) : { x: flight.x, y: flight.y, z: -flight.s, vx: flight.vx, vy: flight.vy, speed: flight.speed },
-      time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying', flight.comet > 0,
+      time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying' && !this.view, flight.comet > 0,
     );
     this.ghost?.update(flight, time, dt);
     this.magpie?.update(flight, time, dt);
@@ -496,7 +497,8 @@ export class Stage {
         this.centre(this.treeFrame, 1);
       }
     }
-    this.closeness = damp(this.closeness, this.portrait ? 1 : 0, 4, dt);
+    // From the sleigh to the tree is a cut, not a glide: both want another part of the window.
+    this.closeness = this.treeFrame ? 0 : damp(this.closeness, this.portrait ? 1 : 0, 4, dt);
     this.lamp.intensity = this.closeness * 55;
     if (this.closeness > 0.001) {
       this.framed = this.portrait ?? this.framed;
