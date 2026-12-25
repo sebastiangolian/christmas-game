@@ -10,7 +10,7 @@ import type { ToyKind } from './models/toys';
 export type PropKind =
   | SweetKind | CloudKind | ToyKind
   | 'pine' | 'pineTall' | 'pineLit' | 'birch' | 'lamp' | 'snowmanCute' | 'fence' | 'gifts' | 'candyCane'
-  | 'rock' | 'crystal' | 'boat' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner'
+  | 'rock' | 'crystal' | 'spire' | 'chalet' | 'boat' | 'ship' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner'
   | 'people' | 'skaters' | 'carousel' | 'ferrisWheel' | 'windmill';
 
 export interface LandLook {
@@ -83,7 +83,7 @@ export const LANDS: Record<Land, LandLook> = {
     storm: 0.25,
     lamps: '#ffd08a',
     beam: '#ff5a78',
-    props: { boat: 2.4, lighthouse: 0.45, lamp: 4, pine: 8, rock: 5, igloo: 1, fence: 1, banner: 1, gifts: 0.6, skaters: 1.4, people: 1.4 },
+    props: { ship: 1.1, boat: 2.4, lighthouse: 0.45, lamp: 4, pine: 8, rock: 5, igloo: 1, fence: 1, banner: 1, gifts: 0.6, skaters: 1.4, people: 1.4 },
   },
   peaks: {
     sky: { zenith: '#0c061f', middle: '#2c1c50', horizon: '#ac306f' },
@@ -99,7 +99,7 @@ export const LANDS: Record<Land, LandLook> = {
     storm: 0,
     lamps: '#ffb170',
     beam: '#ff5a78',
-    props: { peak: 3, crystal: 7, pine: 12, pineTall: 6, rock: 8, lamp: 2, igloo: 0.6, people: 0.5 },
+    props: { peak: 3, spire: 3.4, chalet: 2.2, crystal: 7, pine: 12, pineTall: 6, rock: 8, lamp: 2, igloo: 0.6, people: 0.5 },
   },
   city: {
     sky: { zenith: '#0b061b', middle: '#261637', horizon: '#bc5714' },
