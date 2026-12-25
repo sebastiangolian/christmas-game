@@ -21,7 +21,7 @@ const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -81,14 +81,16 @@ export interface ResultDetails {
   news: string[];
   /** Metres of an endless flight, and whether nobody has flown further. */
   distance: number | null;
-  /** How a challenge has ended. */
   /** Flown with two hearts on the course for experts. */
   daring: boolean;
+  /** How a challenge has ended. */
   race: { headline: string; message: string; won: boolean } | null;
   /** There is a lit tree to take a picture of. */
   postcard: boolean;
   /** There is a next night and it is open. */
   canGoOn: boolean;
+  /** No star on a usual flight: a gentle one may be the better choice. */
+  offerGentle: boolean;
 }
 
 const tabs = (open: 'workshop' | 'stable' | 'tree'): string => `
@@ -340,7 +342,8 @@ export class Menus {
   }
 
   /** Who plays? */
-  gather(players: readonly Player[], open: Party | null): void {
+  gather(players: readonly Player[], courses: number, open: Party | null): void {
+    this.gathering.courses = courses;
     this.unfinished = open;
     this.gathering.players = players.length ? players.map((player) => ({ ...player })) : Array.from({ length: FEWEST_PLAYERS }, () => ({ name: '', gentle: false }));
     this.showGathering();
@@ -509,6 +512,7 @@ export class Menus {
         <h2 id="panel-title">${headline}</h2>
         ${endless ? '' : rating(result.rating)}
         <p>${message}</p>
+        ${details.offerGentle ? '<p>A gentle flight has five hearts, and Santa throws by himself.</p>' : ''}
         ${newsLines(details.news.length ? details.news : details.newBest ? [details.distance === null ? 'A new best score!' : 'Your longest flight so far!'] : [])}
         <dl class="numbers">
           <div><dt>Score</dt><dd>${number.format(result.score)}</dd></div>
@@ -520,8 +524,9 @@ export class Menus {
         ${letters(night.id, details.wishes)}
         <div class="buttons">
           ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
+          ${details.offerGentle ? `<button type="button" data-action="gentle">${icons.gentle} Gentle flight</button>` : ''}
           <button type="button" data-action="map">Journey</button>
-          ${details.postcard ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${race ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}
+          ${details.postcard && !details.offerGentle ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${race ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}
         </div>
       </section>`);
     this.waitForQuiet();

@@ -42,6 +42,8 @@ export interface Rules {
   reach: { x: number; s: number };
   /** Presents are thrown for the player when the ring is over a chimney. */
   autoThrow: boolean;
+  /** A hit right in the middle earns nothing extra: against others, Santa's sure hand would beat every person. */
+  noBonus?: boolean;
 }
 
 export const LEVELS = ['gentle', 'classic', 'daring'] as const;
@@ -249,7 +251,10 @@ export class Flight {
     this.meetGiant(dt);
     this.express?.step(this.s, dt);
     this.updateAim();
-    if (controls.throwing || ((this.rules.autoThrow || this.comet > 0) && this.wellAimed())) this.throwPresent();
+    // Where Santa throws, a press at the wrong moment is no mistake.
+    const { target, giant, wagon } = this.aim;
+    const wanted = controls.throwing && (!this.rules.autoThrow || target !== null || giant !== null || wagon !== null);
+    if (wanted || ((this.rules.autoThrow || this.comet > 0) && this.wellAimed())) this.throwPresent();
     this.movePresents(dt);
     this.passTargets();
     this.collect(dt);
@@ -479,7 +484,7 @@ export class Flight {
     if (perfect) this.perfects++;
     if (target.gold) this.golds++;
     this.deliveredIds.add(target.id);
-    const points = (100 + (perfect ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
+    const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
     this.score += points;
     this.events.push({ type: 'delivered', target, points, perfect, combo: this.combo });
     if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier });

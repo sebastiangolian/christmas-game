@@ -187,6 +187,17 @@ for (const [name, viewport, insets] of [
 }
 
 
+for (const width of [650, 820, 1024]) {
+  test(`the way of the sleigh never covers the hearts at ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1180 });
+    await open(page, '{"settings":{"level":"gentle"}}');
+    await page.evaluate(() => window.sleigh.start('hollow'));
+    const route = await page.locator('.route').boundingBox();
+    const last = await page.locator('.hearts > span').last().boundingBox();
+    expect(route!.x).toBeGreaterThan(last!.x + last!.width);
+  });
+}
+
 test('no card on the map cuts its own words', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await open(page, SAVED);

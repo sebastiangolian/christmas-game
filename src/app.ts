@@ -193,7 +193,7 @@ export class Game {
     const wantedLevel = level === 'daring' && !NIGHTS.includes(night) ? 'classic' : level;
     this.level = challenge?.level ?? (party ? (party.players[party.turn]!.gentle ? 'gentle' : 'classic') : wantedLevel);
     const course = this.level === 'daring' ? daringNight(night) : night;
-    this.flight = new Flight(course, night === ENDLESS ? Date.now() % 1e6 : course.seed, RULES[this.level]);
+    this.flight = new Flight(course, night === ENDLESS ? Date.now() % 1e6 : course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : RULES[this.level]);
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun.
     this.counts = !party && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === dayOf(new Date()) : isOpen(this.saved.nights, night)));
@@ -315,7 +315,11 @@ export class Game {
     if (action === 'look') return this.orbit.step(id as OrbitStep);
     if (action === 'snap') return this.snap();
     if (action === 'resume') return this.resume();
-    if (action === 'retry') return this.start();
+    if (action === 'gentle') {
+      this.saved.settings.level = 'gentle';
+      save(this.saved);
+    }
+    if (action === 'retry' || action === 'gentle') return this.start();
     if (action === 'accept') return this.start(nightOf(this.challenge!.course)!);
     if (action === 'ready') return this.start(this.party!.night);
     if (action === 'give-up') return this.enter('result');
@@ -354,6 +358,7 @@ export class Game {
     saved.party = null;
     if (this.state === 'gather') {
       saved.players = this.menus.evening.players;
+      saved.courses = courses;
       save(saved);
     }
     const open = NIGHTS.filter((night) => isOpen(saved.nights, night));
@@ -529,7 +534,7 @@ export class Game {
       this.showTree();
       menus.tree(this.saved);
     } else if (state === 'gather') {
-      menus.gather(this.saved.players, Party.read(this.saved.party));
+      menus.gather(this.saved.players, this.saved.courses, Party.read(this.saved.party));
     } else if (state === 'turn') {
       menus.turn(this.party!);
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name);
@@ -555,7 +560,8 @@ export class Game {
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
     const { newBest, news } = this.counts ? this.keep(result, wishes) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
     const distance = night === ENDLESS ? Math.floor(flight.s) : null;
-    const next = challenge ? undefined : nightAfter(night);
+    // Whoever wins a challenge goes on with the journey, if the flight was a part of it.
+    const next = challenge && !(race?.won && this.counts) ? undefined : nightAfter(night);
     menus.result(night, result, {
       wishes: (this.lettersHere ? wishesOf(night.id) : []).map((wish, i) => ({
         done: this.saved.nights[night.id]?.wishes?.includes(i) ?? false,
@@ -564,6 +570,7 @@ export class Game {
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
       newBest, news, distance, race, daring: this.level === 'daring', postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0,
     });
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);
   }
@@ -631,7 +638,10 @@ export class Game {
       const before = structuredClone(this.saved.nights);
       grant(this.saved.nights, this.night, [i]);
       save(this.saved);
-      this.hud.wish(wish, newTeams(before, this.saved.nights)[0]?.name);
+      const team = newTeams(before, this.saved.nights)[0]?.name;
+      // On the very first night nobody has heard of the letters; the result shows them.
+      if (!this.before.hollow?.rating && !team) return;
+      this.hud.wish(wish, team);
       this.sound.wish();
     });
   }

@@ -167,7 +167,7 @@ class Pool<T extends THREE.Object3D> {
 }
 
 interface Beam extends THREE.Group {
-  userData: { material: THREE.ShaderMaterial; gift: THREE.Mesh };
+  userData: { material: THREE.ShaderMaterial; gift: THREE.Mesh; crest: THREE.Mesh };
 }
 
 /** Everything in a flight that moves or can be collected. Reads the flight every frame. */
@@ -249,15 +249,20 @@ export class Actors {
     this.wreaths = new Pool(mesh(ringShape.build().geometry, this.snowy), this.group);
     const column = new THREE.CylinderGeometry(1.25, 0.7, 11, 18, 1, true).translate(0, 5.5, 0);
     const gift = buildPresent('#e2304a', '#ffe27a');
+    // Golden chimneys are known by their star, not only by a colour.
+    const crestShape = new Builder();
+    star(crestShape, [0, 0, 0], 0.62, '#ffe27a', 2.2);
+    const crest = crestShape.build().geometry;
     this.beams = new Pool<Beam>(() => {
       const beam = new THREE.Group() as unknown as Beam;
       const material = beamMaterial();
       const light = new THREE.Mesh(column, material);
       const icon = new THREE.Mesh(gift, this.material);
-      light.frustumCulled = icon.frustumCulled = false;
+      const top = new THREE.Mesh(crest, this.material);
+      light.frustumCulled = icon.frustumCulled = top.frustumCulled = false;
       light.renderOrder = 3;
-      beam.add(light, icon);
-      beam.userData = { material, gift: icon };
+      beam.add(light, icon, top);
+      beam.userData = { material, gift: icon, crest: top };
       return beam;
     }, this.group);
     this.ring = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2), aimMaterial());
@@ -470,7 +475,7 @@ export class Actors {
   /** `coming`: how far a present on its way to this chimney has got, 0 to 1. */
   private placeBeam(target: Target, good: boolean, time: number, ahead: number, coming: number | null, color: THREE.Color, tall = 1): void {
     const beam = this.beams.take();
-    const { material, gift } = beam.userData;
+    const { material, gift, crest } = beam.userData;
     beam.position.set(target.x, target.y, -target.s);
     const width = 1 - (coming ?? 0) * 0.75;
     beam.scale.set(width, 1, width);
@@ -480,6 +485,8 @@ export class Actors {
     gift.visible = coming === null;
     gift.position.y = 3.1 + Math.sin(time * 3 + target.id) * 0.3;
     gift.rotation.y = time * 1.6;
+    crest.visible = target.gold && coming === null;
+    crest.position.y = gift.position.y + 2.5;
     gift.scale.setScalar((target.gold ? 1.5 : 1.15) * (good ? 1.2 : 1));
   }
 

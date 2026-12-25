@@ -160,6 +160,7 @@ export class Hud {
     this.post.classList.toggle('is-read', flight.s > 88);
     this.set('hint', this.hint(flight, device, dt));
     this.element.dataset.device = device;
+    this.element.classList.toggle('is-gentle', flight.rules.autoThrow);
     if (this.words.length) this.spoken.textContent = `${this.words.splice(0).join('. ')}.`;
   }
 
