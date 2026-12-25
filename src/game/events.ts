@@ -1,4 +1,4 @@
-import type { Hazard, Pickup, Star, Target, Wreath } from './course';
+import type { Hazard, Jelly, Pickup, Star, Target, Wreath } from './course';
 import type { Loot } from './magpie';
 
 export interface Present {
@@ -63,6 +63,8 @@ export type FlightEvent =
   | { type: 'feast'; target: Target; x: number; count: number; isFull: boolean; points: number }
   /** A snowman has got a present. */
   | { type: 'friend'; snowman: Hazard; points: number }
+  /** Dived onto a giant jelly. */
+  | { type: 'bounce'; jelly: Jelly; points: number }
   | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
   | { type: 'express'; points: number }
   | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null }

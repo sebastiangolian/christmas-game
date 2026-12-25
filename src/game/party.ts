@@ -37,7 +37,7 @@ const FIRST_GALLOP = [0.6, 1.2, 0.6, 1.6];
 /** A course over a land for one evening. */
 export const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, made: Made = 4): Night => {
   const rhythm = made ? rhythmFor(seed, night.land) : undefined;
-  return { ...night, rhythm: made === 1 && rhythm === RHYTHMS.gallop ? FIRST_GALLOP : rhythm, curtains: made >= 2 ? night.curtains : undefined, blockers: made === 4 ? night.blockers : undefined, drifting: made === 4 ? night.drifting : undefined, feasts: made === 4 ? night.feasts : undefined, countdown: made >= 3 ? night.countdown : undefined, id: 'party', seed, length: 1800 };
+  return { ...night, rhythm: made === 1 && rhythm === RHYTHMS.gallop ? FIRST_GALLOP : rhythm, curtains: made >= 2 ? night.curtains : undefined, blockers: made === 4 ? night.blockers : undefined, drifting: made === 4 ? night.drifting : undefined, feasts: made === 4 ? night.feasts : undefined, jellies: made === 4 ? night.jellies : undefined, countdown: made >= 3 ? night.countdown : undefined, id: 'party', seed, length: 1800 };
 };
 
 /** Courses for one evening, from easy to hard. Nobody has flown them before, not even the owner of the game. */

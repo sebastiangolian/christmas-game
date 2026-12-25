@@ -118,6 +118,10 @@ export class Sound {
         this.chime(now, event.target.gold ? 67 : 71 + Math.min(4, Math.floor(event.combo / 3)), event.target.gold ? 7 : event.perfect ? 4 : 3, 0.24, 0.9);
         this.thump(now, 0.3, 190, 90);
         break;
+      case 'bounce':
+        // From low to high, like a spring.
+        this.thump(now, 0.32, 150, 520);
+        break;
       case 'friend':
         this.chime(now, 76, 4, 0.2, 0.8);
         break;
