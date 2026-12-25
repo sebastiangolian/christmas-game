@@ -129,6 +129,12 @@ export class Sound {
         // Dozens of them in a minute: soft and never shrill.
         this.ping(now, starPitch(this.chord(now), event.streak), event.streak < 6 ? 0.1 : 0.07);
         break;
+      case 'dared':
+        this.ping(now, starPitch(this.chord(now), event.count + 3), 0.12);
+        break;
+      case 'dare':
+        this.chime(now, 76, 5, 0.18, 0.9);
+        break;
       case 'pickup':
         this.chime(now, 72, 5, 0.18, 0.6);
         if (event.pickup.kind === 'comet') this.hiss(now, 1.4, 300, 4000, 0.22);

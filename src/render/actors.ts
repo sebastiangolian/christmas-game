@@ -15,11 +15,21 @@ import { star, wreathRing } from './models/props';
 import { buildPresent } from './models/sleigh';
 
 const MAX_STARS = 140;
+const MAX_DARES = 25;
 const PAPERS = [['#e2304a', '#ffe27a'], ['#2f9f62', '#fff6ec'], ['#3f7fe8', '#ffd34d'], ['#a650dc', '#b8ffe8'], ['#ff8a3c', '#fff6ec']] as const;
 
 const starShape = (): THREE.BufferGeometry => {
   const b = new Builder();
   star(b, [0, 0, 0], 0.62, '#ffd85e', 0.9);
+  return b.build().geometry;
+};
+
+/** Larger, blue and with a white heart: they mean something else, and not only by their colour. */
+const dareShape = (): THREE.BufferGeometry => {
+  const b = new Builder();
+  star(b, [0, 0, 0], 1, '#0b62ff', 0.75);
+  star(b, [0, 0, 0.16], 0.4, '#e8f6ff', 1.1);
+  star(b, [0, 0, -0.16], 0.4, '#e8f6ff', 1.1);
   return b.build().geometry;
 };
 
@@ -184,6 +194,7 @@ export class Actors {
   private readonly snowy = solidMaterial({ snow: 1, dissolves: true });
   private readonly wet = solidMaterial({ snow: 0, roughness: 0.22, dissolves: true, fade: [10, 15] });
   private readonly stars: THREE.InstancedMesh;
+  private readonly dares: THREE.InstancedMesh;
   private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
   /** The pools geysers rise from. */
   private readonly puddles: Pool<THREE.Mesh>;
@@ -214,7 +225,9 @@ export class Actors {
   constructor() {
     this.stars = new THREE.InstancedMesh(starShape(), this.material, MAX_STARS);
     this.stars.frustumCulled = false;
-    this.group.add(this.stars);
+    this.dares = new THREE.InstancedMesh(dareShape(), this.material, MAX_DARES);
+    this.dares.frustumCulled = false;
+    this.group.add(this.stars, this.dares);
     const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, shadow = true) => () => {
       const result = new THREE.Mesh(geometry, material);
       result.castShadow = shadow;
@@ -290,6 +303,7 @@ export class Actors {
     this.wish.set(LANDS[landAt(flight.night, flight.s).land].beam);
     this.bright = BRIGHT.has(landAt(flight.night, flight.s).land);
     let count = 0;
+    let dares = 0;
     // The snowy square with the tree lies behind the finish. Nothing of the course belongs there.
     const inside = ({ s }: { s: number }): boolean => s <= flight.finish;
     for (let index = from; index <= to; index++) {
@@ -297,6 +311,11 @@ export class Actors {
       for (const item of chunk.stars.filter(inside)) {
         if (count >= MAX_STARS || item.s < flight.s - (plain ? 40 : 12) || flight.takenStars.has(item.id) || (closeUp && item.s - flight.s > -4 && item.s - flight.s < 14)) continue;
         this.placeStar(count++, item, time);
+      }
+      if (flight.showsDares && !closeUp) {
+        for (const { id, stars } of chunk.dares) {
+          for (const item of stars) if (dares < MAX_DARES && item.s > flight.s - 12 && !flight.dared.get(id)?.has(item.id)) this.placeStar(dares++, item, time, this.dares);
+        }
       }
       for (const hazard of chunk.hazards.filter(inside)) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
       for (const wreath of chunk.wreaths.filter(inside)) {
@@ -315,6 +334,8 @@ export class Actors {
     }
     this.stars.count = count;
     this.stars.instanceMatrix.needsUpdate = true;
+    this.dares.count = dares;
+    this.dares.instanceMatrix.needsUpdate = true;
     for (const present of flight.presents) {
       const mesh = this.presents[present.id % this.presents.length]!.take();
       mesh.position.set(present.x, present.y, -present.s);
@@ -366,15 +387,16 @@ export class Actors {
     });
     seen.forEach((thing) => thing.dispose());
     this.stars.dispose();
+    this.dares.dispose();
     this.group.removeFromParent();
   }
 
-  private placeStar(slot: number, item: Star, time: number): void {
+  private placeStar(slot: number, item: Star, time: number, mesh = this.stars): void {
     this.dummy.position.set(item.x, item.y + Math.sin(time * 2.4 + item.s * 0.3) * 0.12, -item.s);
     this.dummy.rotation.set(0, Math.sin(time * 1.8 + item.s * 0.12) * 0.9, 0);
     this.dummy.scale.setScalar(1);
     this.dummy.updateMatrix();
-    this.stars.setMatrixAt(slot, this.dummy.matrix);
+    mesh.setMatrixAt(slot, this.dummy.matrix);
   }
 
   private placeHazard(hazard: Hazard, flight: Flight): void {

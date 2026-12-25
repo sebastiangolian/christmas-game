@@ -41,6 +41,7 @@ interface Rocket {
   colors: readonly THREE.Color[];
 }
 
+const DARE_COLORS = [new THREE.Color('#3f8dff'), new THREE.Color('#ffffff')];
 const HEART_COLORS = ['#ff4d6d', '#ff9ab0', '#ffd98a'].map((color) => new THREE.Color(color));
 
 export interface Quality {
@@ -365,6 +366,12 @@ export class Stage {
     } else if (event.type === 'star') {
       const { x, y, s } = event.star;
       this.burst(x, y, s + 0.8, [new THREE.Color('#ffe27a'), new THREE.Color('#ffffff')], 9, 4, 0.3, flight.speed);
+    } else if (event.type === 'dared') {
+      const { x, y, s } = event.star;
+      this.burst(x, y, s + 0.8, DARE_COLORS, 16, 6, 0.35, flight.speed);
+    } else if (event.type === 'dare') {
+      this.sleigh.celebrate();
+      this.burst(flight.x, flight.y + 1, flight.s + 4, DARE_COLORS, 80, 12, 0.7, flight.speed);
     } else if (event.type === 'pickup') {
       const { x, y, s } = event.pickup;
       this.burst(x, y, s, [new THREE.Color('#ffffff'), new THREE.Color('#ff9ad0'), new THREE.Color('#8fe8ff')], 50, 8, 0.5, flight.speed);

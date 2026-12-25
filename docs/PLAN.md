@@ -56,6 +56,12 @@ they will do before they do it. Later nights place them closer to the good line.
 Nights 7 to 9 are the way home after the storm. They look warm and bright, because six nights in a row were blue.
 Night 10 is an encore, a week later.
 
+From night 2 on, trails of five blue stars pass a cloud, a balloon, a tree, a tower, a lollipop, a toy, a geyser or a
+thundercloud at arm's length, away from the good line and from chimneys that wait. A whole trail raises the multiplier by
+one step and pays 250 points times the multiplier. However the danger sways, nobody is hit who flies through the middle of
+the stars. A pilot who takes all of them gets 1 to 25 percent more points and misses a few presents. There are none on
+gentle flights and with the last heart.
+
 In the middle of nights 5, 7 and 9 and of Endless Night a magpie drops stolen presents beside the good line: a
 chase for points in between the chimneys. No star depends on it.
 
@@ -139,6 +145,7 @@ Each step was one pull request that left the game working.
 23. More ways to play: two on one sleigh at the same time, a calendar with the flights of all days
 24. A second playtest, with a small child and over three weeks: any finger steers, a tap flies there, today's flight on the title, sleighs for the calendar
 25. Two on one sleigh, an ending, and one clear thing to do after it
+26. A reason to leave the good line: a miss forgives, close calls and the express pay, trails of blue stars dare
 
 ## Done means
 

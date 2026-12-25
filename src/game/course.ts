@@ -1,8 +1,8 @@
 import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { HOUSES, type HouseKind } from './houses';
-import { PLANE, rocketPhase } from './hazards';
-import { arrival, difficulty, landAt, madeOf, ramp, type HazardKind, type Night } from './nights';
+import { distanceTo, hazardShapes, PLANE, rocketPhase } from './hazards';
+import { arrival, difficulty, landAt, madeOf, ramp, type HazardKind, type Night, NIGHTS } from './nights';
 
 /** Distances are in metres: x to the right, y up, s forward along the flight. */
 export const CHUNK = 80;
@@ -70,6 +70,12 @@ export interface Hazard {
   phase: number;
 }
 
+/** Five special stars that lead past something dangerous, within an arm's length of it. */
+export interface Dare {
+  id: number;
+  stars: Star[];
+}
+
 export interface Chunk {
   index: number;
   houses: House[];
@@ -77,7 +83,17 @@ export interface Chunk {
   pickups: Pickup[];
   hazards: Hazard[];
   wreaths: Wreath[];
+  dares: Dare[];
 }
+
+/** Those that stay about where they are. The room around them counts at their worst moment. */
+export const DARING: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'pine', 'tower', 'lollipop', 'jack', 'geyser', 'thunder']);
+/** `room`: metres between the middle of the sleigh and the danger, a little more than the sleigh needs. */
+export const DARE = { count: 5, apart: 6.5, room: 1.45, points: 250 };
+
+/** The least room to a danger at a place, wherever it sways. A cloud needs 63 seconds until it moves the same way again. */
+const swayRoom = (hazard: Hazard, x: number, y: number, s: number): number =>
+  Math.min(...Array.from({ length: 90 }, (_, i) => Math.min(...hazardShapes(hazard, i * 0.7).map((shape) => distanceTo(shape, x, y, s)))));
 
 /** Hazards that touch no ground. */
 const FLOATING: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'thunder', 'geese', 'plane']);
@@ -239,7 +255,7 @@ export class Course {
     const { night, seed } = this;
     const start = index * CHUNK;
     const end = start + CHUNK;
-    const chunk: Chunk = { index, houses: [], stars: [], pickups: [], hazards: [], wreaths: [] };
+    const chunk: Chunk = { index, houses: [], stars: [], pickups: [], hazards: [], wreaths: [], dares: [] };
     if (index < 0) return chunk;
     const targets = this.targetsUpTo(end + 200).filter((house) => house.s >= start && house.s < end);
     chunk.houses.push(...targets);
@@ -247,6 +263,7 @@ export class Course {
     this.addHouses(chunk, start, Random.for(seed, 211, index));
     this.addStars(chunk, start, end);
     this.addWreath(chunk, start);
+    this.addDare(chunk, start, end);
     // Nothing to collect or to avoid around the tree at the end.
     const { openFrom } = this;
     if (end > openFrom - 60) {
@@ -258,6 +275,7 @@ export class Course {
       }
       chunk.hazards = chunk.hazards.filter(before);
       chunk.wreaths = chunk.wreaths.filter(before);
+      chunk.dares = chunk.dares.filter(({ stars }) => stars.every(before));
       chunk.houses = chunk.houses.filter((house) => house.s < openFrom - 40);
     }
     return chunk;
@@ -366,6 +384,38 @@ export class Course {
     if (giantAt && !harsh && s >= start && s < end) {
       chunk.stars = chunk.stars.filter((star) => Math.abs(star.s - s) > 4);
       chunk.pickups = [{ id: chunk.index, kind: 'cocoa', ...this.guide(s), s }];
+    }
+  }
+
+  /** A second line of stars for whoever is not afraid. The good line stays as it is. */
+  private addDare(chunk: Chunk, start: number, end: number): void {
+    // Nobody has to choose on the very first night.
+    if (this.night.id === NIGHTS[0].id) return;
+    const half = (DARE.count - 1) / 2;
+    for (const hazard of chunk.hazards) {
+      const reach = half * DARE.apart;
+      if (!DARING.has(hazard.kind) || hazard.s - reach < start || hazard.s + reach > end) continue;
+      // Where a present has to be thrown there is enough to do.
+      if (this.targetsUpTo(end + 100).some(({ target }) => Math.abs(target!.s - throwLead(this.night, target!.s) - hazard.s) < reach - 1)) continue;
+      const line = this.guide(hazard.s);
+      const side = line.x < hazard.x ? -1 : 1;
+      // As close as nobody can be hit who flies through the middle of the stars, however the danger sways.
+      let x = hazard.x;
+      while (Math.abs(x) <= HALF_WIDTH && swayRoom(hazard, x, line.y, hazard.s) < DARE.room) x += side * 0.2;
+      const detour = Math.abs(x - line.x);
+      if (Math.abs(x) > HALF_WIDTH - 0.5 || detour < 1.6 || detour > 6) continue;
+      const stars = Array.from({ length: DARE.count }, (_, i): Star => {
+        const s = hazard.s + (i - half) * DARE.apart;
+        const good = this.guide(s);
+        const bend = [0.6, 0.92, 1][Math.round(half - Math.abs(i - half))]!;
+        return { id: chunk.index * 100 + i, x: good.x + (x - good.x) * bend, y: good.y + (line.y - good.y) * bend, s };
+      });
+      const isFree = stars.every((star) => chunk.hazards.every((other) => swayRoom(other, star.x, star.y, star.s) >= DARE.room - 0.01));
+      // On the way there and back nothing else stands on this side.
+      const isAlone = chunk.hazards.every((other) => other === hazard || Math.abs(other.s - hazard.s) > reach + 14 || Math.abs(other.x - x) > 5.5);
+      if (!isFree || !isAlone || [...chunk.pickups, ...chunk.wreaths].some((thing) => Math.abs(thing.s - hazard.s) < reach - 1)) continue;
+      chunk.dares.push({ id: chunk.index, stars });
+      return;
     }
   }
 
