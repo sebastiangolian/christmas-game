@@ -1014,3 +1014,47 @@ test('a daring flight counts the presents to the crown', async ({ page }) => {
   await page.getByRole('button', { name: 'Journey' }).click();
   await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText(/Crown: \d+ more/);
 });
+
+test('nobody explains the express again after a reload', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"known":{"express":true,"magpie":"yes"}}'));
+  await page.reload();
+  const hints = await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.auto = true;
+    const seen = new Set<string>();
+    // Step by step with the display, like the player sees it.
+    return new Promise<string[]>((done) => {
+      const look = () => {
+        window.sleigh.skip(0.4);
+        seen.add(document.querySelector('.hint')!.textContent!);
+        if (window.sleigh.flight.s < 700) requestAnimationFrame(look);
+        else done([...seen]);
+      };
+      look();
+    });
+  });
+  expect(hints.join()).not.toContain('express');
+});
+
+test('a long endless flight brings a name', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":3,"score":9}},"distance":2950}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByRole('button', { name: /Endless Night/ })).toContainText('3 km make you a Night Owl.');
+  await page.evaluate(() => {
+    window.sleigh.start('endless');
+    window.sleigh.flight.s = 2990;
+    window.sleigh.auto = true;
+    window.sleigh.skip(0.6);
+  });
+  await expect(page.locator('.float-wish')).toHaveText('3 km! Night Owl');
+  await page.evaluate(() => {
+    window.sleigh.flight.hearts = 1;
+    window.sleigh.auto = false;
+    for (let i = 0; i < 400 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(0.5);
+  });
+  await expect(page.getByText('From now on you are a Night Owl!')).toBeVisible();
+  await page.getByRole('button', { name: 'Journey' }).click();
+  await expect(page.getByRole('button', { name: /Endless Night/ })).toContainText('6 km make you a Star Wanderer.');
+});

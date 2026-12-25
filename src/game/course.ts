@@ -20,6 +20,8 @@ const OUTRO = 110;
 const ARCH_GAP = 48;
 /** The first snowman waits until the hands know what they do. */
 const FIRST_SNOWMAN = 340;
+/** From here on cocoa gets rare in Endless Night, metres. */
+const THIN_AIR = 7000;
 /** Before the giant hangs a cup of cocoa, this far from his plain. */
 const COCOA_BEFORE_GIANT = 30;
 
@@ -330,7 +332,7 @@ export class Course {
     if (start > INTRO && random.chance(this.night.pickupChance ?? 0.34)) {
       const s = random.range(start + 10, end - 10);
       const path = this.guide(s);
-      const kind = weighted<PickupKind>(random, this.night.pickups ?? { cocoa: 3, magnet: 3, comet: 2 });
+      const kind = weighted<PickupKind>(random, this.night.pickups ?? { cocoa: start > THIN_AIR && !Number.isFinite(this.night.length) ? 1 : 3, magnet: 3, comet: 2 });
       const x = clamp(path.x + random.sign() * random.range(3, 6), -HALF_WIDTH + 1, HALF_WIDTH - 1);
       const y = clamp(path.y + random.range(-1, 3), MIN_Y + 1, MAX_Y - 1);
       chunk.stars = chunk.stars.filter((star) => Math.hypot(star.s - s, star.x - x) > 3);
