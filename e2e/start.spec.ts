@@ -995,7 +995,7 @@ test("New Year's Eve counts down to midnight", async ({ page }) => {
     const { flight } = window.sleigh;
     while (flight.finish - flight.s > flight.speed * 0.6) window.sleigh.skip(0.05);
   });
-  await expect(page.locator('.float-midnight', { hasText: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator('.float-midnight', { hasText: 'Happy New Year!' })).toBeVisible({ timeout: 45_000 });
   // The words fit on the smallest phone, also at the moment when they are largest.
   expect(await page.locator('.float-midnight').evaluate((item) => (item as HTMLElement).offsetWidth)).toBeLessThan(320 / 1.12);
   await page.evaluate(() => {
@@ -1444,7 +1444,7 @@ test('there is one word at a time in the middle, and the countdown has a line to
     while (flight.finish - flight.s > flight.speed * 6) window.sleigh.skip(0.1);
     document.querySelectorAll('.float').forEach((item) => item.remove());
   });
-  await page.waitForFunction(() => document.querySelector('.float-count') && document.querySelector('.float-wish'), undefined, { timeout: 25_000 });
+  await page.waitForFunction(() => document.querySelector('.float-count') && document.querySelector('.float-wish'), undefined, { timeout: 45_000 });
   // Both grow and shrink around their middle, so their sizes come from the layout.
   const [spaces, room] = await page.evaluate(() => {
     const middle = (item: Element) => item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2;

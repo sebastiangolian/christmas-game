@@ -4,9 +4,9 @@ const port = Number(process.env.E2E_PORT ?? 4319);
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 90_000,
-  // Without a graphics card the game runs in slow motion.
-  expect: { timeout: process.env.CI ? 25_000 : 5_000 },
+  timeout: process.env.CI ? 180_000 : 90_000,
+  // Without a graphics card the game runs in slow motion, and a busy computer may need half a minute for its first picture.
+  expect: { timeout: process.env.CI ? 45_000 : 5_000 },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   workers: 3,
@@ -15,7 +15,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     viewport: { width: 960, height: 540 },
-    actionTimeout: process.env.CI ? 25_000 : 5_000,
+    actionTimeout: process.env.CI ? 45_000 : 5_000,
     screenshot: 'only-on-failure',
     launchOptions: {
       // CI has no GPU: WebGL runs on the software renderer there.

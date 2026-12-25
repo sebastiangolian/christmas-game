@@ -309,7 +309,7 @@ export class Stage {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    this.fit(width, height, 1);
+    this.fit(width, height, Math.min(1, this.quality.pixels));
     this.drawnAt = -Infinity;
     this.render(shared.time.value, 0, false);
     // The picture is only there until the end of this task.
