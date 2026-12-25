@@ -58,6 +58,8 @@ export interface Saved {
   team: string;
   /** Longest Endless Night, metres. */
   distance: number;
+  /** The same for a race against the dawn. */
+  dawn: number;
   daily: DailyRecord | null;
   /** The calendar with the flights of all days. */
   windows: Windows;
@@ -101,7 +103,7 @@ export const readNights = (data: unknown): Progress => {
   return nights;
 };
 
-const fresh = (): Saved => ({ known: { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, daresTold: 0, expressTold: 0, opponents: 0 }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, told: [], signature: '' });
+const fresh = (): Saved => ({ known: { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, daresTold: 0, expressTold: 0, opponents: 0 }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, told: [], signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -112,6 +114,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       sleigh?: unknown;
       team?: unknown;
       distance?: unknown;
+      dawn?: unknown;
       daily?: unknown;
       windows?: unknown;
       logbook?: unknown;
@@ -137,6 +140,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;
     if (typeof data?.team === 'string') saved.team = data.team;
     saved.distance = readAmount(data?.distance);
+    saved.dawn = readAmount(data?.dawn);
     saved.known = { express: data?.known?.express === true, magpie: data?.known?.magpie === true, dares: data?.known?.dares === true, crown: data?.known?.crown === true, ghost: data?.known?.ghost === true, curtains: readAmount(data?.known?.curtains), daresTold: readAmount(data?.known?.daresTold), expressTold: readAmount(data?.known?.expressTold), opponents: readAmount(data?.known?.opponents) };
     saved.daily = readDaily(data?.daily);
     saved.windows = data?.windows === undefined ? firstWindows(saved.daily) : readWindows(data.windows);

@@ -3,6 +3,7 @@ const svg = (body: string, viewBox = '0 0 24 24'): string => `<svg viewBox="${vi
 
 export const icons = {
   heart: svg('<path fill="currentColor" d="M12 21S2.5 14.8 2.5 8.4A5 5 0 0 1 12 6a5 5 0 0 1 9.5 2.4C21.5 14.8 12 21 12 21z"/>'),
+  sun: svg('<circle cx="12" cy="12" r="5" fill="#ffd45c"/><path fill="none" stroke="#ff9a4c" stroke-width="2.400" stroke-linecap="round" d="M12 1.800v2.400M12 19.800v2.400M1.800 12h2.400M19.800 12h2.400M4.800 4.800l1.700 1.700M17.500 17.500l1.700 1.700M4.800 19.200l1.700-1.700M17.500 6.500l1.700-1.700"/>'),
   star: svg('<path fill="currentColor" d="m12 1.8 3.1 6.6 7.1.9-5.2 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.2-5 7.1-.9z"/>'),
   gift: svg('<path fill="#e2304a" d="M3 10h18v11H3z"/><path fill="#ff5a6e" d="M2 6h20v5H2z"/><path fill="#ffd45c" d="M10.2 6h3.6v15h-3.6z"/><path fill="none" stroke="#ffd45c" stroke-width="2" d="M12 6C10 1 4.5 1.5 5.5 4.5 6 6 12 6 12 6zm0 0c2-5 7.5-4.5 6.5-1.5C18 6 12 6 12 6z"/>'),
   sleigh: svg('<path fill="#e2304a" d="M4 7c3 0 3 3 6 3h5c2 0 2-5 5-5 1.5 0 2 1 2 2 0 5-2 9-6 9H8c-3 0-4-3-4-9z"/><path fill="none" stroke="#ffd45c" stroke-width="1.8" stroke-linecap="round" d="M7 16v3m9-3v3M2 19h16c2 0 4-1 4-3"/>'),

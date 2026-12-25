@@ -12,7 +12,21 @@ export const RANKS: readonly Rank[] = [
   { metres: 25_000, name: 'Friend of the Dawn' },
 ];
 
-/** The highest rank for the longest flight so far. */
-export const rankOf = (distance: number): Rank | null => RANKS.filter(({ metres }) => distance >= metres).at(-1) ?? null;
+/** The same for a race against the dawn, which is over sooner. */
+export const DAWN_RANKS: readonly Rank[] = [
+  { metres: 2000, name: 'Early Bird' },
+  { metres: 4000, name: 'Dawn Chaser' },
+  { metres: 6000, name: 'Keeper of the Night' },
+  { metres: 9000, name: 'Shadow of the Sun' },
+  { metres: 13_000, name: 'Master of the Dawn' },
+];
 
-export const nextRank = (distance: number): Rank | null => RANKS.find(({ metres }) => distance < metres) ?? null;
+/** With the right word before it. */
+export const called = ({ name }: Rank): string => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+
+const ranks = (race: boolean): readonly Rank[] => (race ? DAWN_RANKS : RANKS);
+
+/** The highest rank for the longest flight so far. `race`: against the dawn. */
+export const rankOf = (distance: number, race = false): Rank | null => ranks(race).filter(({ metres }) => distance >= metres).at(-1) ?? null;
+
+export const nextRank = (distance: number, race = false): Rank | null => ranks(race).find(({ metres }) => distance < metres) ?? null;

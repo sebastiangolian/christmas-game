@@ -1,6 +1,7 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
 import { CHUNK, COUNTDOWN, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type PickupKind, type Target } from './course';
+import { Dawn, DAWN } from './dawn';
 import type { Aim, Fault, FlightEvent, Present, Snowball } from './events';
 import { Express, EXPRESS_X, WAGONS } from './express';
 import { Crown, CROWN, TREE_AHEAD } from './crown';
@@ -74,6 +75,8 @@ export class Flight {
   vy = 0;
   speed: number;
   hearts: number;
+  /** The seconds that are left on a race against the dawn, instead of hearts. */
+  readonly dawn: Dawn | null;
   score = 0;
   stars = 0;
   delivered = 0;
@@ -147,6 +150,7 @@ export class Flight {
     this.course = new Course(night, seed);
     this.speed = night.speed[0];
     this.hearts = rules.hearts;
+    this.dawn = rules.dawn ? new Dawn(night) : null;
     this.finish = night.length;
     this.express = hasTrack(night, 1) ? new Express(night) : null;
     this.crown = Number.isFinite(night.length) && !night.giantAt ? new Crown(seed) : null;
@@ -208,6 +212,7 @@ export class Flight {
     this.moveSnowballs(dt);
     this.checkHazards();
     this.course.forgetBefore(Math.floor(this.s / CHUNK) - 2);
+    if (this.phase === 'flying' && this.dawn?.step(dt)) this.lose();
     if (this.phase === 'flying' && this.s >= this.finish) {
       this.phase = 'arrived';
       this.events.push({ type: 'arrived' });
@@ -492,8 +497,19 @@ export class Flight {
     this.deliveredIds.add(target.id);
     const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
     this.score += points;
+    if (this.dawn) this.shift(this.dawn.worthOf(this.s, perfect, target.gold));
     this.events.push({ type: 'delivered', target, points, perfect, combo: this.row.count });
     this.strike(target, true);
+  }
+
+  /** Seconds that push the dawn away, or bring it closer. */
+  private shift(seconds: number): void {
+    if (this.dawn) this.events.push({ type: 'time', seconds: this.dawn.add(seconds) });
+  }
+
+  private lose(): void {
+    this.phase = 'lost';
+    this.events.push({ type: 'lost' });
   }
 
   /** Every present strikes the clock; a second without one goes by quietly. */
@@ -566,6 +582,7 @@ export class Flight {
         this.events.push({ type: 'dared', star, count: taken.size });
         if (taken.size < stars.length) continue;
         this.dares++;
+        this.shift(DAWN.trail);
         this.row.jump();
         const points = DARE.points * this.multiplier;
         this.score += points;
@@ -637,6 +654,7 @@ export class Flight {
       this.caughtLoot.add(loot.id);
       const points = 150;
       this.score += points;
+      this.shift(DAWN.loot);
       this.events.push({ type: 'caught', loot, count: caught(), points });
     }
     if (s < theft.to) return;
@@ -654,6 +672,10 @@ export class Flight {
     if (kind === 'magnet') this.magnet = MAGNET_TIME;
     if (kind === 'comet') this.comet = COMET_TIME;
     if (kind !== 'cocoa') return false;
+    if (this.dawn) {
+      this.shift(DAWN.cocoa);
+      return true;
+    }
     if (this.hearts < this.rules.hearts) {
       this.hearts++;
       return true;
@@ -738,13 +760,13 @@ export class Flight {
     if (this.safe > 0 || this.comet > 0 || this.phase !== 'flying') return;
     this.hits++;
     this.mishaps.hits[by] = (this.mishaps.hits[by] ?? 0) + 1;
-    this.hearts--;
+    if (this.dawn) this.shift(-DAWN.hit);
+    else this.hearts--;
     this.safe = SAFE_TIME;
     this.row.hit();
     this.events.push({ type: 'hit', hearts: this.hearts, x: at.x, y: at.y, s: at.s });
     if (this.hearts <= 0) {
-      this.phase = 'lost';
-      this.events.push({ type: 'lost' });
+      this.lose();
     }
   }
 }

@@ -1,4 +1,5 @@
 import { CHUNK, DARE } from '../game/course';
+import { DAWN } from '../game/dawn';
 import { WAGONS } from '../game/express';
 import { nextRank, type Rank } from '../game/ranks';
 import type { Known } from '../store';
@@ -35,6 +36,8 @@ const HINT_TIME = 4;
 const DARE_HINTS = 3;
 /** Flights on which the train is explained to somebody who never flies there. */
 const EXPRESS_HINTS = 3;
+/** Seconds until dawn from which on the clock turns red. */
+const DAWN_SOON = 8;
 /** Somebody of the story flies along: said on the first flights. */
 const OPPONENT_HINTS = 3;
 /** So many points behind, and with less than half of theirs, there is no race any more. */
@@ -60,6 +63,10 @@ export class Hud {
   private knowsHow = false;
   /** Seconds to midnight that were shown last. */
   private countdown = 11;
+  /** Has said that the dawn is near. */
+  private warned = false;
+  /** What the event that comes next has brought in a race against the dawn. */
+  private seconds: number | null = null;
   private multiplier = 1;
   /** What the multiplier was, when it has just gone down. */
   private lowered: number | null = null;
@@ -140,10 +147,12 @@ export class Hud {
   }
 
   /** `wishes`: letters to show for the first moments. `record`: metres of the longest endless flight. */
-  reset(wishes: readonly Wish[] = [], knowsHow = false, record = 0): void {
+  reset(wishes: readonly Wish[] = [], knowsHow = false, record = 0, race = false): void {
     this.record = record;
     this.best = record;
-    this.ahead = nextRank(0);
+    this.ahead = nextRank(0, race);
+    this.warned = false;
+    this.seconds = null;
     this.knowsHow = knowsHow;
     this.shown.clear();
     this.wishes = wishes;
@@ -231,8 +240,23 @@ export class Hud {
     this.set('ready', left > 0 ? `<b>${left}</b>` : '');
   }
 
+  /** The seconds of the night that are left, in place of the hearts. */
+  private showDawn(left: number): void {
+    const seconds = Math.ceil(left);
+    this.set('hearts', `<span class="until-dawn${seconds <= DAWN_SOON ? ' is-soon' : ''}">${icons.sun}<b>${seconds}</b><i><u style="width:${Math.round((left / DAWN.most) * 50) * 2}%"></u></i></span>`, (slot) =>
+      slot.setAttribute('aria-label', `${seconds} seconds until dawn`),
+    );
+    if (seconds > DAWN_SOON) this.warned = false;
+    else if (!this.warned) {
+      this.warned = true;
+      this.say(`${seconds} seconds until dawn`);
+    }
+  }
+
   update(flight: Flight, device: Device, dt: number, rival: Rival | null = null): void {
-    this.set('hearts', Array.from({ length: Math.max(flight.rules.hearts, flight.hearts) }, (_, i) => `<span class="${i < flight.hearts ? 'full' : 'empty'}">${icons.heart}</span>`).join(''), (slot) =>
+    const { dawn } = flight;
+    if (dawn) this.showDawn(dawn.left);
+    else this.set('hearts', Array.from({ length: Math.max(flight.rules.hearts, flight.hearts) }, (_, i) => `<span class="${i < flight.hearts ? 'full' : 'empty'}">${icons.heart}</span>`).join(''), (slot) =>
       slot.setAttribute('aria-label', `${flight.hearts} of ${flight.rules.hearts} hearts`),
     );
     const gap = flight.score - this.score;
@@ -249,7 +273,7 @@ export class Hud {
       this.set('distance', '');
     } else {
       this.set('gifts', String(flight.delivered));
-      this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m${this.record ? `<small>record ${number.format(this.record)} m</small>` : ''}`);
+      this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m${this.record ? `<small>record ${number.format(this.record)} m</small>` : this.ahead ? `<small>${this.ahead.name} at ${number.format(this.ahead.metres)} m</small>` : ''}`);
       if (this.record && flight.s > this.record && flight.phase === 'flying') {
         this.record = 0;
         this.tellInTheMiddle('Further than ever before!', 3);
@@ -258,7 +282,7 @@ export class Hud {
       if (this.ahead && flight.s >= this.ahead.metres && flight.phase === 'flying') {
         const { metres, name } = this.ahead;
         this.tell(`${number.format(metres / 1000)} km!${metres > this.best ? ` ${name}` : ''}`);
-        this.ahead = nextRank(flight.s);
+        this.ahead = nextRank(flight.s, dawn !== null);
       }
     }
     this.element.classList.toggle('is-endless', !Number.isFinite(flight.night.length));
@@ -320,6 +344,13 @@ export class Hud {
     this.set('lead', `<span class="is-${tone}">${words} ${escape(rival.name)}</span>`);
   }
 
+  /** What something has brought: points, or seconds when nothing else counts. */
+  private gain(points: number): string {
+    const { seconds } = this;
+    this.seconds = null;
+    return seconds === null ? `+${number.format(points)}` : `+${seconds.toFixed(1).replace('.0', '')} s`;
+  }
+
   /** Beside the multiplier: what it was, and why it is less now. */
   private fall(text: string): void {
     const { left, bottom } = this.element.querySelector('.combo')!.getBoundingClientRect();
@@ -333,7 +364,7 @@ export class Hud {
       // Beside the chimney, so the way ahead stays free.
       if (at) at.x += at.x < window.innerWidth / 2 ? -95 : 95;
       const word = event.perfect ? 'Perfect!' : event.target.gold ? 'Golden!' : '';
-      this.float(at, `${word} +${number.format(event.points)}`, event.perfect ? 'perfect' : 'good');
+      this.float(at, `${word} ${this.gain(event.points)}`, event.perfect ? 'perfect' : 'good');
       this.say(`Delivered. ${event.combo} in a row.`);
     } else if (event.type === 'heart') {
       const at = project(event.x, event.y, event.s);
@@ -356,7 +387,7 @@ export class Hud {
     } else if (event.type === 'dare') {
       this.known.dares = true;
       this.trail.left = 0;
-      this.tellInTheMiddle(`Daring! +${number.format(event.points)}`, 3);
+      this.tellInTheMiddle(`Daring! ${this.gain(event.points)}`, 3);
       this.say(`Daring! Every present counts ${event.multiplier} times.`);
     } else if (event.type === 'stroke') {
       this.showSecond(event.left, event.hit ? { x: window.innerWidth / 2, y: this.firstLine() + this.line } : null);
@@ -372,7 +403,7 @@ export class Hud {
     } else if (event.type === 'caught') {
       this.known.magpie = true;
       const at = project(event.loot.x, event.loot.y + 3, event.loot.s);
-      this.float(at, `${event.count} saved +${number.format(event.points)}`, 'good');
+      this.float(at, `${event.count} saved ${this.gain(event.points)}`, 'good');
       this.say(`${event.count} ${event.count === 1 ? 'present' : 'presents'} saved.`);
     } else if (event.type === 'magpie-gone') {
       if (event.points) this.tellInTheMiddle(`All ${event.all} presents saved! +${number.format(event.points)}`, 3);
@@ -388,6 +419,8 @@ export class Hud {
       // Beside the sleigh: the next throw is aimed right in front of it.
       if (at) at.x += (event.fault === 'left' || (event.fault !== 'right' && at.x < window.innerWidth / 2) ? -1 : 1) * 115;
       this.float(at, event.fault ? FAULTS[event.fault] : 'Missed', 'bad');
+    } else if (event.type === 'time') {
+      this.seconds = event.seconds;
     } else if (event.type === 'multiplier') {
       // The event behind it tells why.
       this.lowered = event.up ? null : this.multiplier;
@@ -396,14 +429,17 @@ export class Hud {
       if (this.lowered) this.fall(`Missed one: x${this.multiplier}`);
       this.lowered = null;
     } else if (event.type === 'pickup') {
-      const text = { magnet: 'Star magnet!', comet: 'Comet!', cocoa: event.healed ? 'Hot cocoa: +1 heart' : 'Hot cocoa: +150' }[event.pickup.kind];
+      const text = { magnet: 'Star magnet!', comet: 'Comet!', cocoa: `Hot cocoa: ${this.seconds !== null ? this.gain(0) : event.healed ? '+1 heart' : '+150'}` }[event.pickup.kind];
       this.tellInTheMiddle(text, 2);
     } else if (event.type === 'hit') {
       this.element.classList.remove('is-hurt');
       void this.element.offsetWidth; // Starts the flash again.
       this.element.classList.add('is-hurt');
-      this.say(`Hit. ${event.hearts} ${event.hearts === 1 ? 'heart' : 'hearts'} left.`);
-      if (this.lowered) this.fall(`x${this.lowered} lost`);
+      const cost = this.seconds === null ? '' : `${Math.round(-this.seconds)} seconds`;
+      this.say(cost ? `Hit. ${cost} lost.` : `Hit. ${event.hearts} ${event.hearts === 1 ? 'heart' : 'hearts'} left.`);
+      const lost = [this.lowered ? `x${this.lowered}` : '', cost].filter(Boolean).join(' and ');
+      if (lost) this.fall(`${lost} lost`);
+      this.seconds = null;
       this.lowered = null;
     }
   }
@@ -456,6 +492,7 @@ export class Hud {
       this.expressHint += dt;
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
+    if (flight.dawn && !this.best && flight.s > 15 && flight.s < 160) return 'No hearts tonight. Every present pushes the dawn away!';
     if (this.opponent && flight.s > 15 && flight.s < 125) return `The pale sleigh is ${this.opponent.name}. Can you beat ${number.format(this.opponent.points)} points?`;
     if (this.pair && flight.s < 100 && flight.phase === 'flying') return ROLES[device];
     // Whoever has finished the first night knows how to throw.

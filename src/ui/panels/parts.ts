@@ -6,6 +6,9 @@ import { canFill, isFull } from '../screen';
 
 export const number = new Intl.NumberFormat('en-US');
 
+/** What Endless Night is called for the daring. */
+export const DAWN_NAME = 'Race the dawn';
+
 export const VOLUMES = ['off', 'quiet', 'medium', 'loud'] as const;
 export const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 

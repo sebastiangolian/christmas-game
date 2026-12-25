@@ -1221,7 +1221,7 @@ test('a journey moves to another device and joins the one that is there', async 
 });
 
 test('a journey that is not wanted stays out, and a damaged one says so', async ({ page }) => {
-  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25')}`);
+  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25')}`);
   await expect(page.getByRole('dialog', { name: 'Bring this journey here?' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
@@ -1234,7 +1234,7 @@ test('a journey that is not wanted stays out, and a damaged one says so', async 
 test('a journey that arrives during a flight waits for its end', async ({ page }) => {
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Start flying' }).click();
-  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25');
+  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25');
   await page.evaluate((hash) => (location.hash = hash), link);
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.getByRole('button', { name: 'Leave the flight' }).click();
@@ -1519,4 +1519,30 @@ test('says what a hit and a missed chimney have cost', async ({ page }) => {
     window.sleigh.skip(1 / 60);
   });
   await expect(page.locator('.float-fall')).toHaveText('x3 lost');
+});
+
+test('on Daring, Endless Night is a race against the dawn', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"settings":{"level":"daring"},"distance":7000,"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":3,"score":9}}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /Race the dawn.*Every present buys time/ }).click();
+  await expect(page.locator('.hint')).toHaveText('No hearts tonight. Every present pushes the dawn away!');
+  await expect(page.getByRole('img', { name: /^\d+ seconds until dawn$/ })).toBeVisible();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    while (window.sleigh.flight.delivered < 3) window.sleigh.skip(0.1);
+  });
+  await expect(page.locator('.float-perfect').first()).toContainText(/\+[\d.]+ s$/);
+  await page.evaluate(() => {
+    window.sleigh.auto = false;
+    for (let i = 0; i < 90 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(page.getByText(/The sun is up.* metres more make you an Early Bird\./)).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!));
+  expect(saved.distance).toBe(7000);
+  expect(saved.dawn).toBeGreaterThan(300);
+  await page.getByRole('button', { name: 'Journey' }).click();
+  await expect(page.getByRole('button', { name: /Race the dawn/ })).toContainText('2 km make you an Early Bird.');
+  await page.getByRole('button', { name: 'Classic' }).click();
+  await expect(page.getByRole('button', { name: /Endless Night/ })).toContainText('7,000 m');
 });

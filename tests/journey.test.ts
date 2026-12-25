@@ -7,19 +7,19 @@ import { load } from '../src/store';
 const TODAY = '2026-12-25';
 
 const nothing = (): Luggage => {
-  const { nights, sleigh, team, distance, daily, windows, logbook } = load({ getItem: () => null });
-  return { nights, sleigh, team, distance, daily, windows, logbook };
+  const { nights, sleigh, team, distance, dawn, daily, windows, logbook } = load({ getItem: () => null });
+  return { nights, sleigh, team, distance, dawn, daily, windows, logbook };
 };
 const phone: Luggage = {
   nights: { hollow: { rating: 3, score: 9000, classic: 7000, crown: true, daring: 8000, wishes: [0, 2] }, pines: { rating: 1, score: 4000 } },
-  sleigh: 'aurora', team: 'huskies', distance: 5200,
+  sleigh: 'aurora', team: 'huskies', distance: 5200, dawn: 3100,
   daily: { day: '2026-12-25', score: 7000, rating: 2, streak: 6 },
   windows: { '2026-12': '...................002012' },
   logbook: { flights: 40, presents: 700, metres: 90_000, told: 500 },
 };
 const laptop: Luggage = {
   nights: { hollow: { rating: 2, score: 9900, classic: 6000, wreaths: true, wishes: [1] }, harbour: { rating: 2, score: 5000 } },
-  sleigh: 'classic', team: 'reindeer', distance: 6100,
+  sleigh: 'classic', team: 'reindeer', distance: 6100, dawn: 900,
   daily: { day: '2026-12-18', score: 9000, rating: 3, streak: 9 },
   windows: { '2026-12': '.........1111111113.1' },
   logbook: { flights: 12, presents: 900, metres: 30_000, told: 0 },
@@ -101,7 +101,7 @@ it('keeps the best of both devices', () => {
     pines: { rating: 1, score: 4000 },
     harbour: { rating: 2, score: 5000 },
   });
-  expect(both).toMatchObject({ sleigh: 'classic', team: 'reindeer', distance: 6100, daily: phone.daily, logbook: { flights: 40, presents: 900, metres: 90_000, told: 500 } });
+  expect(both).toMatchObject({ sleigh: 'classic', team: 'reindeer', distance: 6100, dawn: 3100, daily: phone.daily, logbook: { flights: 40, presents: 900, metres: 90_000, told: 500 } });
 });
 
 it('counts nothing twice when the same link is opened again, and both ways lead to the same journey', () => {
