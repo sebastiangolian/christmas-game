@@ -1,5 +1,5 @@
 import { dailyFlight } from './daily';
-import type { Level } from './flight';
+import type { Level } from './rules';
 import { courseId, endlessNight, FIRST_EDITIONS, NIGHTS, type Night } from './nights';
 import { seal, unseal } from './seal';
 import { teamById, type Team } from './teams';

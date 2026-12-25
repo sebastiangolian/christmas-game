@@ -2,7 +2,7 @@ import { around, dayName, daysOf, monthName, monthOf, startOf, starsOn } from '.
 import { FIRST_DAY } from '../../game/challenge';
 import { dailyFlight, longestOf, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
-import type { Level } from '../../game/flight';
+import type { Level } from '../../game/rules';
 import { nextRank, rankOf } from '../../game/ranks';
 import { ENDLESS_STARS, isComplete, isOpen, totalStars, type NightRecord } from '../../progress';
 import type { Saved } from '../../store';

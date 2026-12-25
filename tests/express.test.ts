@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXPRESS_X, WAGONS } from '../src/game/express';
-import { Flight, RULES, type Controls } from '../src/game/flight';
+import { Flight, type Controls } from '../src/game/flight';
+import { RULES } from '../src/game/rules';
 import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';

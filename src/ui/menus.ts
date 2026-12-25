@@ -1,4 +1,4 @@
-import type { Level } from '../game/flight';
+import type { Level } from '../game/rules';
 import type { Luggage } from '../journey';
 import type { Night } from '../game/nights';
 import { FEWEST_PLAYERS, MOST_PLAYERS, type Party, type Player } from '../game/party';

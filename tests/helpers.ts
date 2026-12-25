@@ -1,4 +1,5 @@
-import { STEP, type Controls, type Flight, type FlightEvent } from '../src/game/flight';
+import type { FlightEvent } from '../src/game/events';
+import { STEP, type Controls, type Flight } from '../src/game/flight';
 
 export const still: Controls = { x: 0, y: 0, goal: null, throwing: false };
 

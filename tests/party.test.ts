@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { Flight, RULES } from '../src/game/flight';
+import { Flight } from '../src/game/flight';
+import { RULES } from '../src/game/rules';
 import { NIGHTS } from '../src/game/nights';
 import { Party, partyNights } from '../src/game/party';
 import { autopilot } from '../src/game/pilot';

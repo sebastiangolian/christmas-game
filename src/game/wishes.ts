@@ -7,7 +7,7 @@ const closeTo = (kind: HazardKind) => (flight: Flight): number => flight.closeTo
 /** What a wish asks for. The values come from one flight that reaches the tree. */
 const MEASURES = {
   /** Presents in a row. */
-  row: (flight: Flight) => flight.bestCombo,
+  row: (flight: Flight) => flight.row.best,
   perfects: (flight: Flight) => flight.perfects,
   stars: (flight: Flight) => flight.stars,
   golds: (flight: Flight) => flight.golds,
@@ -131,7 +131,7 @@ const chimneysLeft = (flight: Flight) =>
   flight.course.targetsUpTo(Infinity).filter(({ target }) => !flight.deliveredIds.has(target!.id) && (target!.s > flight.s || flight.presents.some((present) => present.target === target)));
 
 /** What a row goes on from; everything else goes on from what the flight has. */
-const NOW: Partial<Record<Measure, (flight: Flight) => number>> = { row: (flight) => flight.combo, wreaths: (flight) => flight.wreathStreak };
+const NOW: Partial<Record<Measure, (flight: Flight) => number>> = { row: (flight) => flight.row.count, wreaths: (flight) => flight.wreathStreak };
 
 /** Cannot come true on this flight any more. Says so only when nothing that is still ahead could change it. */
 export const isLost = (wish: Wish, flight: Flight): boolean => {

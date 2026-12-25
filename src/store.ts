@@ -1,4 +1,4 @@
-import { LEVELS, type Level } from './game/flight';
+import { LEVELS, type Level } from './game/rules';
 import { opened, readWindows, type Windows } from './game/calendar';
 import { isDay, NAME_LENGTH } from './game/challenge';
 import { dayBefore, type DailyRecord } from './game/daily';

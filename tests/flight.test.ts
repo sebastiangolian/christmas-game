@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
-import { crossing, Flight, RULES, STEP, type Rules } from '../src/game/flight';
+import { crossing, Flight, STEP } from '../src/game/flight';
+import { RULES, type Rules } from '../src/game/rules';
 import { HEART_SIZE } from '../src/game/giant';
 import { daringNight, ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
@@ -58,27 +59,27 @@ describe('presents', () => {
   it('that miss end the row and cost one step of the multiplier', () => {
     const night = NIGHTS[0]!;
     const flight = new Flight(night, night.seed);
-    while (flight.combo < 10) fly(flight, autopilot, 0.1);
+    while (flight.row.count < 10) fly(flight, autopilot, 0.1);
     expect(flight.multiplier).toBe(4);
     while (flight.presents.length || flight.aim.target) fly(flight, () => still, 0.05);
-    const events = fly(flight, (now) => ({ ...still, throwing: now.presents.length === 0 && now.combo > 0 }), 1.4);
+    const events = fly(flight, (now) => ({ ...still, throwing: now.presents.length === 0 && now.row.count > 0 }), 1.4);
     expect(events.map((event) => event.type)).toContain('wasted');
-    expect(flight.combo).toBe(0);
+    expect(flight.row.count).toBe(0);
     expect(events).toContainEqual({ type: 'multiplier', value: 3, up: false });
     // Three more bring the step back.
-    while (flight.combo < 3) fly(flight, autopilot, 0.1);
+    while (flight.row.count < 3) fly(flight, autopilot, 0.1);
     expect(flight.multiplier).toBeGreaterThanOrEqual(3);
   });
 
   it('are worth nothing more after a hit', () => {
     const night = NIGHTS[1]!;
     const flight = new Flight(night, night.seed);
-    while (flight.combo < 10) fly(flight, autopilot, 0.1);
+    while (flight.row.count < 10) fly(flight, autopilot, 0.1);
     const hazard = Array.from({ length: 20 }, (_, i) => flight.course.chunk(i + 2).hazards).flat().find(({ kind, s }) => kind === 'pine' && s > flight.s + 30)!;
     Object.assign(flight, { x: hazard.x, y: 4, s: hazard.s - 3, safe: 0 });
     const events = fly(flight, () => ({ ...still, goal: { x: hazard.x, y: 4 } }), 0.5);
     expect(events).toContainEqual({ type: 'multiplier', value: 1, up: false });
-    expect(flight).toMatchObject({ multiplier: 1, combo: 0 });
+    expect(flight).toMatchObject({ multiplier: 1, row: { count: 0 } });
   });
 
   it.each([
@@ -391,7 +392,7 @@ describe('gentle rules', () => {
     missed = 0;
     const busy = taps(new Flight(night, night.seed, RULES.gentle), true);
     expect(missed).toBeLessThanOrEqual(without);
-    expect(busy.bestCombo).toBe(quiet.bestCombo);
+    expect(busy.row.best).toBe(quiet.row.best);
     expect(busy.delivered).toBe(quiet.delivered);
     expect(busy.score).toBeGreaterThan(quiet.score * 0.75);
   });

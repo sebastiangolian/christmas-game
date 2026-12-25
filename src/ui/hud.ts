@@ -5,7 +5,8 @@ import type { Known } from '../store';
 import { isLost, isSure, progressOf } from '../game/wishes';
 import { wishIcon } from './panels/parts';
 import { HEART_SIZE } from '../game/giant';
-import type { Fault, Flight, FlightEvent } from '../game/flight';
+import type { Fault, FlightEvent } from '../game/events';
+import type { Flight } from '../game/flight';
 import { MARK, type Rival } from '../game/trace';
 import type { Device } from '../input';
 import type { Wish } from '../game/wishes';
@@ -192,7 +193,7 @@ export class Hud {
       }
     }
     this.element.classList.toggle('is-endless', !Number.isFinite(flight.night.length));
-    this.set('combo', `${flight.multiplier > 1 ? `<b>x${flight.multiplier}</b>` : ''}${flight.combo > 1 ? `<span>${flight.combo} in a row</span>` : ''}`);
+    this.set('combo', `${flight.multiplier > 1 ? `<b>x${flight.multiplier}</b>` : ''}${flight.row.count > 1 ? `<span>${flight.row.count} in a row</span>` : ''}`);
     const { giant } = flight;
     this.set('giant', giant && !giant.warm ? `<span class="giant-name">Snow Giant</span><span class="warmth" role="img" aria-label="His heart: ${giant.warmth} of ${HEART_SIZE}">${Array.from({ length: HEART_SIZE }, (_, i) => `<i class="${i < giant.warmth ? 'on' : ''}"></i>`).join('')}</span>` : '');
     this.element.classList.toggle('is-giant', giant !== null && !giant.warm);
