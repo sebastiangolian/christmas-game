@@ -1,6 +1,7 @@
 import { LEVELS, type Level } from './game/flight';
-import { NAME_LENGTH } from './game/challenge';
-import type { DailyRecord } from './game/daily';
+import { opened, readWindows, type Windows } from './game/calendar';
+import { isDay, NAME_LENGTH } from './game/challenge';
+import { dayBefore, type DailyRecord } from './game/daily';
 import { FEWEST_PLAYERS, MOST_PLAYERS, Party, PLAYER_NAME, type Player, type SavedParty } from './game/party';
 import { EMPTY, readLogbook, type Logbook } from './game/logbook';
 import { Trace } from './game/trace';
@@ -42,6 +43,8 @@ export interface Saved {
   /** Longest Endless Night, metres. */
   distance: number;
   daily: DailyRecord | null;
+  /** The calendar with the flights of all days. */
+  windows: Windows;
   logbook: Logbook;
   /** The best flights to fly against, by the id of the night; the daily flight by its day. */
   traces: Record<string, string>;
@@ -80,7 +83,7 @@ export const readNights = (data: unknown): Progress => {
   return nights;
 };
 
-const fresh = (): Saved => ({ known: { express: false, magpie: false }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
+const fresh = (): Saved => ({ known: { express: false, magpie: false }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -92,6 +95,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       team?: unknown;
       distance?: unknown;
       daily?: unknown;
+      windows?: unknown;
       logbook?: unknown;
       players?: unknown;
       courses?: unknown;
@@ -115,6 +119,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     saved.distance = readAmount(data?.distance);
     saved.known = { express: data?.known?.express === true, magpie: data?.known?.magpie === true };
     saved.daily = readDaily(data?.daily);
+    saved.windows = data?.windows === undefined ? firstWindows(saved.daily) : readWindows(data.windows);
     saved.logbook = readLogbook(data?.logbook);
     for (const [id, trace] of Object.entries(data?.traces ?? {})) if (Trace.read(trace)) saved.traces[id] = trace as string;
     if (Array.isArray(data?.players)) {
@@ -130,6 +135,15 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     // Damaged data: start fresh.
   }
   return saved;
+};
+
+/** Before there was a calendar, only the last day and the days in a row were kept. */
+const firstWindows = (daily: DailyRecord | null): Windows => {
+  let windows: Windows = {};
+  if (!daily) return windows;
+  let { day } = daily;
+  for (let i = 0; i < daily.streak && isDay(day); i++, day = dayBefore(day)) windows = opened(windows, day, i ? 0 : daily.rating);
+  return windows;
 };
 
 /** For a while a daring score was kept as the best one of the usual course. The flights themselves tell which is which. */

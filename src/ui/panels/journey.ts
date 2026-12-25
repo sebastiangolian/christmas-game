@@ -1,3 +1,4 @@
+import { around, dayName, daysOf, monthName, monthOf, startOf, starsOn } from '../../game/calendar';
 import { dailyFlight, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/flight';
@@ -58,10 +59,11 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
       <span class="card-hint">${stars ? `<b>${twist.name}</b>` : `Earn a star in ${NIGHTS[0]!.name} to open it.`}</span>
       ${flown || streak ? `<span class="card-best">${flown ? rating(flown.rating) : ''}${streak ? `<span class="streak">${icons.flame}${streak} ${streak === 1 ? 'day' : 'days'} in a row</span>` : ''}${flown ? `<b>${number.format(flown.score)}</b>` : ''}</span>` : ''}
     </span>`;
-  return [...journey, card(flight.id, stars > 0, dailyInner, 'daily'), card(ENDLESS.id, stars >= ENDLESS_STARS, wide, 'wide')].join('');
+  const ofToday = card(flight.id, stars > 0, dailyInner, 'daily');
+  return [...journey, stars ? ofToday.replace('</li>', `<button type="button" class="round" data-action="calendar" aria-label="Calendar: the flights of other days" ${focus === 'calendar' ? 'data-focus' : ''}>${icons.calendar}</button></li>`) : ofToday, card(ENDLESS.id, stars >= ENDLESS_STARS, wide, 'wide')].join('');
 };
 
-/** The map. `focus`: `workshop` for somebody who comes back from there. */
+/** The map. `focus`: `workshop` or `calendar` for somebody who comes back from there. */
 export const map = (saved: Saved, today: string, here: string, focus: string): string => {
   const { nights: progress, settings } = saved;
   return `
@@ -74,5 +76,39 @@ export const map = (saved: Saved, today: string, here: string, focus: string): s
       </header>
       ${levels(settings.level)}
       <ol class="cards">${cards(saved, today, here, focus)}</ol>
+    </section>`;
+};
+
+/** A window for every day of a month. Behind an open one there is the land of its flight. */
+export const calendar = ({ windows }: Saved, today: string, month: string): string => {
+  const { before, after } = around(month, today);
+  const days = daysOf(month);
+  const focus = month === monthOf(today) ? today : '';
+  const items = days.map((day, i) => {
+    const date = `<b>${i + 1}</b>`;
+    const place = i ? '' : ` style="grid-column-start:${startOf(month) + 1}"`;
+    if (day > today) return `<li${place}><div class="window is-later">${date}<span class="sr">Not yet</span></div></li>`;
+    const stars = starsOn(windows, day);
+    const { night, twist } = dailyFlight(day);
+    const state = stars === null ? 'still closed' : `${stars} of 3 stars`;
+    return `<li${place}><button type="button" class="window ${stars === null ? 'is-closed' : 'is-open'}${day === today ? ' is-today' : ''}" data-action="fly" data-id="${day}" ${day === focus ? 'data-focus' : ''} aria-label="${dayName(day)}${day === today ? ', today' : ''}: ${twist.name}, ${state}">
+      ${stars === null ? '' : `<img src="./lands/${night.land}.jpg" alt="" width="96" height="54" />`}${date}${stars ? `<span class="window-stars" aria-hidden="true">${icons.star.repeat(stars)}</span>` : ''}
+    </button></li>`;
+  });
+  const open = days.filter((day) => starsOn(windows, day) !== null).length;
+  const turn = (to: string | null, icon: string, label: string): string => `<button type="button" class="round" data-action="month" data-id="${to ?? ''}" aria-label="${label}" ${to ? '' : 'disabled'}>${icon}</button>`;
+  return `
+    <section class="panel calendar" aria-labelledby="panel-title">
+      <header>
+        <button type="button" class="round" data-action="map" aria-label="Back to the journey" ${focus ? '' : 'data-focus'}>${icons.back}</button>
+        <h2 id="panel-title">Calendar</h2>
+      </header>
+      <p>Every day has a flight of its own. One that you have missed still waits behind its window.</p>
+      <div class="month">
+        ${turn(before, icons.earlier, 'The month before')}
+        <h3>${monthName(month)} ${month.slice(0, 4)} <small>${open} of ${days.length} open</small></h3>
+        ${turn(after, icons.later, 'The month after')}
+      </div>
+      <ol class="windows">${items.join('')}</ol>
     </section>`;
 };

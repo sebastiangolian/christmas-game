@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { starsOn } from '../src/game/calendar';
 import { dailyFlight } from '../src/game/daily';
 import { ENDLESS, NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
@@ -72,4 +73,26 @@ it('opens Endless Night with the fourth star', () => {
   const saved = start({ hollow: { rating: 3, score: 1 } });
   expect(land(saved, { night: second, rating: 1 }).news).toContain('Endless Night is open now.');
   expect(land(saved, { night: second, rating: 2 }).news).not.toContain('Endless Night is open now.');
+});
+
+it('opens the window of a day that was missed, and leaves the row of days alone', () => {
+  const saved = start({ hollow: { rating: 1, score: 1 } });
+  saved.daily = { day: TODAY, score: 9000, rating: 3, streak: 4 };
+  saved.traces[TODAY] = flown(9000).toString();
+  const late = { night: daily, day: '2026-12-20', late: true };
+  expect(land(saved, { ...late, flight: { s: 900, phase: 'lost' } }).news).toEqual([]);
+  expect(saved.windows).toEqual({});
+  expect(land(saved, late)).toEqual({ newBest: false, news: ['Another window of your calendar is open.'] });
+  expect(land(saved, { ...late, rating: 3 }).news).toEqual([]);
+  expect(land(saved, late).news).toEqual([]);
+  expect(starsOn(saved.windows, '2026-12-20')).toBe(3);
+  expect(saved.daily).toEqual({ day: TODAY, score: 9000, rating: 3, streak: 4 });
+  expect(Object.keys(saved.traces)).toEqual([TODAY]);
+});
+
+it('tells when every window of a month is open', () => {
+  const saved = start({ hollow: { rating: 1, score: 1 } });
+  saved.windows = { '2026-12': `${'1'.repeat(24)}.${'1'.repeat(6)}` };
+  expect(land(saved, { night: daily }).news).toContain('Every window of December is open!');
+  expect(land(saved, { night: daily }).news).not.toContain('Every window of December is open!');
 });

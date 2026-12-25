@@ -1,3 +1,4 @@
+import { isFull, monthName, monthOf, opened, starsOn } from './game/calendar';
 import { recordDaily } from './game/daily';
 import type { Flight, Level } from './game/flight';
 import { keepsakeName, newKeepsakes } from './game/keepsakes';
@@ -13,6 +14,8 @@ export interface Landing {
   night: Night;
   /** The day on which it began. */
   day: string;
+  /** The flight of a day that was over before it began. */
+  late?: boolean;
   level: Level;
   flight: Pick<Flight, 's' | 'phase'>;
   trace: Trace;
@@ -49,7 +52,8 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     news: [
       ...(rank && rank.metres > landing.record ? [`From now on you are a ${rank.name}!`] : []),
       ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
-      ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
+      ...(daily?.month ? [`Every window of ${daily.month} is open!`] : daily?.opened && landing.late ? ['Another window of your calendar is open.'] : []),
+      ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
       ...(best.opened ? [`${best.opened.name} is open now.`] : []),
       ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
       ...(now[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
@@ -62,21 +66,37 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   };
 };
 
-/** Only flights that reach the tree count for the day. */
-const keepDaily = (saved: Saved, { day, flight, result: { score, rating } }: Landing): { newBest: boolean; streak: number } => {
+/** What a flight has done to the calendar and the days in a row. */
+interface DayNews {
+  newBest: boolean;
+  streak: number;
+  /** Its window was closed before. */
+  opened: boolean;
+  /** Name of the month when this was its last closed window. */
+  month: string;
+}
+
+/** Only flights that reach the tree count for the day. One that comes late opens the window, but no row grows in the past. */
+const keepDaily = (saved: Saved, { day, late, flight, result: { score, rating } }: Landing): DayNews => {
   const before = saved.daily;
-  if (flight.phase !== 'arrived') return { newBest: false, streak: 0 };
+  if (flight.phase !== 'arrived') return { newBest: false, streak: 0, opened: false, month: '' };
+  const isNew = starsOn(saved.windows, day) === null;
+  saved.windows = opened(saved.windows, day, rating);
+  const news = { newBest: false, streak: 0, opened: isNew, month: isNew && isFull(saved.windows, monthOf(day)) ? monthName(monthOf(day)) : '' };
+  if (late) return news;
   saved.daily = recordDaily(before, day, { score, rating });
   // Only the first flight of a day makes the row longer, and none does after a journey back to yesterday.
   const counted = before?.day !== day && saved.daily.day === day;
-  return { newBest: before?.day === day && score > before.score, streak: counted ? saved.daily.streak : 0 };
+  return { ...news, newBest: before?.day === day && score > before.score, streak: counted ? saved.daily.streak : 0 };
 };
 
 /** Keeps the best flight on a course, to fly against it. */
-const keepTrace = ({ traces }: Saved, { night, day, level, trace }: Landing): void => {
+const keepTrace = ({ traces }: Saved, { night, day, late, level, trace }: Landing): void => {
+  // Only today's flight is kept.
+  if (late) return;
   const course = courseOf(night, day, level);
   if (night === ENDLESS || trace.total <= (Trace.read(traces[course])?.total ?? -1)) return;
   traces[course] = trace.toString();
-  // The flights of past days never come back.
+  // Yesterday's best one is of no use any more.
   for (const id of Object.keys(traces)) if (/^\d/.test(id) && id !== day) delete traces[id];
 };

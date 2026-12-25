@@ -1,3 +1,4 @@
+import { joinedWindows, readWindows } from './game/calendar';
 import type { DailyRecord } from './game/daily';
 import { FIRST_DAY, isDay } from './game/challenge';
 import { readLogbook, type Logbook } from './game/logbook';
@@ -9,7 +10,7 @@ import { bestOf, type Progress } from './progress';
 import { readDaily, readAmount, readNights, type Saved } from './store';
 
 /** Everything that a player has reached. Settings, names and flights to fly against stay where they are. */
-export type Luggage = Pick<Saved, 'nights' | 'sleigh' | 'team' | 'distance' | 'daily' | 'logbook'>;
+export type Luggage = Pick<Saved, 'nights' | 'sleigh' | 'team' | 'distance' | 'daily' | 'windows' | 'logbook'>;
 
 const KEY = 'journey=';
 const VERSION = 1;
@@ -24,7 +25,7 @@ const COURSES: readonly string[] = [...NIGHTS, ENDLESS].map(({ id }) => id);
 const real = (value: number, most: number): number => (value <= most ? value : 0);
 
 /** Only what the game knows, with numbers that can be true. */
-const honest = ({ nights, sleigh, team, distance, daily, logbook }: Luggage, today: string): Luggage => ({
+const honest = ({ nights, sleigh, team, distance, daily, windows, logbook }: Luggage, today: string): Luggage => ({
   nights: Object.fromEntries(
     COURSES.filter((id) => Object.hasOwn(nights, id)).map((id) => {
       const { score, daring, ...night } = nights[id]!;
@@ -36,10 +37,12 @@ const honest = ({ nights, sleigh, team, distance, daily, logbook }: Luggage, tod
   team: teamById(team).id,
   distance: real(distance, MOST.distance),
   daily: daily && isPossible(daily, today) ? daily : null,
+  windows: readWindows(windows, dayAfter(today)),
   logbook: { flights: real(logbook.flights, MOST.flights), presents: real(logbook.presents, MOST.presents), metres: real(logbook.metres, MOST.metres), told: real(logbook.told, MOST.presents) },
 });
 
 const DAY = 86_400_000;
+const dayAfter = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
 const numberOf = (day: string): number => Date.parse(`${day}T00:00:00Z`) / DAY;
 
 /** Another device may be a day ahead in another part of the world, but no more, and no row is older than the game. */
@@ -48,9 +51,9 @@ const isPossible = ({ day, score, streak }: DailyRecord, today: string): boolean
 
 /** The journey for another device, as the part of the address behind the `#`. No server has to keep it. */
 export const writeJourney = (journey: Luggage, today: string): string => {
-  const { nights, sleigh, team, distance, daily, logbook } = honest(journey, today);
+  const { nights, sleigh, team, distance, daily, windows, logbook } = honest(journey, today);
   // Only letters, digits and signs that no messenger takes for the end of a link.
-  const text = btoa(JSON.stringify([VERSION, nights, sleigh, team, distance, daily, logbook]));
+  const text = btoa(JSON.stringify([VERSION, nights, sleigh, team, distance, daily, logbook, windows]));
   return seal(KEY, text.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
 };
 
@@ -58,9 +61,9 @@ export const readJourney = (hash: string, today: string): Luggage | null => {
   const link = hash.length > LONGEST ? null : unseal(KEY, hash);
   if (!link?.whole) return null;
   try {
-    const [version, nights, sleigh, team, distance, daily, logbook] = JSON.parse(atob(link.text.replace(/-/g, '+').replace(/_/g, '/'))) as unknown[];
+    const [version, nights, sleigh, team, distance, daily, logbook, windows] = JSON.parse(atob(link.text.replace(/-/g, '+').replace(/_/g, '/'))) as unknown[];
     if (version !== VERSION || typeof sleigh !== 'string' || typeof team !== 'string') return null;
-    return honest({ nights: readNights(nights), sleigh, team, distance: readAmount(distance), daily: readDaily(daily), logbook: readLogbook(logbook) }, today);
+    return honest({ nights: readNights(nights), sleigh, team, distance: readAmount(distance), daily: readDaily(daily), windows: readWindows(windows), logbook: readLogbook(logbook) }, today);
   } catch {
     return null;
   }
@@ -94,5 +97,6 @@ export const joined = (here: Luggage, there: Luggage): Luggage => ({
   team: isNew(here.nights) ? there.team : here.team,
   distance: Math.max(here.distance, there.distance),
   daily: joinedDays(here.daily, there.daily),
+  windows: joinedWindows(here.windows, there.windows),
   logbook: fuller(here.logbook, there.logbook),
 });

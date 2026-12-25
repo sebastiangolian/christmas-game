@@ -417,6 +417,40 @@ test("today's flight counts the days in a row", async ({ page }) => {
   await expect(page.getByText('Your best flight today!')).toBeVisible();
 });
 
+test('a day that was missed waits in the calendar', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 2, 18));
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"daily":{"day":"2027-01-01","score":5,"rating":2,"streak":2}}'));
+  await open(page);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /^Calendar/ }).click();
+  await expect(page.getByRole('heading', { name: 'January 2027 1 of 31 open' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^2 January, today: .*, still closed/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'The month after' })).toBeDisabled();
+  await page.getByRole('button', { name: 'The month before' }).click();
+  await expect(page.getByRole('heading', { name: 'December 2026 1 of 31 open' })).toBeVisible();
+  // There were no flights before.
+  await expect(page.getByRole('button', { name: 'The month before' })).toBeDisabled();
+  await page.getByRole('button', { name: /^20 December: / }).click();
+  await expect(page.getByText(/^20 December: /)).toBeVisible();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(120);
+  });
+  await expect(page.getByText('The flight of 20 December')).toBeVisible();
+  await expect(page.getByText('Another window of your calendar is open.')).toBeVisible();
+  // The same day again, not today's flight.
+  await page.getByRole('button', { name: /again/i }).click();
+  expect(await page.evaluate(() => window.sleigh.flight.night.name)).toBe('The flight of 20 December');
+  await page.evaluate(() => window.sleigh.skip(120));
+  await page.getByRole('button', { name: 'Journey' }).click();
+  // The days in a row are about today.
+  await expect(page.getByText('2 days in a row')).toBeVisible();
+  await page.getByRole('button', { name: /^Calendar/ }).click();
+  await expect(page.getByRole('button', { name: /^20 December: .*, [123] of 3 stars/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /^Calendar/ })).toBeFocused();
+});
+
 test('a postcard can be signed and saved', async ({ page }) => {
   const errors = await open(page);
   await page.getByRole('button', { name: 'Start flying' }).click();
@@ -905,7 +939,7 @@ test('a journey moves to another device and joins the one that is there', async 
 });
 
 test('a journey that is not wanted stays out, and a damaged one says so', async ({ page }) => {
-  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25')}`);
+  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25')}`);
   await expect(page.getByRole('dialog', { name: 'Bring this journey here?' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
@@ -918,7 +952,7 @@ test('a journey that is not wanted stays out, and a damaged one says so', async 
 test('a journey that arrives during a flight waits for its end', async ({ page }) => {
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Start flying' }).click();
-  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25');
+  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25');
   await page.evaluate((hash) => (location.hash = hash), link);
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.getByRole('button', { name: 'Leave the flight' }).click();

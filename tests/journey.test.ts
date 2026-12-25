@@ -7,19 +7,21 @@ import { load } from '../src/store';
 const TODAY = '2026-12-25';
 
 const nothing = (): Luggage => {
-  const { nights, sleigh, team, distance, daily, logbook } = load({ getItem: () => null });
-  return { nights, sleigh, team, distance, daily, logbook };
+  const { nights, sleigh, team, distance, daily, windows, logbook } = load({ getItem: () => null });
+  return { nights, sleigh, team, distance, daily, windows, logbook };
 };
 const phone: Luggage = {
   nights: { hollow: { rating: 3, score: 9000, crown: true, daring: 8000, wishes: [0, 2] }, pines: { rating: 1, score: 4000 } },
   sleigh: 'aurora', team: 'huskies', distance: 5200,
   daily: { day: '2026-12-25', score: 7000, rating: 2, streak: 6 },
+  windows: { '2026-12': '...................002012' },
   logbook: { flights: 40, presents: 700, metres: 90_000, told: 500 },
 };
 const laptop: Luggage = {
   nights: { hollow: { rating: 2, score: 9900, wreaths: true, wishes: [1] }, harbour: { rating: 2, score: 5000 } },
   sleigh: 'classic', team: 'reindeer', distance: 6100,
   daily: { day: '2026-12-18', score: 9000, rating: 3, streak: 9 },
+  windows: { '2026-12': '.........1111111113.1' },
   logbook: { flights: 12, presents: 900, metres: 30_000, told: 0 },
 };
 
@@ -111,4 +113,13 @@ it('counts nothing twice when the same link is opened again, and both ways lead 
 
 it('knows the best of the same day', () => {
   expect(joined({ ...laptop, daily: daily(TODAY, 1, 8000) }, phone).daily).toEqual({ day: '2026-12-25', score: 8000, rating: 2, streak: 6 });
+});
+
+it('joins the calendars window by window', () => {
+  expect(joined(phone, laptop).windows).toEqual({ '2026-12': '.........1111111113012012' });
+  // A link from before the calendar has none.
+  expect(readJourney(forged({}, 'classic', 'reindeer', 0, null, null), TODAY)?.windows).toEqual({});
+  // Neither days before the game nor days to come. Another device may be a day ahead.
+  const odd = { '2026-11': '333', '2026-12': '3'.repeat(31), '2027-01': '3', '2026-13': '3', moon: '3', '2026-10': 7 };
+  expect(readJourney(forged({}, 'classic', 'reindeer', 0, null, null, odd), TODAY)?.windows).toEqual({ '2026-12': '3'.repeat(26) });
 });

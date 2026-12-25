@@ -1,7 +1,8 @@
 import { adviceFor } from './game/advice';
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
-import { nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
+import { isDay, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
+import { dayName, monthOf } from './game/calendar';
 import { dailyFlight, dayOf } from './game/daily';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
@@ -32,7 +33,7 @@ import type { WishState } from './ui/panels/parts';
 import { canFill, isFull, toggleFull } from './ui/screen';
 import { canShareFiles, sendLink, sendPicture, sendsPictures } from './ui/sending';
 
-type State = 'title' | 'challenge' | 'arrival' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
+type State = 'title' | 'challenge' | 'arrival' | 'map' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
@@ -63,6 +64,8 @@ export class Game {
   private before: Progress = {};
   /** The day on which the flight began. It counts for that day, even when it ends after midnight. */
   private day = '';
+  /** The day from the calendar when it is not today. */
+  private past: string | null = null;
   private trace = new Trace();
   /** The best flight so far on this course. */
   private rival: Rival | null = null;
@@ -203,14 +206,16 @@ export class Game {
   }
 
   /** Starts a night; tests may name one. */
-  start(choice: Night | string = this.night): void {
+  start(choice: Night | string = this.past ?? this.night): void {
     const { challenge, party } = this;
-    const wanted = typeof choice === 'string' ? choice : choice.id;
+    const now = dayOf(new Date());
+    this.past = typeof choice === 'string' && isDay(choice) && choice < now ? choice : null;
+    const wanted = typeof choice !== 'string' ? choice.id : isDay(choice) ? 'daily' : choice;
     // Another try at a challenge is the same flight, whatever the day.
-    const day = challenge && wanted === 'daily' ? challenge.course : dayOf(new Date());
+    const day = challenge && wanted === 'daily' ? challenge.course : (this.past ?? now);
     const today = dailyFlight(day);
     // Another try after midnight is already the flight of the new day.
-    const night = wanted === 'daily' ? today.night : typeof choice === 'string' ? [...NIGHTS, ENDLESS].find(({ id }) => id === choice)! : choice;
+    const night = wanted === 'daily' ? { ...today.night, ...(day === now ? {} : { name: `The flight of ${dayName(day)}` }) } : typeof choice === 'string' ? [...NIGHTS, ENDLESS].find(({ id }) => id === choice)! : choice;
     this.day = day;
     this.night = night;
     const { level } = this.saved.settings;
@@ -222,7 +227,7 @@ export class Game {
     this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : RULES[this.level]);
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun.
-    this.counts = !party && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === dayOf(new Date()) : isOpen(this.saved.nights, night)));
+    this.counts = !party && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
     const best = Trace.read(this.saved.traces[courseOf(night, day, this.level)]);
     const team = currentTeam(this.saved.nights, this.saved.team);
     this.rival = party
@@ -237,7 +242,7 @@ export class Game {
     this.hud.known = this.saved.known;
     // New players have enough to read on their first night.
     this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0);
-    if (night.id === 'daily') this.hud.announce(today.twist.name, today.twist.text);
+    if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
     this.input.reset();
     this.enter('flying');
   }
@@ -298,7 +303,7 @@ export class Game {
 
   /** A menu is open and the autopilot flies behind it. */
   private get idle(): boolean {
-    return this.state === 'title' || this.state === 'challenge' || this.state === 'arrival' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'gather' || (this.state === 'turn' && this.flight !== this.landed);
+    return this.state === 'title' || this.state === 'challenge' || this.state === 'arrival' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'calendar' || this.state === 'gather' || (this.state === 'turn' && this.flight !== this.landed);
   }
 
   /** Escape: one step back from wherever the player is. */
@@ -308,7 +313,7 @@ export class Game {
     else if (this.state === 'paused') this.resume();
     else if (this.state === 'map' || this.state === 'challenge' || this.state === 'arrival' || this.state === 'gather') this.act('title');
     else if (this.state === 'postcard') this.act('result');
-    else if (this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'result') this.act('map');
+    else if (this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'calendar' || this.state === 'result') this.act('map');
   }
 
   private act(action: Action, id?: string): void {
@@ -353,6 +358,7 @@ export class Game {
       this.menus.showChoice(action, this.saved[action]);
       return;
     }
+    if (action === 'month') return this.menus.turnMonth(this.saved, dayOf(new Date()), id!);
     // Everything up to here goes on with the same challenge or party.
     if (action === 'camera' || action === 'paused') return this.enter(action);
     if (action === 'look') return this.orbit.step(id as OrbitStep);
@@ -385,7 +391,7 @@ export class Game {
     else {
       if (this.receive(true)) return;
       if (!this.idle || this.state === 'tree') this.flight = this.demo();
-      this.enter(action === 'end-party' ? 'title' : action === 'title' || action === 'gather' || action === 'workshop' || action === 'stable' || action === 'tree' ? action : 'map');
+      this.enter(action === 'end-party' ? 'title' : action === 'title' || action === 'gather' || action === 'workshop' || action === 'stable' || action === 'tree' || action === 'calendar' ? action : 'map');
     }
   }
 
@@ -464,7 +470,7 @@ export class Game {
   private async sendChallenge(): Promise<void> {
     const { flight, saved, trace } = this;
     const link = writeChallenge({ course: this.night.id === 'daily' ? this.day : this.night.id, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace });
-    await this.send(link, `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name}. Can you beat that?`, 'Link to the challenge', 'Paste it into a message.');
+    await this.send(link, `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name.replace(/^The /, 'the ')}. Can you beat that?`, 'Link to the challenge', 'Paste it into a message.');
   }
 
   /** The whole journey as a link, for the other device of the same player. */
@@ -576,7 +582,7 @@ export class Game {
       this.sound.play(silentNight);
     } else if (state === 'map') {
       const here = suggested(this.saved.nights, this.saved.settings.level, this.flown);
-      menus.map(this.saved, dayOf(new Date()), here, from === 'workshop' || from === 'stable' || from === 'tree' ? 'workshop' : here);
+      menus.map(this.saved, dayOf(new Date()), here, from === 'workshop' || from === 'stable' || from === 'tree' ? 'workshop' : from === 'calendar' ? 'calendar' : here);
       this.sound.play(silentNight);
     } else if (state === 'workshop') {
       menus.workshop(this.saved);
@@ -585,6 +591,9 @@ export class Game {
     } else if (state === 'tree') {
       this.showTree();
       menus.tree(this.saved);
+    } else if (state === 'calendar') {
+      const today = dayOf(new Date());
+      menus.calendar(this.saved, today, monthOf(this.past ?? today));
     } else if (state === 'gather') {
       menus.gather(this.saved.players, this.saved.courses, Party.read(this.saved.party));
     } else if (state === 'turn') {
@@ -619,7 +628,7 @@ export class Game {
     }
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
-    const { newBest, news } = this.counts ? keep(this.saved, { night, day: this.day, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
+    const { newBest, news } = this.counts ? keep(this.saved, { night, day: this.day, late: this.past !== null, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
     const near = this.counts && this.level !== 'daring' && NIGHTS.includes(night) && isComplete(this.saved.nights) ? suggested(this.saved.nights, this.level, night.id) : night.id;
     const missing = near !== night.id && this.saved.nights[near]?.missing;
     // After the last night nothing else says where to go.
