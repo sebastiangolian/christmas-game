@@ -10,6 +10,7 @@ export const icons = {
   tree: svg('<path fill="#2f9f62" d="m12 2 5 6h-2.5l4 5H15l5 6H4l5-6H5.5l4-5H7z"/><path fill="#8a5636" d="M10.5 19h3v3h-3z"/><circle cx="12" cy="3" r="1.8" fill="#ffd45c"/>'),
   pause: svg('<path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/>'),
   play: svg('<path fill="currentColor" d="M7 3.5v17l14-8.5z"/>'),
+  snowman: svg('<circle cx="12" cy="16.500" r="5.800" fill="#fff"/><circle cx="12" cy="8" r="4.300" fill="#fff"/><path fill="#5aa8ff" d="M7.800 9.800h8.400v2.200H7.800z"/><path fill="#ff8a3c" d="M12 7.800l4.500 1-4.500.800z"/><circle cx="10.500" cy="6.900" r=".800" fill="#22305c"/><path fill="#22305c" d="M8 4.600h8v1.300H8zM9.500 1h5v4h-5z"/>'),
   wreath: svg('<circle cx="12" cy="12" r="7.5" fill="none" stroke="#3fa864" stroke-width="5" stroke-dasharray="4.2 0.5"/><circle cx="6" cy="8" r="1.4" fill="#ffd45c"/><circle cx="18" cy="9" r="1.4" fill="#ff5a6e"/><circle cx="8" cy="18" r="1.4" fill="#ff5a6e"/><path fill="#e2304a" d="m12 19-5 3.5v-7zm0 0 5 3.5v-7z"/>'),
   flame: svg('<path fill="#ff8a3c" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.500-7 1.500 1 2.200 2 2.500 3.500C12.500 8.500 13 5 12 2z"/><path fill="#ffe27a" d="M12 12c.5 2 2.500 2.800 2.500 5a2.500 2.500 0 0 1-5 0c0-2 1.800-2.800 2.500-5z"/>'),
   bullseye: svg('<circle cx="12" cy="12" r="8.500" fill="none" stroke="#58e07c" stroke-width="2.600"/><circle cx="12" cy="12" r="3.400" fill="#58e07c"/>'),

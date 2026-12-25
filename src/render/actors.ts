@@ -487,6 +487,15 @@ export class Actors {
       // Winds up before the throw.
       const ahead = hazard.s - flight.s;
       mesh.rotation.set(ahead < 80 && ahead > 60 ? -0.25 : 0, Math.atan2(flight.x - hazard.x, ahead), 0);
+      if (flight.friends.has(hazard.id)) {
+        // So happy that he jumps.
+        mesh.position.y += Math.abs(Math.sin(flight.time * 9)) * 1.3;
+        mesh.rotation.z = Math.sin(flight.time * 9) * 0.16;
+      } else if (flight.phase === 'flying' && ahead > 4 && ahead < 110) {
+        const present = flight.presents.find((item) => item.snowman === hazard);
+        // The low light of a chance, like over the cars of the express.
+        this.placeBeam({ id: hazard.id, x: hazard.x, y: 5, s: hazard.s, gold: false }, present !== undefined || flight.aim.snowman === hazard, flight.time, ahead, present ? present.age / present.fallTime : null, EXPRESS, 0.4);
+      }
     }
   }
 
@@ -545,7 +554,7 @@ export class Actors {
   private placeAim(aim: Aim, dt: number, visible: boolean): void {
     this.ring.visible = visible;
     if (!visible) return;
-    this.lock += ((aim.target || aim.giant || aim.crown || aim.wagon !== null ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
+    this.lock += ((aim.target || aim.giant || aim.crown || aim.snowman || aim.wagon !== null ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
     this.ring.position.set(aim.x, aim.y + 0.35, -aim.s);
     // In front of the giant and of the star the ring stands upright.
     this.ring.rotation.x = aim.giant === null && aim.crown === null ? 0 : Math.PI / 2;

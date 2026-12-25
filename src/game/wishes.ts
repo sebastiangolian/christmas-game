@@ -11,6 +11,8 @@ const MEASURES = {
   perfects: (flight: Flight) => flight.perfects,
   stars: (flight: Flight) => flight.stars,
   golds: (flight: Flight) => flight.golds,
+  /** Snowmen who have got a present. */
+  friends: (flight: Flight) => flight.friends.size,
   trains: (flight: Flight) => flight.fullTrains,
   wreaths: (flight: Flight) => flight.bestWreaths,
   close: (flight: Flight) => flight.closeCalls,
@@ -46,7 +48,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
   pines: [
     { from: 'Oskar, 7', text: 'Fly past the snowmen without a hit.', measure: 'unhurt', goal: 1 },
     { from: 'Lena, 6', text: 'Deliver 20 presents in a row.', measure: 'row', goal: 20 },
-    { from: 'Hugo, 9', text: 'Reach all 7 golden chimneys.', measure: 'golds', goal: 7 },
+    { from: 'Hugo, 9', text: 'Give a present to 3 snowmen.', measure: 'friends', goal: 3 },
   ],
   harbour: [
     { from: 'Nora, 8', text: 'Hit 15 chimneys right in the middle.', measure: 'perfects', goal: 15 },
@@ -109,6 +111,7 @@ const LEFT: Record<Measure, (flight: Flight) => number> = {
   row: (flight) => flight.presentCount - flight.course.targetCount + chimneysLeft(flight).length + (flight.express ? (flight.express.fillable(flight.s) + 1) * WAGONS.length : 0),
   perfects: (flight) => chimneysLeft(flight).length,
   golds: (flight) => chimneysLeft(flight).filter(({ target }) => target!.gold).length,
+  friends: (flight) => hazardsLeft(flight, 'snowman'),
   // With a magnet stars come from behind too.
   stars: (flight) => ahead(flight.course.content.stars, flight.s - 16),
   trains: (flight) => flight.express?.fillable(flight.s) ?? 0,

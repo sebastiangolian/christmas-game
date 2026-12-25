@@ -46,6 +46,7 @@ const HOPELESS = 5000;
 const CURTAIN_HINTS = 4;
 const DRIFT_HINTS = 3;
 const FEAST_HINTS = 3;
+const SNOWMAN_HINTS = 3;
 /** Seconds for the letters at the beginning. */
 const READING = 5;
 
@@ -83,7 +84,7 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, feasts: 0, daresTold: 0, expressTold: 0, opponents: 0 };
+  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, feasts: 0, snowmen: 0, daresTold: 0, expressTold: 0, opponents: 0 };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
@@ -96,6 +97,7 @@ export class Hud {
   /** The island that the hint is about. */
   private lastDrift = -1;
   private lastFeast = -1;
+  private lastSnowman = -1;
   /** Stars of a blue trail caught so far, and how long that is still worth a word. */
   private trail = { count: 0, left: 0 };
   /** The news in the middle: only one at a time, and the more important one stays. */
@@ -172,6 +174,7 @@ export class Hud {
     this.lastCurtain = 0;
     this.lastDrift = -1;
     this.lastFeast = -1;
+    this.lastSnowman = -1;
     this.trail = { count: 0, left: 0 };
     this.news = null;
     this.steered = false;
@@ -381,6 +384,12 @@ export class Hud {
     } else if (event.type === 'warm') {
       this.tellInTheMiddle('His heart is warm!', 3);
       this.say('The heart of the Snow Giant is warm. The storm is over.');
+    } else if (event.type === 'friend') {
+      this.known.snowmen = SNOWMAN_HINTS;
+      const at = project(event.snowman.x, 8, event.snowman.s);
+      if (at) at.x += at.x < window.innerWidth / 2 ? -95 : 95;
+      this.float(at, `A friend! ${this.gain(event.points)}`, 'good');
+      this.say('The snowman is happy.');
     } else if (event.type === 'feast') {
       if (event.isFull) {
         this.known.feasts = FEAST_HINTS;
@@ -500,6 +509,16 @@ export class Hud {
         this.lastFeast = next.id;
       }
       if (next?.id === this.lastFeast) return flight.rules.autoThrow ? 'Many elves live here: three presents!' : 'Many elves live here! Throw <b>three</b> presents, quickly';
+    }
+    if (this.knowsHow && flight.phase === 'flying') {
+      const near = [0, 1].flatMap((i) => flight.course.chunk(Math.floor(flight.s / CHUNK) + i).hazards).find(({ kind, s, id }) => kind === 'snowman' && s > flight.s + 28 && s < flight.s + 75 && !flight.friends.has(id));
+      // Not while a chimney is waiting.
+      const isFree = near && !flight.course.targetsUpTo(near.s + 8).some(({ target }) => target!.s > flight.s + 20 && target!.s < near.s + 8 && !flight.isServed(target!));
+      if (near && isFree && near.id !== this.lastSnowman && this.known.snowmen < SNOWMAN_HINTS) {
+        this.known.snowmen++;
+        this.lastSnowman = near.id;
+      }
+      if (near && near.id === this.lastSnowman) return flight.rules.autoThrow ? 'Snowmen like presents too! Fly over him' : 'Snowmen like presents too! Throw him one';
     }
     const { theft } = flight;
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
