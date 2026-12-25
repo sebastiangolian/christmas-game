@@ -45,13 +45,15 @@ export const cards = ({ nights: progress, settings, daily, ...saved }: Saved, to
     const next = nextOpponent(id, progress[id]!.classic);
     return next ? `To beat: ${next.name}, ${number.format(next.points)}` : 'Nobody is better than you here.';
   };
+  // The way on is said once. The nights after it have the same way, and only their names stand there.
+  const closed = NIGHTS.findIndex((night) => !isOpen(progress, night));
   const journey = NIGHTS.map((night, i) => {
     const open = isOpen(progress, night);
     return card(night.id, open, `
       <img src="./lands/${night.land}.jpg" alt="" width="480" height="270" />
       <span class="card-text">
         <span class="card-name">${i + 1}. ${night.name}</span>
-        <span class="card-hint">${near(night.id) ?? (open ? (ahead(night.id) ?? night.hint) : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`)}</span>
+        <span class="${open || i === closed ? 'card-hint' : 'sr'}">${near(night.id) ?? (open ? (ahead(night.id) ?? night.hint) : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`)}</span>
         ${open ? best(night.id, progress[night.id], settings.level) : ''}
       </span>`);
   });
