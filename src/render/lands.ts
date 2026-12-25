@@ -162,7 +162,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 0.3, fall: 1.2, side: 1.2, sugar: 0 },
     storm: 0,
     lamps: '#ffc46b',
-    beam: '#ff5a78',
+    beam: '#4a6bff',
     props: { cloudPuff: 15, isle: 4, castle: 0.6, rainbow: 0.55, airship: 0.7 },
   },
   pole: {
