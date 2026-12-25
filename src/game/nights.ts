@@ -166,7 +166,7 @@ export const NIGHTS: readonly Night[] = [
     edition: 2,
     earlier: [{ curtains: undefined }],
     wind: 1,
-    daringly: { seed: 29 },
+    daringly: { seed: 29, edition: 2 },
   },
   {
     id: 'blizzard',
@@ -231,7 +231,7 @@ export const NIGHTS: readonly Night[] = [
     blockers: 2,
     edition: 3,
     earlier: [{ curtains: undefined }, {}],
-    daringly: { seed: 12 },
+    daringly: { seed: 59, edition: 2 },
   },
   {
     id: 'pole',
@@ -276,7 +276,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { rocket: 6, balloon: 2, tower: 1 },
     houses: { townhouse: 3, highrise: 3, cottage: 2 },
     wind: 1,
-    daringly: { seed: 19, edition: 2 },
+    daringly: { seed: 40, edition: 3 },
   },
 ];
 
@@ -320,7 +320,7 @@ export const endlessNight = (seed: number): Night => {
 export const daringNight = (night: Night): Night => {
   const scale = ([start, end]: Ramp, by: number): Ramp => [start * by, end * by];
   const { daring, seed, gap } = { ...night, ...night.daringly };
-  return { ...night, rhythm: undefined, curtains: undefined, blockers: undefined, countdown: undefined, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
+  return { ...night, rhythm: undefined, blockers: undefined, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
 };
 
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
