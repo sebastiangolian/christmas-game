@@ -36,7 +36,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - Three children write to Santa from every land. Their wishes can come true on different flights, and bring new animals to pull the sleigh.
 - 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.
 - **Today's flight** is a new course with a surprise for every day, the same for everybody.
-- A day that was missed is not lost: in the **calendar** its flight waits behind a window, like in an Advent calendar.
+- A day that was missed is not lost: in the **calendar** its flight waits behind a window, like in an Advent calendar. Open windows bring two sleighs.
 - The second flight over a night is a race: the ghost of your best one flies along, and the score says who is ahead.
 - Every night with a star hangs a **keepsake** on your tree. It stands at the end of every flight, and in the workshop.
 - **Take a picture** in a pause: look around the sleigh, come closer, and save what you see.

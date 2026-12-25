@@ -67,7 +67,7 @@ chase for points in between the chimneys. No star depends on it.
 | Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A bonus that never costs a star |
 | Daring flight | Two hearts, faster, closer to everything dangerous, each night with a second course. Three stars earn a crown, crowns open two sleighs. The best score is kept apart, because the course is another one |
 | Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row. New Year's Eve on 31 December |
-| Calendar | A window for every day since the game began, month by month. Behind an open one there is the land of its flight and the most stars. A missed day can be flown later; the row of days grows only today |
+| Calendar | A window for every day since the game began, month by month. Behind an open one there is the land of its flight and the most stars. A missed day can be flown later; the row of days grows only today. 7 and 24 open windows bring a sleigh |
 | Endless Night | Survive as long as you can. Every land brings its own houses and obstacles, and every flight begins in another one |
 | Ghost | The best flight over every night flies along, with the lead in points at the same place |
 | Challenge | A link that holds a flight: place and points every 20 metres in about 500 letters behind the `#`. Same course, same rules, no server |
@@ -136,6 +136,7 @@ Each step was one pull request that left the game working.
 21. For everybody, everywhere: the journey in a link to the next device, lights that need no colour, lists that say when they go on
 22. For people who play on: fairer nights 4 and 6, wishes that count along, the closest star, advice after a flight, names for long endless flights
 23. More ways to play: two on one sleigh at the same time, a calendar with the flights of all days
+24. A second playtest, with a small child and over three weeks: any finger steers, a tap flies there, today's flight on the title, sleighs for the calendar
 
 ## Done means
 

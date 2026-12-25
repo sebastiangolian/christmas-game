@@ -112,7 +112,8 @@ it('counts nothing twice when the same link is opened again, and both ways lead 
 });
 
 it('knows the best of the same day', () => {
-  expect(joined({ ...laptop, daily: daily(TODAY, 1, 8000) }, phone).daily).toEqual({ day: '2026-12-25', score: 8000, rating: 2, streak: 6 });
+  expect(joined({ ...laptop, daily: daily(TODAY, 1, 8000) }, phone).daily).toEqual({ day: '2026-12-25', score: 8000, rating: 2, streak: 6, longest: 6 });
+  expect(joined({ ...laptop, daily: { ...daily(TODAY, 1, 8000), longest: 9 } }, phone).daily?.longest).toBe(9);
 });
 
 it('joins the calendars window by window', () => {

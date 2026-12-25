@@ -451,6 +451,26 @@ test('a day that was missed waits in the calendar', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Calendar/ })).toBeFocused();
 });
 
+test('a game that was left open knows the new day', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 20, 18));
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"daily":{"day":"2026-12-20","score":9000,"rating":2,"streak":4}}'));
+  await open(page);
+  await expect(page.getByText('4 nights until Christmas Eve')).toBeVisible();
+  const today = page.getByRole('button', { name: /^Today's flight/ });
+  await expect(today).toHaveAccessibleName(/flown 4 days in a row/);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByText('4 days in a row')).toBeVisible();
+  await page.clock.setFixedTime(new Date(2026, 11, 23, 9));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText('4 days in a row')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('1 night until Christmas Eve')).toBeVisible();
+  // The title leads straight to the flight of the day.
+  await today.click();
+  await expect.poll(() => page.evaluate(() => window.sleigh.state)).toBe('flying');
+  expect(await page.evaluate(() => window.sleigh.flight.night.id)).toBe('daily');
+});
+
 test('a small child begins with a gentle flight and flies by tapping the chimneys', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true })).newPage();
   await open(page);

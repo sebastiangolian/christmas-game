@@ -65,6 +65,9 @@ const entries = (windows: Windows): [string, Stars][] =>
     return stars === null ? [] : [[day, stars]];
   }));
 
+/** Windows that are open, of all months. */
+export const openCount = (windows: Windows): number => Object.values(windows).reduce((sum, signs) => sum + signs.replaceAll(CLOSED, '').length, 0);
+
 /** Only what makes sense: signs of months that exist, and no day before the first flight or after `last`. */
 export const readWindows = (data: unknown, last = '9999-12-31'): Windows => {
   if (typeof data !== 'object' || !data || Array.isArray(data)) return {};

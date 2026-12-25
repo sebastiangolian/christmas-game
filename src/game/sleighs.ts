@@ -8,6 +8,8 @@ export interface SleighLook {
   wreaths?: number;
   /** Crowns from daring flights needed as well. */
   crowns?: number;
+  /** Windows of the calendar that have to be open. */
+  windows?: number;
   body: string;
   dark: string;
   trim: string;
@@ -40,6 +42,8 @@ export const SLEIGHS: readonly [SleighLook, ...SleighLook[]] = [
   { id: 'storm', name: 'Storm Rider', stars: 0, crowns: 5, body: '#39506e', dark: '#16202f', trim: '#ffe45c', cushion: '#7fb4ff', coat: '#2b4a80', dust: '#fff3a0', dustEnd: '#6fa8ff', pattern: 'crystals', glow: 0.12 },
   { id: 'comet', name: 'Comet', stars: 0, crowns: 10, body: '#1b1035', dark: '#0a0618', trim: '#ff9a3c', cushion: '#ff5a4a', coat: '#5a2a8c', dust: '#ffd27a', dustEnd: '#ff4a2a', pattern: 'crown', glow: 0.35 },
   { id: 'forest', name: 'Heart of the Forest', stars: 0, wreaths: 6, body: '#6b2f2a', dark: '#2c4a33', trim: '#9fe0a0', cushion: '#d8323c', coat: '#2c7a48', dust: '#ff8f8f', dustEnd: '#7dff9a', pattern: 'wreath', glow: 0.08 },
+  { id: 'candlelight', name: 'Candlelight', stars: 0, windows: 7, body: '#8c3a1e', dark: '#43160f', trim: '#ffd890', cushion: '#ffb347', coat: '#a8302a', dust: '#ffe6a8', dustEnd: '#ff8a3c', pattern: 'star', glow: 0.26 },
+  { id: 'advent', name: 'Advent', stars: 0, windows: 24, body: '#0f6142', dark: '#07301f', trim: '#ffd45c', cushion: '#cf2233', coat: RED, dust: '#ffd977', dustEnd: '#7dff9a', pattern: 'wreath', glow: 0.18 },
 ];
 
 export const sleighById = (id: string): SleighLook => SLEIGHS.find((look) => look.id === id) ?? SLEIGHS[0];

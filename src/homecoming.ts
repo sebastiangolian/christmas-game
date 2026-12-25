@@ -1,5 +1,5 @@
-import { isFull, monthName, monthOf, opened, starsOn } from './game/calendar';
-import { recordDaily } from './game/daily';
+import { isFull, monthName, monthOf, openCount, opened, starsOn } from './game/calendar';
+import { longestOf, recordDaily, streakOn } from './game/daily';
 import type { Flight, Level } from './game/flight';
 import { keepsakeName, newKeepsakes } from './game/keepsakes';
 import { daringCourse, ENDLESS, type Night } from './game/nights';
@@ -39,6 +39,7 @@ const namesOf = (what: string, items: readonly { name: string }[]): string[] =>
 export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: string[] } => {
   const { night, level, flight, result, before } = landing;
   const endless = night === ENDLESS;
+  const windows = openCount(saved.windows);
   grant(saved.nights, night, landing.wishes);
   const daily = night.id === 'daily' ? keepDaily(saved, landing) : null;
   const best = daily ? { newBest: daily.newBest, opened: null } : record(saved.nights, night, result, level === 'daring');
@@ -51,6 +52,8 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   const news = [
     ...(rank && rank.metres > landing.record ? [`From now on you are a ${rank.name}!`] : []),
     ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
+    ...(daily?.broken ? [`A new row of days begins. Your longest one: ${daily.broken}.`] : []),
+    ...(daily && flight.phase === 'lost' ? [`Only a flight that reaches the tree ${landing.late ? 'opens its window' : 'counts for the day'}.`] : []),
     ...(daily?.month ? [`Every window of ${daily.month} is open!`] : daily?.opened && landing.late ? ['Another window of your calendar is open.'] : []),
     ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
     ...(best.opened ? [`${best.opened.name} is open now.`] : []),
@@ -60,7 +63,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...(result.allWreaths && !endless && !daily && !before[night.id]?.wreaths ? ['Every wreath of this night is yours!'] : []),
     ...(totalStars(before) < ENDLESS_STARS && totalStars(now) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
     ...namesOf('New in the stable', newTeams(before, now)),
-    ...namesOf('New in the workshop', newSleighs(before, now)),
+    ...namesOf('New in the workshop', newSleighs(before, now, windows, openCount(saved.windows))),
   ];
   // Larger news say it well enough.
   return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'] };
@@ -70,6 +73,8 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
 interface DayNews {
   newBest: boolean;
   streak: number;
+  /** Days of the longest row when a day was missed since the last flight, otherwise 0. */
+  broken: number;
   /** Its window was closed before. */
   opened: boolean;
   /** Name of the month when this was its last closed window. */
@@ -79,15 +84,16 @@ interface DayNews {
 /** Only flights that reach the tree count for the day. One that comes late opens the window, but no row grows in the past. */
 const keepDaily = (saved: Saved, { day, late, flight, result: { score, rating } }: Landing): DayNews => {
   const before = saved.daily;
-  if (flight.phase !== 'arrived') return { newBest: false, streak: 0, opened: false, month: '' };
+  if (flight.phase !== 'arrived') return { newBest: false, streak: 0, broken: 0, opened: false, month: '' };
   const isNew = starsOn(saved.windows, day) === null;
   saved.windows = opened(saved.windows, day, rating);
-  const news = { newBest: false, streak: 0, opened: isNew, month: isNew && isFull(saved.windows, monthOf(day)) ? monthName(monthOf(day)) : '' };
+  const news = { newBest: false, streak: 0, broken: 0, opened: isNew, month: isNew && isFull(saved.windows, monthOf(day)) ? monthName(monthOf(day)) : '' };
   if (late) return news;
   saved.daily = recordDaily(before, day, { score, rating });
   // Only the first flight of a day makes the row longer, and none does after a journey back to yesterday.
   const counted = before?.day !== day && saved.daily.day === day;
-  return { ...news, newBest: before?.day === day && score > before.score, streak: counted ? saved.daily.streak : 0 };
+  const longest = longestOf(before);
+  return { ...news, broken: counted && longest > 1 && !streakOn(before, day) ? longest : 0, newBest: before?.day === day && score > before.score, streak: counted ? saved.daily.streak : 0 };
 };
 
 /** Keeps the best flight on a course, to fly against it. */

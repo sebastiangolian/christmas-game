@@ -1,5 +1,5 @@
 import { around, dayName, daysOf, monthName, monthOf, startOf, starsOn } from '../../game/calendar';
-import { dailyFlight, streakOn } from '../../game/daily';
+import { dailyFlight, longestOf, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/flight';
 import { nextRank, rankOf } from '../../game/ranks';
@@ -80,7 +80,7 @@ export const map = (saved: Saved, today: string, here: string, focus: string): s
 };
 
 /** A window for every day of a month. `chosen`: the day that the player comes from, or today. Behind an open one there is the land of its flight. */
-export const calendar = ({ windows }: Saved, today: string, month: string, chosen: string): string => {
+export const calendar = ({ windows, daily }: Saved, today: string, month: string, chosen: string): string => {
   const { before, after } = around(month, today);
   const days = daysOf(month);
   const focus = month === monthOf(chosen) ? chosen : '';
@@ -103,7 +103,8 @@ export const calendar = ({ windows }: Saved, today: string, month: string, chose
         <button type="button" class="round" data-action="map" aria-label="Back to the journey" ${focus ? '' : 'data-focus'}>${icons.back}</button>
         <h2 id="panel-title">Calendar</h2>
       </header>
-      <p>Every day has a flight of its own. One that you have missed still waits behind its window.</p>
+      <p>A flight that you have missed still waits behind its window.</p>
+      ${daily ? `<p class="small">${icons.flame} ${streakOn(daily, today)} ${streakOn(daily, today) === 1 ? 'day' : 'days'} in a row, longest ${longestOf(daily)}. Only today's flight counts.</p>` : ''}
       <div class="month">
         ${turn(before, icons.earlier, 'The month before')}
         <h3>${monthName(month)} ${month.slice(0, 4)} <small>${open} of ${days.length} open</small></h3>

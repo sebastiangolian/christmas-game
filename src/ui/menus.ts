@@ -159,9 +159,8 @@ export class Menus {
     for (const button of this.element.querySelectorAll(`[data-action="${action}"]`)) button.setAttribute('aria-pressed', String((button as HTMLElement).dataset.id === id));
   }
 
-  /** `first`: nobody has flown here yet. */
-  title(settings: Settings, first: boolean): void {
-    this.open('title', begin.title(settings, first));
+  title(saved: Saved, today: string): void {
+    this.open('title', begin.title(saved, today));
   }
 
   /** A friend has sent a flight. */
