@@ -468,7 +468,7 @@ export class Course {
     const found: (Spot & { room: number })[] = [];
     const dangers = Array.from({ length: Math.ceil(openFrom / CHUNK) }, (_, i) => this.dangersOf(i)).flat();
     const isFree = (x: number, s: number): boolean =>
-      dangers.every((danger) => danger.s < s - (night.jellies ? 14 : 40) || danger.s > s + (night.jellies ? 30 : 26) || Math.abs(danger.x - x) > (danger.kind === 'cloud' ? 9 : 7)) &&
+      dangers.every((danger) => danger.s < s - (night.jellies ? 34 : 40) || danger.s > s + (night.jellies ? 30 : 26) || Math.abs(danger.x - x) > (danger.kind === 'cloud' ? 9 : 7)) &&
       houses.every((house) => Math.abs(house.s - s) > ROW || Math.abs(house.x - x) > HOUSES[house.kind].width / 2 + (night.jellies ? 4.6 : 3)) &&
       this.blockers.every((blocker) => Math.abs(blocker.s - s) > 50) &&
       !(night.magpieAt && s > night.magpieAt - 60 && s < night.magpieAt + 360);

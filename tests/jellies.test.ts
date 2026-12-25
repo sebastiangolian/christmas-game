@@ -28,6 +28,8 @@ it('giant jellies stand where nothing else is in the way, down to them and up ag
       for (const hazard of parts.flatMap(({ hazards }) => hazards).filter((hazard) => hazard.s > s - 10 && hazard.s < s + 26)) {
         for (let time = 0; time < 20; time += 0.7) for (const shape of hazardShapes(hazard, time)) for (const y of [10.5, 14, 19]) expect(distanceTo(shape, x, y, hazard.s), `${seed} ${s} ${hazard.kind}`).toBeGreaterThan(1.6);
       }
+      // Nothing rises or stands in front of whoever comes down to it.
+      for (const hazard of parts.flatMap(({ hazards }) => hazards).filter((hazard) => hazard.s > s - 32 && hazard.s <= s - 10)) expect(Math.abs(hazard.x - x), `${seed} ${s} ${hazard.kind}`).toBeGreaterThan(6.9);
       for (const house of parts.flatMap(({ houses }) => houses).filter((house) => Math.abs(house.s - s) < 8)) expect(Math.abs(house.x - x), `${seed} ${s}`).toBeGreaterThan(HOUSES[house.kind].width / 2 + 4);
       // It throws nobody over a wreath.
       expect(parts.flatMap(({ wreaths }) => wreaths).filter((wreath) => wreath.s > s - 16 && wreath.s < s + 42)).toEqual([]);
