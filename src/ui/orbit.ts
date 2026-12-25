@@ -49,11 +49,26 @@ export class Orbit {
       this.keepInside();
     });
     for (const type of ['pointerup', 'pointercancel'] as const) surface.addEventListener(type, ({ pointerId }) => this.fingers.delete(pointerId));
-    surface.addEventListener('wheel', ({ deltaY }) => {
+    surface.addEventListener('wheel', (event) => {
       if (!this.on) return;
-      this.goal.far *= Math.exp(clamp(deltaY, -120, 120) * 0.0022);
+      // Two fingers on a trackpad come as a wheel with Ctrl, in small steps. Without this the whole page would grow.
+      event.preventDefault();
+      this.goal.far *= Math.exp(clamp(event.deltaY * (event.ctrlKey ? 5 : 1), -120, 120) * 0.0022);
       this.keepInside();
-    }, { passive: true });
+    }, { passive: false });
+    // Safari has events of its own for that.
+    let begun = 0;
+    for (const type of ['gesturestart', 'gesturechange']) {
+      surface.addEventListener(type, (event) => {
+        if (!this.on) return;
+        event.preventDefault();
+        // On a phone the fingers have moved the camera already.
+        if (this.fingers.size) return;
+        if (type === 'gesturestart') begun = this.goal.far;
+        else this.goal.far = begun / ((event as Event & { scale: number }).scale || 1);
+        this.keepInside();
+      });
+    }
   }
 
   /** Begins at the same place every time. */

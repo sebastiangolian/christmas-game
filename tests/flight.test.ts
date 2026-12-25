@@ -284,16 +284,20 @@ describe('people of different skill', () => {
     // It can be done without a single hit.
     expect(best.hits).toBe(0);
     expect(rate(best).rating).toBe(3);
-    const stars = (skill: Skill) => {
+    const crowns = (skill: Skill) => {
       const ratings = Array.from({ length: 16 }, (_, i) => {
         const flight = new Flight(night, night.seed, RULES.daring);
         fly(flight, human(skill, i + 1));
         return rate(flight).rating;
       });
-      return ratings.reduce<number>((sum, rating) => sum + rating, 0) / ratings.length;
+      return ratings.filter((stars) => stars === 3).length;
     };
-    expect(stars(SKILLS.regular)).toBeGreaterThan(1);
-    expect(stars(SKILLS.beginner)).toBeLessThan(2.8);
+    // A crown takes somebody who plays often a few tries, not one and not ten.
+    const regular = crowns(SKILLS.regular);
+    expect(regular).toBeGreaterThan(5);
+    expect(regular).toBeLessThan(14);
+    // Two nights at the beginning are within reach of everybody.
+    expect(crowns(SKILLS.beginner)).toBeLessThan(['hollow', 'pines'].includes(usual.id) ? 13 : 8);
     // Nobody has seen this course on the usual flight.
     expect(night.seed).not.toBe(usual.seed);
   });

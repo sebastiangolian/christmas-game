@@ -282,7 +282,12 @@ test('a picture can be taken in a pause, from any side', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(300, 320, { steps: 4 });
   await page.mouse.up();
-  expect((await settled()).y).toBeGreaterThan(turned.y + 1);
+  const above = await settled();
+  expect(above.y).toBeGreaterThan(turned.y + 1);
+  // The mouse took the focus away from the buttons; the arrows work all the same.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  expect((await settled()).x).toBeGreaterThan(above.x + 1);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^starlight-sleigh-hollow-\d+\.jpg$/);
   // Back to the pause, and on with the flight from the same place.
@@ -648,6 +653,30 @@ test('a link opened in the middle of a flight waits until the player leaves', as
   await page.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
   expect(page.url()).not.toContain('#');
+});
+
+test('a waiting link opens when the player leaves the flight', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate((hash) => {
+    window.sleigh.start('hollow');
+    window.sleigh.skip(3);
+    location.hash = hash;
+  }, sealed('2.city.0.bears.AAAABBBB.Ola'));
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(page.getByRole('dialog', { name: 'Ola challenges you!' })).toBeVisible();
+});
+
+test('a damaged link does not end an evening together', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await expect(page.getByRole('heading', { name: 'Player 1 begins' })).toBeVisible();
+  await page.evaluate(() => (location.hash = '#race=2.city.0.x'));
+  await page.waitForTimeout(200);
+  await expect(page.getByRole('heading', { name: 'Player 1 begins' })).toBeVisible();
+  // Said as soon as the evening is over.
+  await page.getByRole('button', { name: 'End the game' }).click();
+  await expect(page.getByRole('alert')).toContainText('This challenge is damaged');
 });
 
 test("a friend's flight of today that ends after midnight still counts for today", async ({ page }) => {

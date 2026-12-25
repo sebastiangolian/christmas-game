@@ -42,7 +42,7 @@ export interface Night {
   /** Strength of side gusts, metres per second. */
   wind: number;
   /** What a daring flight changes besides its pace: a course of its own, chosen because it can be won without a hit. */
-  daringly?: Partial<Pick<Night, 'seed' | 'daring'>>;
+  daringly?: Partial<Pick<Night, 'seed' | 'daring' | 'gap'>>;
 }
 
 export const NIGHTS: readonly Night[] = [
@@ -161,7 +161,8 @@ export const NIGHTS: readonly Night[] = [
     houses: { gingerbread: 3, cupcake: 4 },
     magpieAt: 900,
     wind: 1.5,
-    daringly: { seed: 42, daring: 3.1 },
+    // Geysers and lollipops leave more room than chimneys and arches, so the houses come faster.
+    daringly: { seed: 1, daring: 3.1, gap: [48, 34] },
   },
   {
     id: 'clouds',
@@ -239,8 +240,8 @@ export const ENDLESS: Night = {
 /** The same night for people who know it: faster, closer to everything dangerous, and more of it. */
 export const daringNight = (night: Night): Night => {
   const scale = ([start, end]: Ramp, by: number): Ramp => [start * by, end * by];
-  const { daring, seed } = { ...night, ...night.daringly };
-  return { ...night, seed, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), daring: daring + DARING.closer, wind: night.wind * 1.3 };
+  const { daring, seed, gap } = { ...night, ...night.daringly };
+  return { ...night, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), daring: daring + DARING.closer, wind: night.wind * 1.3 };
 };
 
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
