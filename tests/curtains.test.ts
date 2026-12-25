@@ -61,14 +61,21 @@ it.each(BOTH)('height matters in $name: whoever never changes it flies into half
   expect(MAX_Y - CURTAIN.low - 1.5).toBeGreaterThan(4);
 });
 
-it.each(BOTH)('small children fly straight through those of $name, and other courses have none', (night) => {
+it.each(BOTH)('they hang on a daring flight over $name too', (night) => {
+  const daring = daringNight(night);
+  const flight = new Flight(daring, daring.seed, RULES.daring);
+  expect(flight.course.curtains.length).toBeGreaterThanOrEqual(4);
+  fly(flight, autopilot);
+  expect(hitsOf(flight)).toEqual({ low: 0, high: 0 });
+});
+
+it.each(BOTH)('small children fly straight through those of $name, and older courses have none', (night) => {
   const flight = new Flight(night, night.seed, RULES.gentle);
   fly(flight, (now) => {
     const { goal, ...rest } = autopilot(now);
     return { ...rest, goal: { x: goal!.x, y: 14 } };
   });
   expect(hitsOf(flight)).toEqual({ low: 0, high: 0 });
-  expect(new Course(daringNight(night), 5).curtains).toEqual([]);
   expect(new Course(nightOf(night.id)!, night.seed).curtains).toEqual([]);
   expect(new Course(nightOf(`${night.id}-2`)!, night.seed).curtains).not.toEqual([]);
   // Today is the flight that everybody else has flown since the morning.

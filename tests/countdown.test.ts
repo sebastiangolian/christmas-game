@@ -69,6 +69,13 @@ it('is within reach of children, and a good flight does not always get all of it
   expect(beginners.some(({ strokes: count }) => count < 10)).toBe(true);
 });
 
-it('daring flights and the editions before keep their houses', () => {
-  for (const old of [daringNight(night), ...EARLIER.filter(({ id }) => id === night.id).slice(0, 2)]) expect(new Course(old, old.seed).countFrom).toBe(Infinity);
+it('daring flights count too, and a careful pilot has nearly all of it', () => {
+  const daring = daringNight(night);
+  const flight = new Flight(daring, daring.seed, RULES.daring);
+  expect(strokes(fly(flight, autopilot)).map(({ left }) => left)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  expect(flight.strokes).toBeGreaterThanOrEqual(9);
+});
+
+it('the editions before keep their houses', () => {
+  for (const old of [...EARLIER.filter(({ id }) => id === night.id).slice(0, 2)]) expect(new Course(old, old.seed).countFrom).toBe(Infinity);
 });
