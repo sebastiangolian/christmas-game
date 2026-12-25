@@ -1,24 +1,26 @@
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
-import { isDamaged, nightOf, readChallenge, verdict, writeChallenge, type Challenge } from './game/challenge';
-import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily';
+import { nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
+import { dailyFlight, dayOf } from './game/daily';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
-import { HANGING, KEEPSAKES, keepsakeName, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
+import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
-import { daringCourse, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
+import { daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot } from './game/pilot';
-import { rate, type Result } from './game/rating';
+import { rate } from './game/rating';
 import { sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
+import { courseOf, keep } from './homecoming';
+import { Inbox } from './inbox';
 import { Input } from './input';
-import { isDamagedJourney, joined, readJourney, writeJourney, type Luggage } from './journey';
+import { joined, writeJourney, type Luggage } from './journey';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { rumble } from './pads';
 import { granted, isSure, progressOf, wishesOf } from './game/wishes';
-import { currentSleigh, currentTeam, ENDLESS_STARS, hasTeam, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newSleighs, newTeams, grant, record, suggested, totalStars, type Progress } from './progress';
+import { currentSleigh, currentTeam, hasTeam, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newTeams, grant, record, suggested, totalStars, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
 import { Hud } from './ui/hud';
@@ -26,6 +28,7 @@ import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action } from './ui/menus';
 import type { WishState } from './ui/panels/parts';
+import { canShareFiles, sendLink, sendPicture, sendsPictures } from './ui/sending';
 
 type State = 'title' | 'challenge' | 'arrival' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
 
@@ -33,8 +36,6 @@ type State = 'title' | 'challenge' | 'arrival' | 'map' | 'workshop' | 'stable' |
 const ENDING = { arrived: 6.4, lost: 1.8 };
 /** What is left of that time when a new keepsake is hung on the tree. */
 const HUNG = ENDING.arrived - HANGING;
-
-const namesOf = (what: string, items: readonly { name: string }[]): string[] => (items.length ? [`${what}: ${items.map(({ name }) => name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`] : []);
 
 /** Connects the rules, the picture and the menus, and runs the clock. */
 export class Game {
@@ -67,8 +68,7 @@ export class Game {
   private challenge: Challenge | null = null;
   /** The player's own journey, sent from another device. */
   private luggage: Luggage | null = null;
-  /** The part of the address one of them came from. */
-  private received = '';
+  private readonly inbox = new Inbox();
   private level: Level = 'classic';
   /** Whether this flight is a part of the journey: it can earn stars, wishes and days in a row. */
   private counts = true;
@@ -149,7 +149,7 @@ export class Game {
     onSavedElsewhere((saved) => this.adopt(saved));
     window.addEventListener('hashchange', () => {
       // Said on the title, at once when nothing else is going on.
-      if (!this.receive() && this.damage && this.idle && !this.party && this.state !== 'gather') this.enter('title');
+      if (!this.receive() && this.inbox.damage && this.idle && !this.party && this.state !== 'gather') this.enter('title');
     });
     this.flight = this.demo();
     if (!this.receive()) this.enter('title');
@@ -168,18 +168,10 @@ export class Game {
     if ((this.idle && this.state !== 'gather') || this.state === 'paused') this.enter(this.state);
   }
 
-  /** What to say about an address that nobody can read, if it is one. */
-  private get damage(): string | null {
-    if (isDamaged(location.hash)) return 'This challenge is damaged: a part of the link is missing. Ask your friend to send it again.';
-    if (isDamagedJourney(location.hash)) return 'This journey is damaged: a part of the link is missing. Copy the whole link once more.';
-    return null;
-  }
-
   /** Opens the challenge or the journey in the address, if there is one. `leaving`: the flight or the evening is over because the player goes away. */
   private receive(leaving = false): boolean {
-    const challenge = readChallenge(location.hash);
-    const luggage = readJourney(location.hash);
-    if (!challenge && !luggage) return false;
+    const letter = this.inbox.look();
+    if (!letter) return false;
     // The night that has just ended is saved by its result.
     if (this.state === 'ending') this.enter('result');
     // A link opened in the middle of a flight or of an evening together waits until the player leaves it.
@@ -187,21 +179,19 @@ export class Game {
       this.pause();
       return false;
     }
-    this.challenge = challenge;
-    this.luggage = luggage;
-    this.received = location.hash;
+    this.challenge = letter.challenge;
+    this.luggage = letter.luggage;
+    this.inbox.open();
     this.flight = this.demo();
-    this.enter(challenge ? 'challenge' : 'arrival');
+    this.enter(letter.challenge ? 'challenge' : 'arrival');
     return true;
   }
 
   /** The challenge or the journey is over. The address forgets it too, so the next visit begins with the title. */
   private dropLink(): void {
-    if (!this.challenge && !this.luggage) return;
     this.challenge = null;
     this.luggage = null;
-    // Another link may be waiting there by now.
-    if (location.hash === this.received) history.replaceState(history.state, '', location.pathname + location.search);
+    this.inbox.close();
   }
 
   /** Starts a night; tests may name one. */
@@ -225,7 +215,7 @@ export class Game {
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun.
     this.counts = !party && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === dayOf(new Date()) : isOpen(this.saved.nights, night)));
-    const best = Trace.read(this.saved.traces[this.courseId]);
+    const best = Trace.read(this.saved.traces[courseOf(night, day, this.level)]);
     const team = currentTeam(this.saved.nights, this.saved.team);
     this.rival = party
       ? party.leader && { name: party.players[party.leader.player]!.name, trace: party.leader.trace, team }
@@ -253,23 +243,9 @@ export class Game {
     return night;
   }
 
-  /** One course for good, and one for every day. */
-  private get courseId(): string {
-    return this.night.id === 'daily' ? this.day : this.level === 'daring' ? daringCourse(this.night) : this.night.id;
-  }
-
   /** The letters are about the courses that the children know. */
   private get lettersHere(): boolean {
     return this.counts && this.level !== 'daring';
-  }
-
-  /** Keeps the best flight on a course, to fly against it. */
-  private keepTrace(): void {
-    const { traces } = this.saved;
-    if (this.night === ENDLESS || this.trace.total <= (Trace.read(traces[this.courseId])?.total ?? -1)) return;
-    traces[this.courseId] = this.trace.toString();
-    // The flights of past days never come back.
-    for (const id of Object.keys(traces)) if (/^\d/.test(id) && id !== this.day) delete traces[id];
   }
 
   pause(): void {
@@ -452,7 +428,7 @@ export class Game {
       document.body.dataset.state = 'postcard';
       this.greeting = GREETINGS.indexOf(this.night.land === 'newyear' ? 'Happy New Year!' : 'Merry Christmas!');
       this.photo = this.stage.photo(PHOTO.width, PHOTO.height);
-      this.menus.postcard(this.canShareFiles, this.saved.signature, this.challenge && (this.challenge.name || 'your friend'));
+      this.menus.postcard(canShareFiles(), this.saved.signature, this.challenge && (this.challenge.name || 'your friend'));
       this.showCard();
     } else if (action === 'challenge') {
       void this.sendChallenge();
@@ -460,17 +436,8 @@ export class Game {
       this.greeting = (this.greeting + 1) % GREETINGS.length;
       this.showCard();
     } else {
-      this.card?.toBlob((blob) => blob && void this.hand(action, new File([blob], `starlight-sleigh-${this.night.id}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', 0.92);
+      if (this.card) sendPicture(this.card, action, `starlight-sleigh-${this.night.id}.jpg`, GREETINGS[this.greeting]);
     }
-  }
-
-  private get canShareFiles(): boolean {
-    return navigator.canShare?.({ files: [new File([''], 'card.jpg', { type: 'image/jpeg' })] }) ?? false;
-  }
-
-  /** A phone gives a picture to its apps; a computer keeps it as a file. */
-  private get sendsPictures(): boolean {
-    return this.canShareFiles && window.matchMedia('(pointer: coarse)').matches;
   }
 
   /** The scene as it is seen now, without buttons, large enough for a wallpaper. */
@@ -479,43 +446,26 @@ export class Game {
     const scale = 2160 / Math.max(innerWidth, innerHeight);
     const picture = this.stage.photo(Math.round(innerWidth * scale), Math.round(innerHeight * scale));
     const file = `starlight-sleigh-${this.night.id}-${Math.floor(this.flight.s)}.jpg`;
-    this.menus.snapped(this.sendsPictures ? '' : `Saved: ${file}`);
-    picture.toBlob((blob) => blob && void this.hand(this.sendsPictures ? 'share' : 'save', new File([blob], file, { type: 'image/jpeg' })), 'image/jpeg', 0.92);
+    this.menus.snapped(sendsPictures() ? '' : `Saved: ${file}`);
+    sendPicture(picture, sendsPictures() ? 'share' : 'save', file);
   }
 
   /** The link to fly against this flight: to the apps of the phone, or into the clipboard. */
   private async sendChallenge(): Promise<void> {
     const { flight, saved, trace } = this;
-    const link = `${location.origin}${location.pathname}#${writeChallenge({ course: this.night.id === 'daily' ? this.day : this.night.id, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace })}`;
+    const link = writeChallenge({ course: this.night.id === 'daily' ? this.day : this.night.id, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace });
     await this.send(link, `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name}. Can you beat that?`, 'Link to the challenge', 'Paste it into a message.');
   }
 
   /** The whole journey as a link, for the other device of the same player. */
   private async carry(): Promise<void> {
-    await this.send(`${location.origin}${location.pathname}#${writeJourney(this.saved)}`, 'My journey in Starlight Sleigh', 'Link to your journey', 'Send it to yourself and open it on the other device.');
+    await this.send(writeJourney(this.saved), 'My journey in Starlight Sleigh', 'Link to your journey', 'Send it to yourself and open it on the other device.');
   }
 
-  /** A phone gives a link to its apps; a computer copies it. */
-  private async send(link: string, text: string, name: string, use: string): Promise<void> {
-    if (window.matchMedia('(pointer: coarse)').matches && 'share' in navigator) {
-      await navigator.share({ title: 'Starlight Sleigh', text, url: link }).catch(() => undefined);
-      return;
-    }
-    const copied = await Promise.resolve(navigator.clipboard?.writeText(link)).then(() => 'clipboard' in navigator, () => false);
-    this.menus.showLink(link, copied, name, use);
-  }
-
-  private async hand(way: 'save' | 'share', file: File): Promise<void> {
-    if (way === 'share') {
-      // Closing the list of apps is no error.
-      await navigator.share({ files: [file], title: GREETINGS[this.greeting] }).catch(() => undefined);
-      return;
-    }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download = file.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  private async send(content: string, text: string, name: string, use: string): Promise<void> {
+    const link = `${location.origin}${location.pathname}#${content}`;
+    const done = await sendLink(link, text);
+    if (done !== 'shared') this.menus.showLink(link, done === 'copied', name, use);
   }
 
   private sign(name: string): void {
@@ -601,10 +551,10 @@ export class Game {
     document.body.dataset.state = state;
     if (state === 'title') {
       menus.title(this.saved.settings);
-      const { damage } = this;
+      const { damage } = this.inbox;
       if (damage) {
         menus.notice(damage);
-        history.replaceState(history.state, '', location.pathname + location.search);
+        this.inbox.clear();
       }
       this.sound.play(silentNight);
     } else if (state === 'challenge') {
@@ -630,7 +580,7 @@ export class Game {
     } else if (state === 'turn') {
       menus.turn(this.party!);
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name);
-    else if (state === 'camera') menus.camera(this.sendsPictures, this.input.device);
+    else if (state === 'camera') menus.camera(sendsPictures(), this.input.device);
     else if (state === 'result') this.finish();
     else menus.hide();
     this.frameSleigh();
@@ -659,7 +609,7 @@ export class Game {
     }
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
-    const { newBest, news } = this.counts ? this.keep(result, wishes) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
+    const { newBest, news } = this.counts ? keep(this.saved, { night, day: this.day, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
     const round = milestone(this.saved.logbook);
     if (round) {
       news.push(`${round.toLocaleString('en-US')} presents are in your logbook!`);
@@ -683,51 +633,11 @@ export class Game {
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);
   }
 
-  /** Saves a result and tells what is new because of it. */
-  private keep(result: Result, wishes: readonly number[]): { newBest: boolean; news: string[] } {
-    const { flight, night, before } = this;
-    const endless = night === ENDLESS;
-    const firstWreaths = result.allWreaths && !endless && night.id !== 'daily' && !before[night.id]?.wreaths;
-    grant(this.saved.nights, night, wishes);
-    const daily = night.id === 'daily' ? this.keepDaily(result) : null;
-    const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result, this.level === 'daring');
-    const distance = endless ? Math.floor(flight.s) : null;
-    const newBest = distance === null ? best.newBest : this.record > 0 && distance > this.record;
-    this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
-    this.keepTrace();
-    save(this.saved);
-    return {
-      newBest,
-      news: [
-        ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
-        ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
-        ...(best.opened ? [`${best.opened.name} is open now.`] : []),
-        ...(this.saved.nights[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
-        ...namesOf('New on your tree', newKeepsakes(before, this.saved.nights).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
-        ...(firstWreaths ? ['Every wreath of this night is yours!'] : []),
-        ...(totalStars(before) < ENDLESS_STARS && totalStars(this.saved.nights) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
-        ...namesOf('New in the stable', newTeams(before, this.saved.nights)),
-        ...namesOf('New in the workshop', newSleighs(before, this.saved.nights)),
-      ],
-    };
-  }
-
   /** In the workshop the camera looks closely at the sleigh or the tree, in the part of the window that is free. */
   private frameSleigh(): void {
     const { state, menus, stage } = this;
     stage.portrait = state === 'workshop' || state === 'stable' ? { ...menus.freeArea(), team: state === 'stable' } : null;
     stage.treeFrame = state === 'tree' ? menus.freeArea() : null;
-  }
-
-  /** Only flights that reach the tree count for the day. */
-  private keepDaily({ score, rating }: Pick<DailyRecord, 'score' | 'rating'>): { newBest: boolean; streak: number } {
-    const today = this.day;
-    const before = this.saved.daily;
-    if (this.flight.phase !== 'arrived') return { newBest: false, streak: 0 };
-    this.saved.daily = recordDaily(before, today, { score, rating });
-    // Only the first flight of a day makes the row longer, and none does after a journey back to yesterday.
-    const counted = before?.day !== today && this.saved.daily.day === today;
-    return { newBest: before?.day === today && score > before.score, streak: counted ? this.saved.daily.streak : 0 };
   }
 
   /** The letters of this night while the flight goes on. */

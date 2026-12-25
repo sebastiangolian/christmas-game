@@ -1,0 +1,78 @@
+import { recordDaily } from './game/daily';
+import type { Flight, Level } from './game/flight';
+import { keepsakeName, newKeepsakes } from './game/keepsakes';
+import { daringCourse, ENDLESS, type Night } from './game/nights';
+import type { Result } from './game/rating';
+import { Trace } from './game/trace';
+import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalStars, type Progress } from './progress';
+import type { Saved } from './store';
+
+/** A flight that is over. */
+export interface Landing {
+  night: Night;
+  /** The day on which it began. */
+  day: string;
+  level: Level;
+  flight: Pick<Flight, 's' | 'phase'>;
+  trace: Trace;
+  result: Result;
+  /** Numbers of the wishes that came true. */
+  wishes: readonly number[];
+  /** What the player had when it began. */
+  before: Progress;
+  /** Metres of the longest endless flight before it. */
+  record: number;
+}
+
+/** One course for good, one for every day, and one of its own for a daring flight. */
+export const courseOf = (night: Night, day: string, level: Level): string =>
+  night.id === 'daily' ? day : level === 'daring' ? daringCourse(night) : night.id;
+
+const namesOf = (what: string, items: readonly { name: string }[]): string[] =>
+  items.length ? [`${what}: ${items.map(({ name }) => name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`] : [];
+
+/** Writes a flight of the journey down and tells what is new because of it. */
+export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: string[] } => {
+  const { night, level, flight, result, before } = landing;
+  const endless = night === ENDLESS;
+  grant(saved.nights, night, landing.wishes);
+  const daily = night.id === 'daily' ? keepDaily(saved, landing) : null;
+  const best = daily ? { newBest: daily.newBest, opened: null } : record(saved.nights, night, result, level === 'daring');
+  const distance = endless ? Math.floor(flight.s) : 0;
+  saved.distance = Math.max(saved.distance, distance);
+  keepTrace(saved, landing);
+  const now = saved.nights;
+  return {
+    newBest: endless ? landing.record > 0 && distance > landing.record : best.newBest,
+    news: [
+      ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
+      ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
+      ...(best.opened ? [`${best.opened.name} is open now.`] : []),
+      ...(now[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
+      ...namesOf('New on your tree', newKeepsakes(before, now).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
+      ...(result.allWreaths && !endless && !daily && !before[night.id]?.wreaths ? ['Every wreath of this night is yours!'] : []),
+      ...(totalStars(before) < ENDLESS_STARS && totalStars(now) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
+      ...namesOf('New in the stable', newTeams(before, now)),
+      ...namesOf('New in the workshop', newSleighs(before, now)),
+    ],
+  };
+};
+
+/** Only flights that reach the tree count for the day. */
+const keepDaily = (saved: Saved, { day, flight, result: { score, rating } }: Landing): { newBest: boolean; streak: number } => {
+  const before = saved.daily;
+  if (flight.phase !== 'arrived') return { newBest: false, streak: 0 };
+  saved.daily = recordDaily(before, day, { score, rating });
+  // Only the first flight of a day makes the row longer, and none does after a journey back to yesterday.
+  const counted = before?.day !== day && saved.daily.day === day;
+  return { newBest: before?.day === day && score > before.score, streak: counted ? saved.daily.streak : 0 };
+};
+
+/** Keeps the best flight on a course, to fly against it. */
+const keepTrace = ({ traces }: Saved, { night, day, level, trace }: Landing): void => {
+  const course = courseOf(night, day, level);
+  if (night === ENDLESS || trace.total <= (Trace.read(traces[course])?.total ?? -1)) return;
+  traces[course] = trace.toString();
+  // The flights of past days never come back.
+  for (const id of Object.keys(traces)) if (/^\d/.test(id) && id !== day) delete traces[id];
+};
