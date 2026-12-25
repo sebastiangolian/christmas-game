@@ -165,6 +165,10 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .title .main-button { font-size: 1.3rem; padding-inline: 1.9em; }
 .notice { max-width: 34rem; margin: 0.4rem 0 0; padding: 0.6rem 1.2rem; border-radius: 1.2rem; background: var(--glass); border: 1px solid var(--gold); }
 .no-graphics { min-height: 100dvh; align-content: center; padding: 2rem; }
+/* Only seen by those who wait: on a fast connection the game is quicker than the delay. */
+.loading { height: 100dvh; align-content: center; padding: 1rem; animation: arrive 0.5s 0.4s both; }
+.loading p { margin: 0; }
+@keyframes arrive { from { opacity: 0; } }
 
 .panel { width: min(32rem, 100%); background: linear-gradient(rgb(28 44 98 / 0.94), rgb(13 22 58 / 0.96)); border: 1.5px solid var(--edge); border-radius: 1.6rem; padding: 1.7rem 1.8rem; text-align: center; box-shadow: 0 1.5rem 4rem rgb(3 6 24 / 0.6); }
 .panel h2 { font-family: var(--display); font-size: 2.3rem; line-height: 1.1; margin: 0.15em 0 0.3em; text-wrap: balance; }

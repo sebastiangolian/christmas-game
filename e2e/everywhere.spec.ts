@@ -435,3 +435,19 @@ test('an F in a name is only a letter', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Name of player 1' })).toHaveValue('Filip f');
   expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
 });
+
+test('says its name while a slow connection brings the game', async ({ page }) => {
+  let arrive = () => {};
+  const waiting = new Promise<void>((done) => (arrive = done));
+  await page.route(/assets\/.*\.js/, async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  await page.goto('/?test&quality=minimal', { waitUntil: 'commit' });
+  await expect(page.getByRole('heading', { name: 'Starlight Sleigh' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Santa is packing the sleigh...');
+  arrive();
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+  await expect(page.getByText('Santa is packing')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Starlight Sleigh' })).toHaveCount(1);
+});
