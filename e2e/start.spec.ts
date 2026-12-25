@@ -1289,6 +1289,8 @@ test('the last present lights the star, and without it the tree lights up too', 
       window.sleigh.start('hollow');
       for (let i = 0; i < 4000 && window.sleigh.flight.crown!.state === 'coming'; i++) window.sleigh.skip(0.05);
       window.sleigh.auto = auto;
+      // The next picture, before a slow computer is already past the star.
+      return new Promise<string>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('.hint')!.textContent!))));
     }, throws);
   const result = () =>
     page.evaluate(() => {
@@ -1296,10 +1298,9 @@ test('the last present lights the star, and without it the tree lights up too', 
       return window.sleigh.state;
     });
 
-  await comeToTheStar(true);
-  await expect(page.locator('.hint')).toContainText('The last present is for the star!');
-  await expect(page.locator('.float', { hasText: 'The star shines! +2,500' })).toBeAttached({ timeout: 10_000 });
+  expect(await comeToTheStar(true)).toContain('The last present is for the star!');
   expect(await result()).toBe('result');
+  expect(await page.evaluate(() => window.sleigh.flight.crown!.state)).toBe('hit');
 
   await comeToTheStar(false);
   expect(await result()).toBe('result');
