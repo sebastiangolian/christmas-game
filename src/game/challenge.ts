@@ -33,18 +33,18 @@ export const isDay = (text: string): boolean => {
   return Number.isFinite(time) && text >= FIRST_DAY && new Date(time).toISOString().startsWith(text);
 };
 
-/** An endless flight: its seed, and the metres that somebody has flown. */
-export const endlessCourse = (seed: number, metres: number): string => `endless-${seed}-${metres}`;
+/** An endless flight: its seed, and the metres that somebody has flown. The first ones, without the 2, were even all the way. */
+export const endlessCourse = (seed: number, metres: number): string => `endless2-${seed}-${metres}`;
 
 /** The metres to beat, or null on a night that ends. Nobody flies a thousand kilometres. */
 export const metresOf = (course: string): number | null => {
-  const [, metres] = /^endless-\d{1,6}-([1-9]\d{0,5})$/.exec(course) ?? [];
+  const [, metres] = /^endless2?-\d{1,6}-([1-9]\d{0,5})$/.exec(course) ?? [];
   return metres === undefined ? null : Number(metres);
 };
 
 /** The night of a course, or nothing when there is no such course. */
 export const nightOf = (course: string): Night | null => {
-  if (metresOf(course) !== null) return endlessNight(Number(course.split('-')[1]));
+  if (metresOf(course) !== null) return { ...endlessNight(Number(course.split('-')[1])), changing: course.startsWith('endless2') };
   return isDay(course) ? dailyFlight(course).night : ([...NIGHTS, ...EARLIER].find((night) => courseId(night) === course) ?? null);
 };
 
