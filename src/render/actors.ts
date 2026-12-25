@@ -267,8 +267,8 @@ export class Actors {
     [this.snowballs, this.warnings, this.beams, this.wreaths].forEach((pool) => pool.prepare());
   }
 
-  /** `closeUp`: the camera is next to the sleigh, where a wreath would hide it. */
-  update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false): void {
+  /** `closeUp`: the camera is next to the sleigh, where a wreath would hide it. `plain`: a picture without the marks that help to aim. */
+  update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false, plain = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
     const pools = [...this.hazards.values(), this.puddles, this.boxes, this.springs, this.bolts, this.wings, this.launchers, this.sights, this.trails, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
@@ -280,7 +280,7 @@ export class Actors {
     for (let index = from; index <= to; index++) {
       const chunk = flight.course.chunk(index);
       for (const item of chunk.stars.filter(inside)) {
-        if (count >= MAX_STARS || item.s < flight.s - 12 || flight.takenStars.has(item.id)) continue;
+        if (count >= MAX_STARS || item.s < flight.s - (plain ? 40 : 12) || flight.takenStars.has(item.id)) continue;
         this.placeStar(count++, item, time);
       }
       for (const hazard of chunk.hazards.filter(inside)) if (!flight.smashedHazards.has(hazard.id)) this.placeHazard(hazard, flight);
@@ -337,8 +337,9 @@ export class Actors {
         this.placeBeam({ id: index, x, y, s, gold: false }, present !== undefined || flight.aim.wagon === index, time, ahead, present ? present.age / present.fallTime : null, EXPRESS, 0.55);
       }
     }
+    if (plain) [this.beams, this.warnings].forEach((pool) => pool.begin());
     pools.forEach((pool) => pool.end());
-    this.placeAim(flight.aim, dt, showAim && flight.phase === 'flying', BRIGHT.has(landAt(flight.night, flight.s).land));
+    this.placeAim(flight.aim, dt, showAim && !plain && flight.phase === 'flying', BRIGHT.has(landAt(flight.night, flight.s).land));
   }
 
   dispose(): void {

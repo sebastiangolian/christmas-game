@@ -94,16 +94,16 @@ export class World {
     this.solid = solidMaterial();
   }
 
-  /** Builds at most one new part per call after the first, so a frame never waits for many. */
-  update(s: number, all = false): void {
+  /** Builds at most one new part per call after the first, so a frame never waits for many. `behind`: parts that stay behind the sleigh. */
+  update(s: number, all = false, behind = 1): void {
     const index = Math.floor(s / CHUNK);
     for (const [key, chunk] of this.chunks) {
-      if (key >= index - 1) continue;
+      if (key >= index - behind) continue;
       this.group.remove(chunk.group);
       this.release(chunk.group);
       this.chunks.delete(key);
     }
-    for (let key = index - 1; key <= index + this.quality.ahead; key++) {
+    for (let key = index - behind; key <= index + this.quality.ahead; key++) {
       if (this.chunks.has(key)) continue;
       const chunk = this.build(key);
       this.chunks.set(key, chunk);

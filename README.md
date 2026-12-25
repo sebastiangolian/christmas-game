@@ -34,6 +34,7 @@ ring and drop every present down its chimney before dawn.
 - **Today's flight** is a new course with a surprise for every day, the same for everybody.
 - The second flight over a night is a race: the ghost of your best one flies along, and the score says who is ahead.
 - Every night with a star hangs a **keepsake** on your tree. It stands at the end of every flight, and in the workshop.
+- **Take a picture** in a pause: look around the sleigh, come closer, and save what you see.
 - **Send to a friend** on the result makes a postcard of the tree, or a **challenge**: a link that holds your flight, so a friend can race your sleigh. No account and no server.
 - **Play together** on the title: two to six people take turns with one sleigh, small children on a gentle flight, and meet on the podium.
 - **Gentle** flights are for children: five hearts, and Santa throws by himself. **Daring** ones are for experts: two hearts, faster, on courses of their own, and a crown for three stars.

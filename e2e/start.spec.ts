@@ -259,6 +259,40 @@ test('letters are granted, remembered and open a team', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Unicorns' })).toHaveCount(0);
 });
 
+test('a picture can be taken in a pause, from any side', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.skip(4);
+  });
+  await page.keyboard.press('Escape');
+  const place = await page.evaluate(() => window.sleigh.flight.s);
+  await page.getByRole('button', { name: 'Take a picture' }).click();
+  const camera = () => page.evaluate(() => window.sleigh.camera);
+  const settled = async () => {
+    await page.waitForTimeout(700);
+    return camera();
+  };
+  const first = await settled();
+  await page.keyboard.press('ArrowLeft');
+  const turned = await settled();
+  expect(turned.x).toBeLessThan(first.x - 1);
+  await page.getByRole('button', { name: 'Closer' }).click();
+  await page.mouse.move(300, 200);
+  await page.mouse.down();
+  await page.mouse.move(300, 320, { steps: 4 });
+  await page.mouse.up();
+  expect((await settled()).y).toBeGreaterThan(turned.y + 1);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^starlight-sleigh-hollow-\d+\.jpg$/);
+  // Back to the pause, and on with the flight from the same place.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  expect(await page.evaluate(() => window.sleigh.flight.s)).toBe(place);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect.poll(() => page.evaluate(() => window.sleigh.flight.s)).toBeGreaterThan(place);
+});
+
 test('a night brings a keepsake for the tree', async ({ page }) => {
   await open(page);
   await page.evaluate(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9,"crown":true}}}'));

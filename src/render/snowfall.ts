@@ -11,6 +11,7 @@ const BOX = new THREE.Vector3(70, 44, 90);
 export class Snowfall {
   readonly points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly drift = new THREE.Vector3();
+  private readonly back = { value: 6 };
 
   constructor(count: number) {
     const geometry = new THREE.BufferGeometry();
@@ -24,19 +25,19 @@ export class Snowfall {
     geometry.setAttribute('nature', new THREE.BufferAttribute(nature, 2));
     const material = new THREE.ShaderMaterial({
       uniforms: {
-        uBox: { value: BOX }, uDrift: { value: this.drift }, uAmount: { value: 1 }, uStreak: { value: new THREE.Vector3(0, -1, 0) }, uScale: pointScale, uTime: shared.time, uSugar: { value: 0 },
+        uBox: { value: BOX }, uDrift: { value: this.drift }, uAmount: { value: 1 }, uStreak: { value: new THREE.Vector3(0, -1, 0) }, uBack: this.back, uScale: pointScale, uTime: shared.time, uSugar: { value: 0 },
       },
       vertexShader: /* glsl */ `
         attribute vec2 nature;
         uniform vec3 uBox, uDrift;
-        uniform float uAmount, uScale, uTime;
+        uniform float uAmount, uScale, uTime, uBack;
         // Direction on the picture, and how much a fast flake is drawn out along it.
         uniform vec3 uStreak;
         varying float vAlpha;
         varying float vNature;
         void main() {
           vNature = nature.x;
-          vec3 corner = cameraPosition - vec3(uBox.x * 0.5, uBox.y * 0.5, uBox.z - 6.0);
+          vec3 corner = cameraPosition - vec3(uBox.x * 0.5, uBox.y * 0.5, uBox.z - uBack);
           vec3 wander = vec3(sin(uTime * 0.7 + nature.x * 40.0), 0.0, cos(uTime * 0.6 + nature.x * 30.0)) * 0.7;
           vec3 place = mod(position + uDrift * (0.7 + nature.x * 0.6) + wander - corner, uBox) + corner;
           vec4 view = viewMatrix * vec4(place, 1.0);
@@ -64,6 +65,11 @@ export class Snowfall {
     this.points = new THREE.Points(geometry, material);
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;
+  }
+
+  /** A camera that looks around needs snow on all sides, not only in front. */
+  set around(on: boolean) {
+    this.back.value = on ? BOX.z / 2 : 6;
   }
 
   update(dt: number, amount: number, fall: number, wind: number, sugar = 0): void {
