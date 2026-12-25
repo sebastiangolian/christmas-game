@@ -19,6 +19,8 @@ export interface Present {
   forGiant: boolean;
   /** Car of the express it will fall into, and the trip it was thrown on. */
   wagon: { index: number; trip: number } | null;
+  /** For a snowman beside the way. */
+  snowman: Hazard | null;
   /** For the star of the tree: whether it will get there. */
   crown: boolean | null;
 }
@@ -42,6 +44,8 @@ export interface Aim {
   perfect: boolean;
   /** The ring stands upright in front of the giant; true when the present would reach his heart. */
   giant: boolean | null;
+  /** A snowman under the ring who has no present yet. */
+  snowman: Hazard | null;
   /** Open car of the express under the ring. */
   wagon: number | null;
   /** The ring stands upright in front of the tree; true when the last present would reach the star. */
@@ -57,6 +61,8 @@ export type FlightEvent =
   | { type: 'delivered'; target: Target; x: number; points: number; perfect: boolean; combo: number }
   /** One more for a house where many live, the second or the last one. */
   | { type: 'feast'; target: Target; x: number; count: number; isFull: boolean; points: number }
+  /** A snowman has got a present. */
+  | { type: 'friend'; snowman: Hazard; points: number }
   | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
   | { type: 'express'; points: number }
   | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null }

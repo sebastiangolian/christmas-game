@@ -22,6 +22,9 @@ const GRAVITY = 24;
 /** A present flies this much faster than the sleigh, so it lands ahead, where the player looks. */
 const THROW_SPEED = 14;
 const RELOAD = 0.28;
+/** Where a snowman holds out his arms. */
+const SNOWMAN_Y = 4.4;
+const FRIEND = 150;
 /** The way to the giant is long, so Santa takes more care. */
 const GIANT_RELOAD = 0.6;
 const SAFE_TIME = 1.8;
@@ -102,7 +105,7 @@ export class Flight {
   safe = 0;
   comet = 0;
   magnet = 0;
-  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false, giant: null, wagon: null, crown: null };
+  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false, giant: null, wagon: null, snowman: null, crown: null };
   readonly express: Express | null;
   /** Presents for the express, and how often all its open cars were full. */
   loaded = 0;
@@ -147,6 +150,10 @@ export class Flight {
   feasts = 0;
   private readonly closest = new Map<number, number>();
   private readonly thrown = new Set<number>();
+  /** Snowmen with a present on the way. */
+  private readonly greeted = new Set<number>();
+  /** Snowmen who have got theirs. */
+  readonly friends = new Set<number>();
 
   constructor(
     readonly night: Night,
@@ -219,8 +226,8 @@ export class Flight {
     if (this.crown && this.isDelivered) this.crown.step(dt, this.speed, this.finish - this.s);
     this.updateAim();
     // Where Santa throws, a press at the wrong moment is no mistake.
-    const { target, giant, wagon, crown } = this.aim;
-    const wanted = controls.throwing && (!this.rules.autoThrow || target !== null || giant === true || wagon !== null || crown === true);
+    const { target, giant, wagon, snowman, crown } = this.aim;
+    const wanted = controls.throwing && (!this.rules.autoThrow || target !== null || giant === true || wagon !== null || snowman !== null || crown === true);
     if (wanted || ((this.rules.autoThrow || this.comet > 0) && this.wellAimed())) this.throwPresent();
     this.movePresents(dt);
     this.passTargets();
@@ -299,14 +306,14 @@ export class Flight {
     const { giant } = this;
     if (giant && !giant.warm) {
       const on = giant.ready && giant.reached(this.x, GIANT_FLIGHT);
-      this.aim = { x: this.x, y: HEART_Y, s: this.s + giant.ahead - 5, target: null, perfect: false, giant: on, wagon: null, crown: null };
+      this.aim = { x: this.x, y: HEART_Y, s: this.s + giant.ahead - 5, target: null, perfect: false, giant: on, wagon: null, snowman: null, crown: null };
       return;
     }
     if (this.crown?.state === 'open') {
       // From the line in the middle a small child reaches the star nearly all the time.
       const reach = this.rules.reach.x * (this.rules.autoThrow ? 1.3 : 1.15);
       const on = Math.abs(this.x - this.crown.x(this.time)) <= reach;
-      this.aim = { x: this.x, y: CROWN.y, s: this.finish + TREE_AHEAD - CROWN.before, target: null, perfect: false, giant: null, wagon: null, crown: on };
+      this.aim = { x: this.x, y: CROWN.y, s: this.finish + TREE_AHEAD - CROWN.before, target: null, perfect: false, giant: null, wagon: null, snowman: null, crown: on };
       return;
     }
     const target = this.upcoming();
@@ -328,9 +335,22 @@ export class Flight {
       perfect: !isMore && inside && dx <= PERFECT.x && ds <= PERFECT.s,
       giant: null,
       wagon: null,
+      snowman: null,
       crown: null,
     };
     if (!inside) this.aimAtExpress();
+    if (!inside && this.aim.wagon === null) this.aimAtSnowman(target);
+  }
+
+  /** Snowmen like presents too, as long as no chimney is due. */
+  private aimAtSnowman(next: Target | null): void {
+    const s = this.s + (this.speed + THROW_SPEED) * Math.sqrt((2 * Math.max(0.5, this.y - 0.6 - SNOWMAN_Y)) / GRAVITY);
+    if (next && Math.abs(next.s - s) < 10) return;
+    const { reach } = this.rules;
+    for (const { hazards } of this.nearby()) {
+      const snowman = hazards.find((hazard) => hazard.kind === 'snowman' && !this.greeted.has(hazard.id) && ((hazard.x - this.x) / reach.x) ** 2 + ((hazard.s - s) / reach.s) ** 2 <= 1);
+      if (snowman) this.aim = { ...this.aim, x: snowman.x, y: SNOWMAN_Y, s: snowman.s, snowman };
+    }
   }
 
   /** At the right edge the ring jumps to an open car of the express. */
@@ -344,10 +364,10 @@ export class Flight {
 
   /** For automatic throws: wait for the best moment, but do not let the chimney get away. */
   private wellAimed(): boolean {
-    const { target, perfect, s, giant, wagon, crown } = this.aim;
+    const { target, perfect, s, giant, wagon, snowman, crown } = this.aim;
     if (giant !== null) return giant;
     if (crown !== null) return crown;
-    if (wagon !== null) return true;
+    if (wagon !== null || snowman !== null) return true;
     return target !== null && (perfect || s >= target.s);
   }
 
@@ -360,7 +380,7 @@ export class Flight {
     }
     // One present is left, and it is for the star.
     if (this.crown && this.isDelivered && aim.wagon === null) return;
-    if (!aim.target && aim.wagon === null && this.time < this.sated) return;
+    if (!aim.target && aim.wagon === null && !aim.snowman && this.time < this.sated) return;
     const forGiant = aim.giant !== null;
     if (forGiant && !this.giant!.ready) return;
     this.reload = forGiant ? GIANT_RELOAD : aim.target?.feast ? FEAST.reload : RELOAD;
@@ -377,13 +397,14 @@ export class Flight {
       to: aim.target
         ? { x: xOf(aim.target, this.s), y: aim.target.y, s: aim.target.s }
         // Next to a high chimney the sleigh may be lower than the ring; a present still falls down.
-        : { x: aim.x, y: forGiant || aim.wagon !== null ? aim.y : Math.min(aim.y, this.y - 1.1), s: aim.s },
+        : { x: aim.x, y: forGiant || aim.wagon !== null || aim.snowman ? aim.y : Math.min(aim.y, this.y - 1.1), s: aim.s },
       target: aim.target,
       helping: aim.target ? (this.promised.get(aim.target.id) ?? 0) + 1 : 0,
       perfect: aim.perfect,
       fault: this.faultOf(aim),
       forGiant,
       wagon: aim.wagon === null ? null : { index: aim.wagon, trip: this.express!.trip },
+      snowman: aim.snowman,
       crown: null,
     };
     if (aim.target) {
@@ -393,6 +414,7 @@ export class Flight {
       if (feast) this.sated = this.time + 0.9;
     }
     if (aim.wagon !== null) this.express!.promised.add(aim.wagon);
+    if (aim.snowman) this.greeted.add(aim.snowman.id);
     this.presents.push(present);
     this.events.push({ type: 'throw', present });
     this.lastThrow = this.s;
@@ -416,6 +438,7 @@ export class Flight {
       fault: null,
       forGiant: false,
       wagon: null,
+      snowman: null,
       crown: hit,
     };
     this.presents.push(present);
@@ -431,8 +454,8 @@ export class Flight {
     this.events.push({ type: 'crown', hit: crown!, points, x, y, s });
   }
 
-  private faultOf({ x, s, target, giant, wagon }: Aim): Fault | null {
-    if (target || giant !== null || wagon !== null) return null;
+  private faultOf({ x, s, target, giant, wagon, snowman }: Aim): Fault | null {
+    if (target || giant !== null || wagon !== null || snowman) return null;
     const { reach } = this.rules;
     let nearest = Infinity;
     let fault: Fault | null = null;
@@ -484,9 +507,10 @@ export class Flight {
       present.x = from.x + (to.x - from.x) * t;
       present.s = from.s + (to.s - from.s) * t;
       present.y = from.y + (to.y - from.y) * t * t;
-      if (present.target || present.wagon ? t >= 1 : present.y <= 0.3) {
+      if (present.target || present.wagon || present.snowman ? t >= 1 : present.y <= 0.3) {
         this.presents.splice(i, 1);
-        if (present.wagon) this.loadExpress(present);
+        if (present.snowman) this.befriend(present.snowman);
+        else if (present.wagon) this.loadExpress(present);
         else if (present.target && present.helping > 1) this.serve(present.target, present.helping);
         else if (present.target) this.deliver(present.target, present.perfect);
         else {
@@ -539,6 +563,15 @@ export class Flight {
     const points = (isFull ? 200 : 100) * this.multiplier;
     this.score += points;
     this.events.push({ type: 'feast', target, x: xOf(target, this.s), count, isFull, points });
+  }
+
+  /** He only wanted to play. Counts like a daring moment, not like a chimney. */
+  private befriend(snowman: Hazard): void {
+    this.friends.add(snowman.id);
+    const points = FRIEND * this.multiplier;
+    this.score += points;
+    this.events.push({ type: 'friend', snowman, points });
+    this.row.lift();
   }
 
   /** Seconds that push the dawn away, or bring it closer. */
