@@ -13,7 +13,7 @@ import { enter, milestone } from './game/logbook';
 import { courseId, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot, Errands } from './game/pilot';
-import { rate } from './game/rating';
+import { rate, RATING_STEPS } from './game/rating';
 import { sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
@@ -647,7 +647,7 @@ export class Game {
       this.fresh = newKeepsakes(this.saved.nights, now);
       this.stage.keepsakes = keepsakes(now);
     }
-    this.stage.celebrate(result.share, result.rating, this.fresh);
+    this.stage.celebrate(result.rating ? Math.max(result.share, RATING_STEPS[0]) : result.share, result.rating, this.fresh);
   }
 
   private enter(state: State): void {
@@ -756,7 +756,8 @@ export class Game {
     // Whoever wins a challenge goes on with the journey, if the flight was a part of it.
     const next = challenge && !(race?.won && this.counts) ? undefined : nightAfter(night);
     menus.result(night, result, {
-      wishes: (this.lettersHere ? wishesOf(night.id) : []).map((wish, i) => ({
+      // Whoever is happy to have found the way is not asked for ten in a row.
+      wishes: (this.lettersHere && !(result.kind && !wishes.length) ? wishesOf(night.id) : []).map((wish, i) => ({
         done: this.saved.nights[night.id]?.wishes?.includes(i) ?? false,
         fresh: wishes.includes(i) && !before[night.id]?.wishes?.includes(i),
         progress: wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',

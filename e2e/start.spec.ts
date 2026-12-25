@@ -602,6 +602,24 @@ test('a small child begins with a gentle flight and flies by tapping the chimney
   await page.context().close();
 });
 
+test('a child who reaches the tree with few presents gets a star and kind words', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Fly with a small child' }).click();
+  await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    window.sleigh.auto = true;
+    while (flight.delivered < 2) window.sleigh.skip(0.1);
+    flight.s = flight.finish - 5;
+    window.sleigh.skip(10);
+  });
+  const result = page.getByRole('dialog', { name: 'The tree is glowing' });
+  await expect(result).toContainText('You reached the tree, and 2 presents found their chimneys.');
+  await expect(result).toContainText('Whispering Pines is open now.');
+  // Nobody asks for ten in a row now.
+  await expect(result).not.toContainText('Deliver 10 presents');
+  await expect(result.getByRole('button', { name: 'Next night' })).toBeVisible();
+});
+
 test('a postcard can be signed and saved', async ({ page }) => {
   const errors = await open(page);
   await page.getByRole('button', { name: 'Start flying' }).click();
