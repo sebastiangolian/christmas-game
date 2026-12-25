@@ -11,14 +11,14 @@ const nothing = (): Luggage => {
   return { nights, sleigh, team, distance, daily, windows, logbook };
 };
 const phone: Luggage = {
-  nights: { hollow: { rating: 3, score: 9000, crown: true, daring: 8000, wishes: [0, 2] }, pines: { rating: 1, score: 4000 } },
+  nights: { hollow: { rating: 3, score: 9000, classic: 7000, crown: true, daring: 8000, wishes: [0, 2] }, pines: { rating: 1, score: 4000 } },
   sleigh: 'aurora', team: 'huskies', distance: 5200,
   daily: { day: '2026-12-25', score: 7000, rating: 2, streak: 6 },
   windows: { '2026-12': '...................002012' },
   logbook: { flights: 40, presents: 700, metres: 90_000, told: 500 },
 };
 const laptop: Luggage = {
-  nights: { hollow: { rating: 2, score: 9900, wreaths: true, wishes: [1] }, harbour: { rating: 2, score: 5000 } },
+  nights: { hollow: { rating: 2, score: 9900, classic: 6000, wreaths: true, wishes: [1] }, harbour: { rating: 2, score: 5000 } },
   sleigh: 'classic', team: 'reindeer', distance: 6100,
   daily: { day: '2026-12-18', score: 9000, rating: 3, streak: 9 },
   windows: { '2026-12': '.........1111111113.1' },
@@ -51,7 +51,7 @@ const forged = (...content: unknown[]): string => seal('journey=', btoa(JSON.str
 const daily = (day: string, streak: number, score = 5000) => ({ day, score, rating: 1 as const, streak });
 
 it('believes no number that cannot be', () => {
-  const nights = { hollow: { rating: 9, score: -5, daring: 'x', wishes: [7, 1] }, pines: null, harbour: { rating: 3, score: 1e300, daring: 1e300 } };
+  const nights = { hollow: { rating: 9, score: -5, daring: 'x', wishes: [7, 1] }, pines: null, harbour: { rating: 3, score: 1e300, classic: 1e300, daring: 1e300 } };
   const logbook = { flights: 1e300, presents: 1e300, metres: 1e300, told: 1e300 };
   expect(readJourney(forged(nights, 'classic', 'reindeer', 1e300, daily(TODAY, 5, 1e300), logbook), TODAY)).toEqual({
     ...nothing(), nights: { hollow: { rating: 0, score: 0, wishes: [1] }, pines: { rating: 0, score: 0 }, harbour: { rating: 3, score: 0 } },
@@ -70,9 +70,9 @@ it('takes only nights, sleighs and teams that the game has', () => {
 
 it('refuses a link longer than any journey, and has room for a complete one', () => {
   expect(readJourney(forged({ note: 'x'.repeat(9000) }, 'classic', 'reindeer', 0, null, null), TODAY)).toBeNull();
-  const nights = Object.fromEntries(NIGHTS.map(({ id }) => [id, { rating: 3 as const, score: 123_456, daring: 123_456, wreaths: true, crown: true, wishes: [0, 1, 2] }]));
+  const nights = Object.fromEntries(NIGHTS.map(({ id }) => [id, { rating: 3 as const, score: 123_456, classic: 123_456, daring: 123_456, wreaths: true, crown: true, wishes: [0, 1, 2] }]));
   const link = writeJourney({ ...phone, nights }, TODAY);
-  expect(link.length).toBeLessThan(1600);
+  expect(link.length).toBeLessThan(1800);
   expect(readJourney(link, TODAY)?.nights).toEqual(nights);
 });
 
@@ -97,7 +97,7 @@ it.each([
 it('keeps the best of both devices', () => {
   const both = joined(laptop, phone);
   expect(both.nights).toEqual({
-    hollow: { rating: 3, score: 9900, crown: true, wreaths: true, daring: 8000, wishes: [0, 1, 2] },
+    hollow: { rating: 3, score: 9900, classic: 7000, crown: true, wreaths: true, daring: 8000, wishes: [0, 1, 2] },
     pines: { rating: 1, score: 4000 },
     harbour: { rating: 2, score: 5000 },
   });

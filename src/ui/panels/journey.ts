@@ -40,7 +40,7 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
   };
   /** With three stars there is still somebody to beat. */
   const ahead = (id: string): string | null => {
-    const next = progress[id]?.rating === 3 && settings.level === 'classic' ? nextOpponent(id, progress[id]!.score) : null;
+    const next = progress[id]?.rating === 3 && settings.level === 'classic' ? nextOpponent(id, progress[id]!.classic) : null;
     return next && `To beat: ${next.name}, ${number.format(next.points)}`;
   };
   const journey = NIGHTS.map((night, i) => {

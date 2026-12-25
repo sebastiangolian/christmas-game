@@ -207,7 +207,9 @@ export class Course {
 
   /** How many seconds of the year are left with this chimney, 10 to 1, or 0 for one before the countdown. */
   strokeOf({ id, s }: Target): number {
-    return s > this.countFrom ? this.targetCount - id : 0;
+    // The chimney before the first of the ten may stand as close as they do.
+    const left = s > this.countFrom ? this.targetCount - id : 0;
+    return left <= COUNTDOWN.length ? left : 0;
   }
 
   /** From here on the last seconds of the year are counted down. */

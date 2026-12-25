@@ -501,7 +501,7 @@ export class Flight {
     const left = this.course.strokeOf(target);
     if (!left) return;
     if (hit) this.strokes++;
-    const points = this.strokes === COUNTDOWN.length ? FULL_COUNT : 0;
+    const points = hit && this.strokes === COUNTDOWN.length ? FULL_COUNT : 0;
     this.score += points;
     this.events.push({ type: 'stroke', left, hit, points, x: target.x, s: target.s });
   }

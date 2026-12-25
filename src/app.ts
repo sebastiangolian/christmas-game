@@ -259,7 +259,7 @@ export class Game {
     const best = Trace.read(this.saved.traces[courseOf(night, day, this.level)]);
     const team = currentTeam(this.saved.nights, this.saved.team);
     // Somebody of the story flies along until all three are beaten. A night without a star has enough to look at.
-    const opponent = this.counts && this.level === 'classic' && this.saved.nights[night.id]?.rating ? nextOpponent(night.id, this.saved.nights[night.id]!.score) : null;
+    const opponent = this.counts && !challenge && this.level === 'classic' && this.saved.nights[night.id]?.rating ? nextOpponent(night.id, this.saved.nights[night.id]!.classic) : null;
     this.rival = party
       ? party.leader && { name: party.players[party.leader.player]!.name, trace: party.leader.trace, team }
       : challenge ? { ...challenge, name: challenge.name || 'your friend', metres: metresOf(challenge.course) ?? undefined } : opponent ? { name: opponent.name, trace: flightOf(night, opponent), team: opponent.team } : best && { name: 'your best', trace: best, team };
@@ -646,7 +646,7 @@ export class Game {
     const result = rate(this.flight);
     if (this.counts && NIGHTS.includes(this.night)) {
       const now = structuredClone(this.saved.nights);
-      record(now, this.night, result, this.level === 'daring');
+      record(now, this.night, result, this.level);
       this.fresh = newKeepsakes(this.saved.nights, now);
       this.stage.keepsakes = keepsakes(now);
     }

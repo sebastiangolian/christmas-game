@@ -27,7 +27,7 @@ it('tells about everything that a first flight brings', () => {
   const { newBest, news } = land(saved, { rating: 3, allWreaths: true, wishes: [0, 1] });
   expect(newBest).toBe(false);
   expect(news).toEqual([`${second.name} is open now.`, 'New on your tree: Little house.', 'Every wreath of this night is yours!', expect.stringMatching(/^New in the workshop: /)]);
-  expect(saved.nights.hollow).toEqual({ rating: 3, score: 1000, wreaths: true, wishes: [0, 1] });
+  expect(saved.nights.hollow).toEqual({ rating: 3, score: 1000, classic: 1000, wreaths: true, wishes: [0, 1] });
   // The same again is no news, a better score is.
   expect(land(saved, { rating: 3, allWreaths: true, wishes: [0] })).toEqual({ newBest: false, news: [] });
   expect(land(saved, { rating: 1, score: 1005 })).toEqual({ newBest: true, news: ['A new best score!'] });
@@ -39,10 +39,14 @@ it('tells whom a flight has beaten, who comes next and how little was missing', 
   expect(land(saved, { rating: 1, score: 9000 }).news.at(-1)).toBe('Elf Pim flies beside you next time: 15,370 points.');
   expect(land(saved, { rating: 1, score: pim - 200 }).news).toEqual(['Only 205 points to beat Elf Pim.']);
   expect(land(saved, { rating: 1, score: pim - 5000 }).news).toEqual([]);
-  expect(land(saved, { rating: 1, score: claus + 5 }).news).toEqual(['You have beaten Elf Pim! The North Wind flies beside you next time: 23,970 points.']);
+  expect(land(saved, { rating: 1, score: claus + 5 }).news).toEqual(['You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: 23,970 points.']);
   // On a gentle flight and on the course for experts nobody of them is there.
   for (const level of ['gentle', 'daring'] as const) expect(land(start({ hollow: { rating: 1, score: 9 } }), { level, rating: 1, score: wind + 5 }).news.join(' ')).not.toMatch(/beaten|beside/);
   expect(land(saved, { rating: 1, score: wind + 5 }).news).toEqual(['You have beaten the North Wind! Nobody is better than you here.']);
+  // Santa's sure hand on a gentle flight beats nobody.
+  const child = start({ hollow: { rating: 1, score: 9 } });
+  land(child, { level: 'gentle', rating: 3, score: wind + 5 });
+  expect(land(child, { rating: 3, score: pim + 5 }).news.at(-1)).toMatch(/^You have beaten Elf Pim! Mrs. Claus flies beside you next time/);
 });
 
 it('keeps daring and usual flights apart', () => {

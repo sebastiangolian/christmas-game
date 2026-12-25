@@ -15,6 +15,8 @@ const TAP_MOVE = 14;
 /** A throwing finger that slips so far wants to steer, when the steering one has not moved for some milliseconds. */
 const SLIP = 40;
 const HOLD = 400;
+/** Whoever steers with the arrows presses one at least so often. */
+const ARROWS_REST = 5000;
 
 interface Finger {
   x: number;
@@ -42,6 +44,7 @@ export class Input {
   private pair = false;
   /** On this flight of a pair the arrow keys steer, so the mouse only throws. */
   private arrows = false;
+  private arrowAt = 0;
   /** What was pressed last, whatever for. */
   private pressed: Device | null = null;
   private readonly held = new Set<string>();
@@ -140,10 +143,10 @@ export class Input {
     event.preventDefault();
     if (action === 'throw') {
       if (!event.repeat) this.wantsThrow = true;
-      // Somebody throws with the keys, so the mouse is free to steer.
-      this.arrows = false;
+      // Somebody throws with the keys. Unless the arrows are in use, the mouse is free to steer.
+      if (event.timeStamp - this.arrowAt > ARROWS_REST) this.arrows = false;
     } else {
-      if (this.pair) [this.arrows, this.device] = [true, 'keys'];
+      if (this.pair) [this.arrows, this.arrowAt, this.device] = [true, event.timeStamp, 'keys'];
       this.held.add(event.code);
     }
   };
@@ -258,7 +261,8 @@ export class Input {
       x += stick(axes[0]) + pressed(15) - pressed(14);
       y += -stick(axes[1]) + pressed(12) - pressed(13);
     }
-    if (x || y || throwing) this.device = 'pad';
+    // The other one of a pair may only throw with it.
+    if (x || y || (throwing && !this.pair)) this.device = 'pad';
     return { x, y, throwing };
   }
 }

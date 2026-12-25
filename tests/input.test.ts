@@ -17,7 +17,7 @@ const setup = (onTap?: (x: number, y: number) => (() => { x: number; y: number }
   const finger = (type: 'down' | 'move' | 'up', pointerId: number, clientX: number, timeStamp: number) =>
     scene[`pointer${type}`]!({ pointerType: 'touch', pointerId, clientX, clientY: 400, timeStamp });
   const key = (type: 'down' | 'up', code: string, more = {}) =>
-    page[`key${type}`]!({ code, target: {}, preventDefault: () => undefined, metaKey: false, ctrlKey: false, altKey: false, repeat: false, ...more });
+    page[`key${type}`]!({ code, timeStamp: 0, target: {}, preventDefault: () => undefined, metaKey: false, ctrlKey: false, altKey: false, repeat: false, ...more });
   const mouse = (type: 'down' | 'move', clientX = 100) => {
     const event = { pointerType: 'mouse', clientX, clientY: 400, movementX: 5, movementY: 0 };
     if (type === 'down') page.pointerdown!(event);
@@ -72,12 +72,35 @@ describe('two on one sleigh', () => {
     mouse('move', 380);
     expect(input.device).toBe('mouse');
     expect(input.read().goal!.x).toBeGreaterThan(4);
-    // An arrow pressed by mistake beside the space bar takes the mouse away only until the next throw.
-    key('down', 'ArrowUp');
+    // An arrow pressed by mistake beside the space bar takes the mouse away only for some seconds.
+    key('down', 'ArrowUp', { timeStamp: 1000 });
     key('up', 'ArrowUp');
-    key('down', 'Space');
+    key('down', 'Space', { timeStamp: 7000 });
     mouse('move', 10);
     expect(input.read().goal!.x).toBeLessThan(-4);
+  });
+
+  it('with the arrows and Space: a hand on the mouse takes nothing away', () => {
+    const { input, key, mouse } = setup();
+    input.begin(true);
+    key('down', 'ArrowLeft', { timeStamp: 1000 });
+    key('up', 'ArrowLeft');
+    key('down', 'Space', { timeStamp: 2500 });
+    mouse('move', 380);
+    expect(input.device).toBe('keys');
+    expect(input.read()).toMatchObject({ goal: null, throwing: true });
+  });
+
+  it('with the arrows and a gamepad that only throws: the arrows still steer', () => {
+    const { input, key } = setup();
+    input.begin(true);
+    key('down', 'ArrowLeft');
+    plugIn(pad({ button: 0 }));
+    expect(input.read()).toMatchObject({ x: -1, throwing: true });
+    expect(input.device).toBe('keys');
+    plugIn(pad({ axes: [0.9, 0] }));
+    input.read();
+    expect(input.device).toBe('pad');
   });
 });
 

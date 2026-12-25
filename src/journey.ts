@@ -28,9 +28,9 @@ const real = (value: number, most: number): number => (value <= most ? value : 0
 const honest = ({ nights, sleigh, team, distance, daily, windows, logbook }: Luggage, today: string): Luggage => ({
   nights: Object.fromEntries(
     COURSES.filter((id) => Object.hasOwn(nights, id)).map((id) => {
-      const { score, daring, ...night } = nights[id]!;
-      const brave = real(daring ?? 0, MOST.score);
-      return [id, { ...night, score: real(score, MOST.score), ...(brave ? { daring: brave } : {}) }];
+      const { score, classic, daring, ...night } = nights[id]!;
+      const [usual, brave] = [classic, daring].map((best = 0) => real(best, MOST.score));
+      return [id, { ...night, score: real(score, MOST.score), ...(usual ? { classic: usual } : {}), ...(brave ? { daring: brave } : {}) }];
     }),
   ),
   sleigh: sleighById(sleigh).id,

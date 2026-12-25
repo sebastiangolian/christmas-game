@@ -1487,7 +1487,7 @@ test('three opponents wait on a night that has a star, one after another', async
 });
 
 test('the letters leave the way free in a wide window, and the pale sleigh is explained once', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":60000,"wishes":[0,1,2]}},"traces":{"hollow":"AAAABBBB"}}'));
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":60000,"classic":60000,"wishes":[0,1,2]}},"traces":{"hollow":"AAAABBBB"}}'));
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/?test&quality=minimal');
   await page.evaluate(() => window.sleigh.start('pines'));

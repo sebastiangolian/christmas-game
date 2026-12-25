@@ -6,7 +6,7 @@ import { keepsakeName, newKeepsakes } from './game/keepsakes';
 import { courseId, daringCourse, ENDLESS, NIGHTS, type Night } from './game/nights';
 import { rankOf } from './game/ranks';
 import type { Result } from './game/rating';
-import { nextOpponent } from './game/rivals';
+import { nextOpponent, opponentsOf } from './game/rivals';
 import { Trace } from './game/trace';
 import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalCrowns, totalStars, type NightRecord, type Progress } from './progress';
 import type { Saved } from './store';
@@ -34,8 +34,8 @@ export interface Landing {
 export const courseOf = (night: Night, day: string, level: Level): string =>
   night.id === 'daily' ? day : level === 'daring' ? daringCourse(night) : courseId(night);
 
-const namesOf = (what: string, items: readonly { name: string }[]): string[] =>
-  items.length ? [`${what}: ${items.map(({ name }) => name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`] : [];
+const listOf = (items: readonly { name: string }[]): string => items.map(({ name }) => name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+const namesOf = (what: string, items: readonly { name: string }[]): string[] => (items.length ? [`${what}: ${listOf(items)}.`] : []);
 
 /** Writes a flight of the journey down and tells what is new because of it. */
 export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: string[] } => {
@@ -44,7 +44,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   const windows = openCount(saved.windows);
   grant(saved.nights, night, landing.wishes);
   const daily = night.id === 'daily' ? keepDaily(saved, landing) : null;
-  const best = daily ? { newBest: daily.newBest, opened: null } : record(saved.nights, night, result, level === 'daring');
+  const best = daily ? { newBest: daily.newBest, opened: null } : record(saved.nights, night, result, level);
   const distance = endless ? Math.floor(flight.s) : 0;
   saved.distance = Math.max(saved.distance, distance);
   keepTrace(saved, landing);
@@ -69,7 +69,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...namesOf('New in the workshop', newSleighs(before, now, windows, openCount(saved.windows))),
   ];
   // After the first star of a night, unless there is a lot to read already.
-  if (level === 'classic' && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(night.id, now[night.id]!.score)].filter(Boolean));
+  if (level === 'classic' && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(night.id, now[night.id]!.classic)].filter(Boolean));
   // Larger news say it well enough.
   return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'] };
 };
@@ -81,15 +81,16 @@ const CLOSE = 0.12;
 /** Whom the flight has beaten, who comes next, or how little was missing. */
 const raceNews = (id: string, before: NightRecord | undefined, now: NightRecord | undefined, score: number): string[] => {
   // Nobody flies along before the first star.
-  const rival = before?.rating ? nextOpponent(id, before.score) : null;
+  const rival = before?.rating ? nextOpponent(id, before.classic) : null;
   if (!rival || !now) return [];
-  if (score > rival.points) return [`You have beaten ${rival.name}! ${invitation(id, now.score) || 'Nobody is better than you here.'}`];
+  const beaten = opponentsOf(id).filter(({ points }) => points >= rival.points && points < score);
+  if (beaten.length) return [`You have beaten ${listOf(beaten)}! ${invitation(id, now.classic) || 'Nobody is better than you here.'}`];
   return score > rival.points * (1 - CLOSE) ? [`Only ${points.format(rival.points - score + 5)} points to beat ${rival.name}.`] : [];
 };
 
 /** Who flies along on the next flight. */
-const invitation = (id: string, score: number): string => {
-  const next = nextOpponent(id, score);
+const invitation = (id: string, best?: number): string => {
+  const next = nextOpponent(id, best);
   return next ? `${sentence(next.name)} flies beside you next time: ${points.format(next.points)} points.` : '';
 };
 

@@ -22,7 +22,7 @@ it('never loses a better result', () => {
   record(progress, first, result(3, 1000));
   expect(record(progress, first, result(1, 2000)).newBest).toBe(true);
   expect(record(progress, first, result(0, 10)).newBest).toBe(false);
-  expect(progress[first.id]).toEqual({ rating: 3, score: 2000 });
+  expect(progress[first.id]).toEqual({ rating: 3, score: 2000, classic: 2000 });
   expect(totalStars(progress)).toBe(3);
 });
 
@@ -38,7 +38,7 @@ it('opens sleighs with stars, and the last ones with crowns, wreaths and windows
   for (const night of NIGHTS) record(progress, night, result(3, 1));
   expect(SLEIGHS.filter((sleigh) => !isUnlocked(progress, sleigh)).map(({ id }) => id)).toEqual(['storm', 'comet', 'forest', 'candlelight', 'advent']);
   const before = structuredClone(progress);
-  for (const night of NIGHTS) record(progress, night, { ...result(3, 0), allWreaths: true }, true);
+  for (const night of NIGHTS) record(progress, night, { ...result(3, 0), allWreaths: true }, 'daring');
   expect(newSleighs(before, progress).map(({ id }) => id)).toEqual(['storm', 'comet', 'forest']);
   expect(SLEIGHS.every((sleigh) => isUnlocked(progress, sleigh, 24))).toBe(true);
   expect(newSleighs(progress, progress, 6, 23).map(({ id }) => id)).toEqual(['candlelight']);
@@ -53,25 +53,25 @@ it('opens sleighs with stars, and the last ones with crowns, wreaths and windows
 it('gives a crown for three stars on a daring flight, and keeps it', () => {
   const progress: Progress = {};
   record(progress, first, result(3, 100));
-  record(progress, first, result(2, 100), true);
+  record(progress, first, result(2, 100), 'daring');
   expect(progress[first.id]!.crown).toBeUndefined();
-  record(progress, first, result(3, 100), true);
+  record(progress, first, result(3, 100), 'daring');
   record(progress, first, result(1, 100));
   expect(progress[first.id]!.crown).toBe(true);
   const rider = SLEIGHS.find(({ crowns }) => crowns === 5)!;
   expect(isUnlocked(progress, rider)).toBe(false);
-  for (const night of NIGHTS.slice(0, 5)) record(progress, night, result(3, 100), true);
+  for (const night of NIGHTS.slice(0, 5)) record(progress, night, result(3, 100), 'daring');
   expect(isUnlocked(progress, rider)).toBe(true);
 });
 
 it('keeps the best daring score apart, because it was earned on another course', () => {
   const progress: Progress = {};
   record(progress, first, result(2, 3000));
-  expect(record(progress, first, result(3, 9000), true).newBest).toBe(false);
-  expect(progress[first.id]).toEqual({ rating: 3, score: 3000, daring: 9000, crown: true });
-  expect(record(progress, first, result(1, 9500), true).newBest).toBe(true);
+  expect(record(progress, first, result(3, 9000), 'daring').newBest).toBe(false);
+  expect(progress[first.id]).toEqual({ rating: 3, score: 3000, classic: 3000, daring: 9000, crown: true });
+  expect(record(progress, first, result(1, 9500), 'daring').newBest).toBe(true);
   expect(record(progress, first, result(1, 3500)).newBest).toBe(true);
-  expect(progress[first.id]).toEqual({ rating: 3, score: 3500, daring: 9500, crown: true });
+  expect(progress[first.id]).toEqual({ rating: 3, score: 3500, classic: 3500, daring: 9500, crown: true });
 });
 
 it('offers the way on first, and then the flight before or what is still missing', () => {
@@ -102,7 +102,7 @@ it('remembers how close a night was, and leads to the closest one when every nig
   expect(progress[first.id]!.missing).toBe(8);
   // A worse flight and one of the daring course change nothing.
   record(progress, first, flown(12, 0));
-  record(progress, first, { ...flown(29, 1), targets: 60 }, true);
+  record(progress, first, { ...flown(29, 1), targets: 60 }, 'daring');
   expect(progress[first.id]).toMatchObject({ rating: 1, missing: 8, missingCrown: 25 });
   // One that was lost had enough presents and still no star: they were not what was missing.
   record(progress, first, { ...flown(33, 0), lost: true });
@@ -111,7 +111,7 @@ it('remembers how close a night was, and leads to the closest one when every nig
   expect(progress[first.id]!.missing).toBe(1);
   record(progress, first, flown(37, 3));
   expect(progress[first.id]).not.toHaveProperty('missing');
-  record(progress, first, flown(37, 3), true);
+  record(progress, first, flown(37, 3), 'daring');
   expect(progress[first.id]).not.toHaveProperty('missingCrown');
 
   const all: Progress = Object.fromEntries(NIGHTS.map(({ id }) => [id, { rating: 1, score: 1, missing: 9 }]));
