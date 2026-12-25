@@ -1,17 +1,20 @@
 import { expect, it } from 'vitest';
 import { isChallenge, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
+import { LEVELS } from '../src/game/flight';
 import { NIGHTS } from '../src/game/nights';
 import { TEAMS } from '../src/game/teams';
 import { Trace } from '../src/game/trace';
 
 const trace = new Trace([{ x: 0, y: 16, score: 0 }, { x: 3, y: 12, score: 150 }, { x: 0, y: 16, score: 900 }]);
-const challenge = (more: Partial<Challenge> = {}): Challenge => ({ course: 'hollow', gentle: false, team: TEAMS[0], name: 'Maja', trace, ...more });
+const challenge = (more: Partial<Challenge> = {}): Challenge => ({ course: 'hollow', level: 'classic', team: TEAMS[0], name: 'Maja', trace, ...more });
 
 it.each([...NIGHTS.map(({ id }) => id), '2026-12-25'])('sends a flight over %s in a link', (course) => {
-  const again = readChallenge(`#${writeChallenge(challenge({ course, gentle: true, team: TEAMS[2] }))}`)!;
-  expect(again).toMatchObject({ course, gentle: true, name: 'Maja', team: TEAMS[2] });
-  expect(again.trace.total).toBe(900);
   expect(nightOf(course)).toBeTruthy();
+  for (const level of LEVELS) {
+    const again = readChallenge(`#${writeChallenge(challenge({ course, level, team: TEAMS[2] }))}`)!;
+    expect(again).toMatchObject({ course, level, name: 'Maja', team: TEAMS[2] });
+    expect(again.trace.total).toBe(900);
+  }
 });
 
 it.each(['Żółć i Łoś', 'A. B. C.', '100% & <b>"\'', '🎅🏽🦌', ''])('keeps the name %j', (name) => {

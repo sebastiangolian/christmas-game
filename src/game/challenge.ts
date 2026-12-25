@@ -1,4 +1,5 @@
 import { dailyFlight } from './daily';
+import type { Level } from './flight';
 import { NIGHTS, type Night } from './nights';
 import { teamById, type Team } from './teams';
 import { Trace } from './trace';
@@ -11,7 +12,7 @@ export interface Challenge {
   /** Id of the night, or the day of a daily flight. */
   course: string;
   /** Both fly by the same rules. */
-  gentle: boolean;
+  level: Level;
   team: Team;
   /** Empty when the friend has not signed. */
   name: string;
@@ -19,6 +20,7 @@ export interface Challenge {
 }
 
 const VERSION = '2';
+const LEVEL_SIGNS: readonly Level[] = ['classic', 'gentle', 'daring'];
 const KEY = 'race=';
 
 /** No flight is older than the game. */
@@ -41,8 +43,8 @@ const checksum = (text: string): string => {
 };
 
 /** The part of the address behind the `#`. Browsers do not send it to the server. */
-export const writeChallenge = ({ course, gentle, team, name, trace }: Challenge): string =>
-  sealed([VERSION, course, gentle ? 1 : 0, team.id, trace.toString(), encodeURIComponent(tidy(name)).replace(/\./g, '%2E')].join('.'));
+export const writeChallenge = ({ course, level, team, name, trace }: Challenge): string =>
+  sealed([VERSION, course, LEVEL_SIGNS.indexOf(level), team.id, trace.toString(), encodeURIComponent(tidy(name)).replace(/\./g, '%2E')].join('.'));
 
 export const sealed = (text: string): string => `${KEY}${text}.${checksum(text)}`;
 
@@ -57,11 +59,12 @@ export const readChallenge = (hash: string): Challenge | null => {
   if (!text.startsWith(KEY)) return null;
   const [whole = '', given] = text.slice(KEY.length).split(/\.(?=[^.]*$)/);
   if (checksum(whole) !== given) return null;
-  const [version, course = '', gentle, team = '', marks, name = ''] = whole.split('.');
+  const [version, course = '', sign, team = '', marks, name = ''] = whole.split('.');
   const trace = Trace.read(marks);
-  if (version !== VERSION || !trace || !trace.total || !nightOf(course)) return null;
+  const level = LEVEL_SIGNS[Number(sign)];
+  if (version !== VERSION || !level || !trace || !trace.total || !nightOf(course)) return null;
   try {
-    return { course, gentle: gentle === '1', team: teamById(team), name: tidy(decodeURIComponent(name)), trace };
+    return { course, level, team: teamById(team), name: tidy(decodeURIComponent(name)), trace };
   } catch {
     return null; // Half of a letter at the end of a link that was cut off.
   }

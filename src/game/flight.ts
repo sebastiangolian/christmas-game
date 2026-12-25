@@ -44,7 +44,11 @@ export interface Rules {
   autoThrow: boolean;
 }
 
-export const RULES: Record<'gentle' | 'classic', Rules> = {
+export const LEVELS = ['gentle', 'classic', 'daring'] as const;
+export type Level = (typeof LEVELS)[number];
+
+export const RULES: Record<Level, Rules> = {
+  daring: { hearts: 2, reach: { x: 2.1, s: 4 }, autoThrow: false },
   gentle: { hearts: 5, reach: { x: 3.4, s: 6 }, autoThrow: true },
   classic: { hearts: 3, reach: { x: 2.6, s: 4.8 }, autoThrow: false },
 };

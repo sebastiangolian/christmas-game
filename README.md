@@ -35,7 +35,7 @@ ring and drop every present down its chimney before dawn.
 - The second flight over a night is a race: the ghost of your best one flies along, and the score says who is ahead.
 - **Send to a friend** on the result makes a postcard of the tree, or a **challenge**: a link that holds your flight, so a friend can race your sleigh. No account and no server.
 - **Play together** on the title: two to six people take turns with one sleigh, small children on a gentle flight, and meet on the podium.
-- **Gentle flight** on the map is for children: five hearts, and Santa throws by himself.
+- **Gentle** flights are for children: five hearts, and Santa throws by himself. **Daring** ones are for experts: two hearts, faster, on courses of their own, and a crown for three stars.
 
 Music and sounds have their own volume on the title screen and in the pause.
 

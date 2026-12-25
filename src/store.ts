@@ -1,3 +1,4 @@
+import { LEVELS, type Level } from './game/flight';
 import { NAME_LENGTH } from './game/challenge';
 import type { DailyRecord } from './game/daily';
 import { FEWEST_PLAYERS, MOST_PLAYERS, Party, PLAYER_NAME, type Player, type SavedParty } from './game/party';
@@ -16,8 +17,8 @@ export interface Settings {
   effects: Volume;
   /** `auto`: as much as the computer can draw smoothly. */
   picture: Picture;
-  /** More hearts, and presents are thrown for the player. */
-  gentle: boolean;
+  /** How hard the flights are. */
+  level: Level;
 }
 
 const KEY = 'starlight-sleigh';
@@ -50,7 +51,7 @@ const readDaily = (data: unknown): DailyRecord | null => {
   return { day, score, rating: stars, streak };
 };
 
-const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, traces: {}, players: [], party: null, signature: '' });
+const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, traces: {}, players: [], party: null, signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -73,7 +74,8 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       const volume = typeof value === 'boolean' ? (value ? 3 : 0) : ([0, 1, 2, 3] as const).find((level) => level === value);
       if (volume !== undefined) saved.settings[key] = volume;
     }
-    if (typeof data?.settings?.gentle === 'boolean') saved.settings.gentle = data.settings.gentle;
+    // Before there were three levels, a gentle flight was switched on and off.
+    saved.settings.level = LEVELS.find((level) => level === data?.settings?.level) ?? (data?.settings?.gentle === true ? 'gentle' : 'classic');
     const picture = PICTURES.find((name) => name === data?.settings?.picture);
     if (picture) saved.settings.picture = picture;
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;
@@ -91,7 +93,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
       const score = typeof night?.score === 'number' && night.score > 0 ? Math.floor(night.score) : 0;
       const wishes = Array.isArray(night?.wishes) ? [0, 1, 2].filter((n) => (night.wishes as unknown[]).includes(n)) : [];
-      saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}), ...(wishes.length ? { wishes } : {}) };
+      saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}), ...(night?.crown === true ? { crown: true } : {}), ...(wishes.length ? { wishes } : {}) };
     }
   } catch {
     // Damaged data: start fresh.

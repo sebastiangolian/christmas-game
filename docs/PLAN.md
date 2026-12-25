@@ -65,6 +65,7 @@ chase for points in between the chimneys. No star depends on it.
 |---|---|
 | Letters | Three wishes per night, each a different way to fly it. 30 in all; they open teams of huskies, unicorns and polar bears |
 | Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A bonus that never costs a star |
+| Daring flight | Two hearts, faster, closer to everything dangerous, each night with a second course. Three stars earn a crown, crowns open two sleighs |
 | Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row. New Year's Eve on 31 December |
 | Endless Night | Survive as long as you can. Every land brings its own houses and obstacles |
 | Ghost | The best flight over every night flies along, with the lead in points at the same place |
@@ -131,6 +132,6 @@ Each step was one pull request that left the game working.
 
 - 60 frames per second on a laptop, 30 on a mid-range phone.
 - Playable with a keyboard, a mouse, a finger or a gamepad.
-- A child can finish night 1; night 10 takes an adult a few tries.
+- A child can finish night 1 and, on gentle flights, all of them. A daring night takes a good player a few tries.
 - No light flickers fast enough to be dangerous, not even lightning.
 - Reduced-motion setting respected, no information given by colour alone.

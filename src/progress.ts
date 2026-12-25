@@ -8,6 +8,8 @@ export interface NightRecord {
   score: number;
   /** Every wreath was caught in one flight. */
   wreaths?: boolean;
+  /** Three stars on a daring flight. */
+  crown?: boolean;
   /** Numbers of the wishes that have come true, on any flight. */
   wishes?: number[];
 }
@@ -34,7 +36,7 @@ export const totalStars = (progress: Progress): number =>
   NIGHTS.reduce((sum, night) => sum + (progress[night.id]?.rating ?? 0), 0);
 
 /** Keeps the best rating and the best score, which may come from different flights. */
-export const record = (progress: Progress, night: Night, result: Result): { newBest: boolean; opened: Night | null } => {
+export const record = (progress: Progress, night: Night, result: Result, daring = false): { newBest: boolean; opened: Night | null } => {
   const before: NightRecord = progress[night.id] ?? { rating: 0, score: 0 };
   const next = nightAfter(night);
   const wasOpen = next ? isOpen(progress, next) : true;
@@ -42,6 +44,7 @@ export const record = (progress: Progress, night: Night, result: Result): { newB
     rating: Math.max(before.rating, result.rating) as NightRecord['rating'],
     score: Math.max(before.score, result.score),
     ...(before.wreaths || result.allWreaths ? { wreaths: true } : {}),
+    ...(before.crown || (daring && result.rating === 3) ? { crown: true } : {}),
     ...(before.wishes ? { wishes: before.wishes } : {}),
   };
   return {
@@ -55,8 +58,10 @@ export const ENDLESS_STARS = 4;
 
 export const totalWreaths = (progress: Progress): number => NIGHTS.filter((night) => progress[night.id]?.wreaths).length;
 
+export const totalCrowns = (progress: Progress): number => NIGHTS.filter((night) => progress[night.id]?.crown).length;
+
 export const isUnlocked = (progress: Progress, sleigh: SleighLook): boolean =>
-  totalStars(progress) >= sleigh.stars && totalWreaths(progress) >= (sleigh.wreaths ?? 0);
+  totalStars(progress) >= sleigh.stars && totalWreaths(progress) >= (sleigh.wreaths ?? 0) && totalCrowns(progress) >= (sleigh.crowns ?? 0);
 
 /** The chosen sleigh, or the classic one when the choice is not available. */
 export const currentSleigh = (progress: Progress, id: string): SleighLook => {
