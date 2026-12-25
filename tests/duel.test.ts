@@ -66,6 +66,33 @@ it('the one who is there first gets the golden chimney, and the other one has mi
   expect(duel.winner).toBe(1);
 });
 
+it('whoever throws at the golden chimney a moment too late loses nothing', () => {
+  const duel = new Duel(duelNight('hollow', 3), racers);
+  const idle: Controls = { x: 0, y: 0, goal: null, throwing: false };
+  // The first player follows the same way, but throws only when the other one already has it.
+  let late = 0;
+  for (let i = 0; i < 60 * 150 && !duel.isOver; i++) {
+    const [left, right] = duel.flights;
+    const own = autopilot(left);
+    const middle = isMiddle(left.aim.target?.id ?? 0);
+    const before = duel.middles.size;
+    duel.step([seen({ ...own, throwing: own.throwing && !middle }), autopilot(right)], 1 / 60);
+    if (duel.middles.size === before) continue;
+    const [presents, { multiplier }] = [left.presents.length, left];
+    for (let k = 0; k < 12; k++) duel.step([k === 11 ? { ...idle, throwing: true } : idle, idle], 1 / 60);
+    expect(left.presents.length).toBeLessThanOrEqual(presents);
+    expect(left.multiplier).toBe(multiplier);
+    late++;
+  }
+  expect(late).toBeGreaterThan(3);
+  expect(duel.drainEvents().filter(({ player, event }) => player === 0 && event.type === 'wasted')).toEqual([]);
+});
+
+it('at the start each sees the ring below the own sleigh', () => {
+  const duel = new Duel(duelNight('hollow', 3), racers);
+  expect(duel.flights.map(({ aim }) => aim.x)).toEqual([6, 6]);
+});
+
 it('a hit costs points but ends nothing, and nobody falls behind', () => {
   const duel = new Duel(duelNight('candy', 5), [{ name: 'A', gentle: false }, { name: 'B', gentle: true }]);
   run(duel, [human(SKILLS.child, 3), () => ({ x: 0, y: 0, goal: null, throwing: false })]);

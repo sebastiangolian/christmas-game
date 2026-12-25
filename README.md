@@ -14,6 +14,7 @@ ring and drop every present down its chimney before dawn.
 | ![A giant jelly in Candy Canyon](docs/pictures/candy.jpg) | ![Under a bank of dark cloud in Cloud Kingdom](docs/pictures/clouds.jpg) |
 | ![Race the dawn: a trail of blue stars, and seven seconds of night left](docs/pictures/dawn.jpg) | ![The North Wind shows the way along the blue stars](docs/pictures/northwind.jpg) |
 | ![New Year's Eve, seven seconds to midnight](docs/pictures/newyear.jpg) | ![The podium after an evening together](docs/pictures/together.jpg) |
+| ![Two sleighs side by side, each on its own half of the valley](docs/pictures/race.jpg) | ![A present: a flight for a friend](docs/pictures/gift.jpg) |
 | ![Under the lanterns of Lantern City](docs/pictures/lanterns.jpg) | ![The player's own tree with its keepsakes](docs/pictures/keepsakes.jpg) |
 | ![Under the ice arches of Crystal Peaks](docs/pictures/peaks.jpg) | ![The calendar with a window for every day](docs/pictures/calendar.jpg) |
 | ![Blue stars lead close past a tower](docs/pictures/dares.jpg) | ![The last present lights the star of the big tree](docs/pictures/star.jpg) |

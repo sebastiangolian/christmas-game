@@ -83,6 +83,8 @@ const TREE_ROOM = { width: 33, height: 47 };
 const VIEW_BEHIND = 3;
 /** Half of the width of the shadows in it. */
 const VIEW_SHADOW = 84;
+/** Metres from the middle to the far side of a sleigh at the edge of the valley, with some air. */
+const WIDEST = 20;
 
 /** Draws a flight. Knows nothing about menus or keys. */
 export class Stage {
@@ -150,6 +152,8 @@ export class Stage {
   private shake = 0;
   private readonly look = new THREE.Vector3();
   private readonly eye = new THREE.Vector3(0, 21, 12);
+  /** Metres to each side of the middle that are in the picture of a race of two. */
+  private width = WIDEST;
   private readonly projected = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
 
@@ -243,7 +247,8 @@ export class Stage {
     this.renderer.setRenderTarget(this.post?.target ?? null);
     this.renderer.compile(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
-    this.eye.set(flight.x * 0.7, flight.y + 7, -flight.s + 13);
+    this.eye.set(duel ? 0 : flight.x * 0.7, flight.y + 7, -flight.s + 13);
+    this.width = WIDEST;
   }
 
   /** The look of the land the sleigh is in. Changes slowly on a flight through several lands. */
@@ -386,6 +391,7 @@ export class Stage {
     const [left, right] = duel.flights;
     const actors = new Actors();
     actors.group.scale.x = -1;
+    actors.onRocket = (x, y, s) => this.actors.onRocket(-x, y, s);
     actors.partner = { flight: right, isSecond: true };
     this.actors.partner = { flight: left, isSecond: false };
     const sleigh = new SleighView(otherSleigh(this.dressed.look), this.dressed.team);
@@ -560,15 +566,26 @@ export class Stage {
     this.renderer.dispose();
   }
 
+  /** So far behind two sleighs the camera sees that many metres to each side of the middle. */
+  private backFor(width: number): number {
+    // It looks a little down on them, which makes them nearer than they are behind.
+    return Math.max(15, width / (Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect) - 2);
+  }
+
   private moveCamera(flight: Flight, time: number, dt: number): void {
     const boost = flight.comet > 0 ? 1 : 0;
     const upright = clamp(1.2 - this.camera.aspect, 0, 0.7);
     const left = this.duel?.flights[0];
-    // Both sleighs of a race stay in the picture: from the middle between them, and from further away.
-    const [x, y] = left ? [(flight.x - left.x) * 0.4, (flight.y + left.y) / 2] : [flight.x, flight.y];
+    // Both sleighs of a race stay in the picture: from the middle between them, and more from behind the lower one.
+    const [x, y] = left ? [(flight.x - left.x) * 0.4, lerp(Math.min(flight.y, left.y), Math.max(flight.y, left.y), 0.3)] : [flight.x, flight.y];
     this.eye.x = damp(this.eye.x, x * 0.78, 7, dt);
     this.eye.y = damp(this.eye.y, y * 0.82 + 12 + upright * 3 + (left ? 1.5 + upright * 6 : 0), 6, dt);
-    const back = 12.5 + upright * 5 - boost * 1.5 + (left ? 4 + upright * 14 : 0);
+    if (left) {
+      // Quickly away when one flies out to the edge, slowly back.
+      const width = clamp(Math.max(flight.x, left.x) + 4, 13, WIDEST);
+      this.width = this.still ? WIDEST : damp(this.width, width, width > this.width ? 7 : 2, dt);
+    }
+    const back = left ? this.backFor(this.width) : 12.5 + upright * 5 - boost * 1.5;
     this.eye.z = -flight.s + back;
     this.shake = Math.max(0, this.shake - dt * 2.4);
     const rattle = this.still ? 0 : this.shake * this.shake * 0.8;
@@ -578,7 +595,8 @@ export class Stage {
       this.eye.z,
     );
     this.look.set(x * 0.62, this.eye.y - 13, -flight.s - 26);
-    this.camera.up.set(this.still ? 0 : Math.sin(-clamp(flight.vx / 19, -1, 1) * 0.045), 1, 0);
+    // The two of a race steer to different sides.
+    this.camera.up.set(this.still || left ? 0 : Math.sin(-clamp(flight.vx / 19, -1, 1) * 0.045), 1, 0);
     if (this.finale?.running) {
       // Glide to a place from where the whole tree is visible.
       if (this.farewell < 1) {

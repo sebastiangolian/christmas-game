@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Game } from '../src/app';
 import { sealed } from '../src/game/challenge';
+import { giftCourse, writeGift } from '../src/game/gift';
 import { writeJourney } from '../src/journey';
 
 declare global {
@@ -1921,4 +1922,102 @@ test('two gamepads and two halves of a screen steer two sleighs', async ({ page 
   await touch('pointerup', 13, width * 0.8);
   await page.waitForFunction(() => window.sleigh.duel!.flights[1].presents.length > 0);
   expect(await page.evaluate(() => window.sleigh.duel!.flights[0].presents.length)).toBe(0);
+});
+
+const SIDE_BY_SIDE = '{"nights":{"hollow":{"rating":3,"score":9}},"players":[{"name":"Zosia","gentle":false},{"name":"Ben","gentle":false}]}';
+/** To the result of a race, with two good pilots. */
+const race = (page: Page) => page.evaluate(() => {
+  window.sleigh.auto = true;
+  for (let i = 0; i < 400 && window.sleigh.state !== 'duel'; i++) window.sleigh.skip(0.5);
+  window.sleigh.auto = false;
+});
+
+test('a present that is opened on the result of a race is flown', async ({ page }) => {
+  await page.addInitScript((saved) => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', saved), SIDE_BY_SIDE);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
+  await race(page);
+  const presents = await page.evaluate(() => window.sleigh.duel!.flights.map(({ delivered }) => delivered));
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).logbook)).toMatchObject({ flights: 2, presents: presents[0]! + presents[1]! });
+  await page.evaluate((hash) => (location.hash = hash), writeGift({ course: giftCourse('pines', 0, 5), gentle: false, name: 'Ola', words: '' }));
+  await page.getByRole('button', { name: 'Unwrap and fly' }).click();
+  await page.evaluate(() => window.sleigh.skip(3));
+  expect(await page.evaluate(() => [window.sleigh.state, window.sleigh.duel, window.sleigh.night.id, window.sleigh.flight.s > 20])).toEqual(['flying', null, giftCourse('pines', 0, 5), true]);
+  await expect(page.getByRole('region', { name: 'Flight' })).toBeVisible();
+});
+
+test('a race that is left counts for both, and an evening that can go on knows the new names', async ({ page }) => {
+  await page.addInitScript((saved) => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', saved), SIDE_BY_SIDE);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Zosia is ready' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 600 && window.sleigh.state !== 'turn'; i++) window.sleigh.skip(0.5);
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Go on together' }).click();
+  await page.getByLabel('Name of player 1').fill('Hania');
+  await page.getByRole('switch', { name: 'Gentle flight for player 1' }).click();
+  await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
+  await page.evaluate(() => window.sleigh.skip(5));
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).logbook.flights)).toBe(3);
+  await page.reload();
+  await page.getByRole('button', { name: 'Go on together' }).click();
+  await expect(page.getByLabel('Name of player 1')).toHaveValue('Hania');
+  await expect(page.getByRole('switch', { name: 'Gentle flight for player 1' })).toHaveAttribute('aria-checked', 'true');
+});
+
+for (const [width, height] of [[1024, 768], [390, 844], [1280, 720]] as const) test(`both sleighs of a race stay in the picture at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript((saved) => localStorage.setItem('starlight-sleigh', saved), SIDE_BY_SIDE);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
+  // Both far out, then one at the top and the other one at the bottom.
+  for (const y of [14, 22]) {
+    const places = await page.evaluate((y) => {
+      const { duel } = window.sleigh;
+      const stage = window.sleigh['stage'];
+      for (let i = 0; i < 50; i++) {
+        Object.assign(duel!.flights[0], { x: 16, y: y === 22 ? 10 : 14 });
+        Object.assign(duel!.flights[1], { x: 16, y });
+        stage.render(i / 20, 0.05, true);
+      }
+      return [-17.3, 17.3].map((x, i) => stage.project(x, duel!.flights[i]!.y - 1, duel!.flights[i]!.s)!);
+    }, y);
+    for (const place of places) {
+      expect(place.x).toBeGreaterThan(0);
+      expect(place.x).toBeLessThan(width);
+      expect(place.y).toBeGreaterThan(0);
+      expect(place.y).toBeLessThan(height - 10);
+    }
+  }
+});
+
+test('a race waits when the gamepad of one of the two goes away', async ({ page }) => {
+  await page.addInitScript((saved) => {
+    localStorage.setItem('starlight-sleigh', saved);
+    const pads = [{ index: 0, connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }];
+    Object.assign(window, { pads });
+    navigator.getGamepads = () => pads as unknown as (Gamepad | null)[];
+  }, SIDE_BY_SIDE);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
+  await page.waitForFunction(() => window.sleigh.flight.s > 5);
+  await page.evaluate(() => ((window as unknown as { pads: { axes: number[] }[] }).pads[0]!.axes[0] = 1));
+  await expect(page.getByRole('region', { name: 'Side by side' })).toContainText('The left stick steers');
+  // The other one was the last to press something, on the keyboard.
+  await page.keyboard.press('KeyA');
+  await page.evaluate(() => {
+    const [pad] = (window as unknown as { pads: { connected: boolean }[] }).pads;
+    pad!.connected = false;
+    window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: pad }));
+  });
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
 });

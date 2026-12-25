@@ -192,10 +192,17 @@ export class Flight {
     return Number.isFinite(this.night.length) ? this.course.targetCount + (this.night.giantAt ? HEART_SIZE : 0) : this.passed;
   }
 
-  /** Somebody else has got this one: nothing is missed. */
+  /** Somebody else has got this one: nothing is missed, and a throw that comes a moment too late costs nothing. */
   leave({ id }: Target): void {
     this.promised.set(id, 1);
     this.deliveredIds.add(id);
+    this.sated = this.time + 0.9;
+  }
+
+  /** Begins somewhere else than in the middle. */
+  beginAt(x: number): void {
+    this.x = x;
+    this.updateAim();
   }
 
   /** A present is on its way there, or it has one. */
