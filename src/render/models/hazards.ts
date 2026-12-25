@@ -7,6 +7,25 @@ import { swirl } from './sweets';
 
 const SNOW: [string, string] = ['#c9d9ff', '#ffffff'];
 
+/** A tall buoy frozen into the ice, dark or with its lamp on. As high as a sleigh can dive. */
+export const buildBuoy = (lit: boolean): Model => {
+  const b = new Builder();
+  b.tube(3.1, 3.5, 0.5, { paint: SNOW, at: [0, 0.15, 0] }, 20);
+  b.tube(2.1, 2.5, 1.7, { paint: ['#8e1f2c', '#d8323c'], at: [0, 1.1, 0], snow: 0.5 }, 20);
+  b.ring(2.25, 0.3, { paint: '#fff1de', at: [0, 1.5, 0], turn: [Math.PI / 2, 0, 0], snow: 0.4 }, 24);
+  for (let i = 0; i < 4; i++) b.tube(0.95 - i * 0.05, 1.15 - i * 0.05, 1.15, { paint: i % 2 ? '#fff1de' : '#d8323c', at: [0, 2.5 + i * 1.15, 0], snow: 0 }, 16);
+  b.tube(1.75, 1.35, 0.35, { paint: '#26304a', at: [0, 6.75, 0], snow: 0.3 }, 18);
+  b.ball(1.5, lit ? { paint: '#ffe9a8', at: [0, 8.2, 0], glow: 3.4, snow: 0 } : { paint: ['#1c2942', '#6d8aa8'], at: [0, 8.2, 0], snow: 0 }, 18);
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2;
+    b.tube(0.08, 0.08, 1.5, { paint: '#26304a', at: [Math.cos(angle) * 1.6, 7.6, Math.sin(angle) * 1.6], snow: 0 }, 6);
+  }
+  b.ring(1.6, 0.1, { paint: '#26304a', at: [0, 8.35, 0], turn: [Math.PI / 2, 0, 0], snow: 0 }, 20);
+  b.tube(0.1, 0.75, 0.6, { paint: '#d8323c', at: [0, 9.8, 0], snow: 0 }, 14);
+  if (lit) for (let i = 0; i < 12; i++) b.ball(0.2, { paint: '#ffd98a', at: [Math.cos(i * 0.524) * 1.75, 6.75, Math.sin(i * 0.524) * 1.75], glow: 3, blink: 1 + (i % 3), snow: 0 }, 6);
+  return b.build();
+};
+
 /** A grumpy face towards the player. */
 const face = (b: Builder, mx = 0, my = 0, mz = 0): void => {
   for (const side of [-1, 1]) {

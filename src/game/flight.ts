@@ -1,6 +1,6 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
-import { CHUNK, COUNTDOWN, Course, DARE, FEAST, HALF_WIDTH, JELLY, MAX_Y, MIN_Y, xOf, type Hazard, type PickupKind, type Target } from './course';
+import { BUOY, CHUNK, COUNTDOWN, Course, DARE, FEAST, HALF_WIDTH, JELLY, MAX_Y, MIN_Y, xOf, type Hazard, type PickupKind, type Spot, type Target } from './course';
 import { Dawn, DAWN } from './dawn';
 import type { Aim, Fault, FlightEvent, Present, Snowball } from './events';
 import { Express, EXPRESS_X, WAGONS } from './express';
@@ -153,6 +153,8 @@ export class Flight {
   /** Giant jellies that have thrown the sleigh up, and when that was. */
   readonly bounced = new Map<number, number>();
   private flung = 0;
+  /** Buoys that shine. */
+  readonly lit = new Set<number>();
   /** Snowmen with a present on the way. */
   private readonly greeted = new Set<number>();
   /** Snowmen who have got theirs. */
@@ -224,6 +226,7 @@ export class Flight {
     this.magnet = Math.max(0, this.magnet - dt);
     this.fly(controls, dt);
     this.landOnJelly();
+    this.lightBuoy();
     this.meetGiant(dt);
     this.express?.step(this.s, dt);
     if (this.crown && this.isDelivered) this.crown.step(dt, this.speed, this.finish - this.s);
@@ -273,7 +276,7 @@ export class Flight {
   /** Whoever comes down onto one flies up again at once. It pays like a daring moment. */
   private landOnJelly(): void {
     if (!this.night.jellies || this.y > JELLY.top) return;
-    const jelly = this.course.jellies.find(({ id, x, s }) => !this.bounced.has(id) && Math.abs(s - this.s) < JELLY.along && Math.abs(x - this.x) < JELLY.reach);
+    const jelly = this.below(this.bounced, JELLY.along);
     if (!jelly) return;
     this.bounced.set(jelly.id, this.time);
     this.flung = this.time + JELLY.seconds;
@@ -282,6 +285,27 @@ export class Flight {
     this.score += points;
     this.events.push({ type: 'bounce', jelly, points });
     this.row.lift();
+  }
+
+  /** What the sleigh has come down to, unless it is in `done`. */
+  private below(done: { has(id: number): boolean }, ahead: number): Spot | undefined {
+    return this.course.spots.find(({ id, x, s }) => !done.has(id) && s > this.s - JELLY.along && s < this.s + ahead && Math.abs(x - this.x) < JELLY.reach);
+  }
+
+  private lightBuoy(): void {
+    if (!this.night.buoys || this.y > JELLY.top) return;
+    const buoy = this.below(this.lit, BUOY.ahead);
+    if (!buoy) return;
+    this.lit.add(buoy.id);
+    const [count, all] = [this.lit.size, this.course.spots.length];
+    const points = (BUOY.points + (count === all ? BUOY.all : 0)) * this.multiplier;
+    this.score += points;
+    this.events.push({ type: 'lit', buoy, count, all, points });
+  }
+
+  /** How much of the fog has gone, 0 to 1. */
+  get clearness(): number {
+    return this.night.buoys ? this.lit.size / Math.max(1, this.course.spots.length) : 0;
   }
 
   /** Side wind right now, metres per second. */

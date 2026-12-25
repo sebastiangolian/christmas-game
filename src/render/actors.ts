@@ -11,7 +11,7 @@ import { landAt, type HazardKind, type Land } from '../game/nights';
 import { Builder } from './builder';
 import { LANDS } from './lands';
 import { BEND_GLSL, shared, solidMaterial, plainMaterial } from './materials';
-import { buildHazard, SPRING } from './models/hazards';
+import { buildBuoy, buildHazard, SPRING } from './models/hazards';
 import { star, wreathRing } from './models/props';
 import { buildJelly } from './models/sweets';
 import { buildPresent } from './models/sleigh';
@@ -200,6 +200,7 @@ export class Actors {
   private readonly dares: THREE.InstancedMesh;
   private readonly hazards = new Map<HazardKind, Pool<THREE.Mesh>>();
   private readonly jellies: Pool<THREE.Mesh>;
+  private readonly buoys: Record<'dark' | 'lit', Pool<THREE.Mesh>>;
   /** The pools geysers rise from. */
   private readonly puddles: Pool<THREE.Mesh>;
   private readonly boxes: Pool<THREE.Mesh>;
@@ -245,6 +246,7 @@ export class Actors {
     }
     this.puddles = new Pool(mesh(buildHazard('puddle').geometry, this.snowy), this.group);
     this.jellies = new Pool(mesh(buildJelly().geometry, this.wet), this.group);
+    this.buoys = { dark: new Pool(mesh(buildBuoy(false).geometry, this.snowy), this.group), lit: new Pool(mesh(buildBuoy(true).geometry, this.snowy), this.group) };
     this.boxes = new Pool(mesh(buildHazard('box').geometry, this.snowy), this.group);
     this.springs = new Pool(mesh(buildHazard('spring').geometry, this.snowy), this.group);
     this.bolts = new Pool(mesh(buildHazard('bolt').geometry, this.material, false), this.group);
@@ -308,7 +310,7 @@ export class Actors {
   update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false, plain = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
-    const pools = [...this.hazards.values(), this.jellies, this.puddles, this.boxes, this.springs, this.bolts, this.wings, this.launchers, this.sights, this.trails, ...this.pickups.values(), ...this.presents, this.lastPresent, this.snowballs, this.beams, this.wreaths, this.warnings];
+    const pools = [...this.hazards.values(), this.jellies, this.buoys.dark, this.buoys.lit, this.puddles, this.boxes, this.springs, this.bolts, this.wings, this.launchers, this.sights, this.trails, ...this.pickups.values(), ...this.presents, this.lastPresent, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
     this.wish.set(LANDS[landAt(flight.night, flight.s).land].beam);
     this.bright = BRIGHT.has(landAt(flight.night, flight.s).land);
@@ -322,8 +324,12 @@ export class Actors {
         if (count >= MAX_STARS || item.s < flight.s - (plain ? 40 : 12) || flight.takenStars.has(item.id) || (closeUp && item.s - flight.s > -4 && item.s - flight.s < 14)) continue;
         this.placeStar(count++, item, time);
       }
-      for (const { id, x, s } of chunk.jellies) {
+      for (const { id, x, s } of chunk.spots) {
         if (s < flight.s - 10) continue;
+        if (flight.night.buoys) {
+          this.buoys[flight.lit.has(id) ? 'lit' : 'dark'].take().position.set(x, 0, -s);
+          continue;
+        }
         const jelly = this.jellies.take();
         const age = flight.time - (flight.bounced.get(id) ?? -Infinity);
         // Pressed flat, and then it wobbles until it stands still.

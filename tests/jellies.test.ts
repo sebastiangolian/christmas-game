@@ -13,7 +13,7 @@ const chunks = (course: Course) => Array.from({ length: Math.ceil(night.length /
 /** Dives onto every jelly and flies like the autopilot everywhere else. */
 const diver = (flight: Flight): Controls => {
   const controls = autopilot(flight);
-  const jelly = flight.course.jellies.find(({ id, s }) => !flight.bounced.has(id) && s > flight.s - 2 && s < flight.s + 24);
+  const jelly = flight.course.spots.find(({ id, s }) => !flight.bounced.has(id) && s > flight.s - 2 && s < flight.s + 24);
   return jelly ? { ...controls, goal: { x: jelly.x, y: 10 } } : controls;
 };
 
@@ -22,9 +22,9 @@ it('giant jellies stand where nothing else is in the way, down to them and up ag
   for (const [which, seed] of [[night, night.seed], [night, 1], [night, 2], [night, 3], [night, 4], [daringNight(night), 1]] as const) {
     const course = new Course(which, seed);
     const parts = chunks(course);
-    all += course.jellies.length;
-    expect(parts.flatMap(({ jellies }) => jellies)).toEqual(course.jellies);
-    for (const { x, s } of course.jellies) {
+    all += course.spots.length;
+    expect(parts.flatMap(({ spots }) => spots)).toEqual(course.spots);
+    for (const { x, s } of course.spots) {
       for (const hazard of parts.flatMap(({ hazards }) => hazards).filter((hazard) => hazard.s > s - 10 && hazard.s < s + 26)) {
         for (let time = 0; time < 20; time += 0.7) for (const shape of hazardShapes(hazard, time)) for (const y of [10.5, 14, 19]) expect(distanceTo(shape, x, y, hazard.s), `${seed} ${s} ${hazard.kind}`).toBeGreaterThan(1.6);
       }
@@ -47,7 +47,7 @@ it('whoever dives onto one flies up to its stars and misses no chimney', () => {
     if (last !== undefined && now.time - last < 1) highest[highest.length - 1] = Math.max(highest.at(-1)!, now.y);
     return diver(now);
   });
-  expect(flight.bounced.size).toBe(flight.course.jellies.length);
+  expect(flight.bounced.size).toBe(flight.course.spots.length);
   expect(events.filter(({ type }) => type === 'bounce').length).toBe(flight.bounced.size);
   for (const y of highest) expect(y).toBeGreaterThan(17);
   expect(flight.deliveredIds.size).toBeGreaterThanOrEqual(flight.course.targetCount - 1);
@@ -55,7 +55,7 @@ it('whoever dives onto one flies up to its stars and misses no chimney', () => {
 });
 
 it('throws nobody up who flies over it or beside it', () => {
-  const [jelly] = new Course(night, night.seed).jellies;
+  const [jelly] = new Course(night, night.seed).spots;
   for (const [x, y] of [[jelly!.x, 15], [jelly!.x + JELLY.reach + 1, 10]] as const) {
     const flight = new Flight(night, night.seed);
     Object.assign(flight, { s: jelly!.s - 20, x, y });
