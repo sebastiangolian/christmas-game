@@ -132,6 +132,7 @@ Each step was one pull request that left the game working.
 18. Fresh eyes: reviews and playtests by somebody who had not seen the game, and what they found
 19. Company: a ghost to race, challenges by link, an evening with one sleigh, a magpie, New Year's Eve
 20. More to come home to: daring flights with crowns, keepsakes for the own tree, pictures from any side
+21. For everybody, everywhere: the journey in a link to the next device, lights that need no colour, lists that say when they go on
 
 ## Done means
 
