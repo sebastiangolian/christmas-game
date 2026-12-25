@@ -1,5 +1,5 @@
 import { clamp } from './core/math';
-import { adviceFor } from './game/advice';
+import { adviceFor, richerWith } from './game/advice';
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
 import { endlessCourse, isDay, metresOf, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
@@ -779,7 +779,8 @@ export class Game {
         progress: wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.row.best, perfects: flight.perfects, lost: flight.phase === 'lost',
-      advice: result.rating === 3 || race ? null : adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow),
+      advice: race ? null : result.rating < 3 ? adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow)
+        : flight.rules.autoThrow ? null : richerWith(flight.mishaps, flight.course.content.dares.length - flight.dares, flight.perfects, flight.delivered),
       newBest, news, behind, distance, record: this.record, race, level: this.level, pair: this.pair, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       before: { rating: before[night.id]?.rating ?? 0, score: (this.level === 'daring' ? before[night.id]?.daring : before[night.id]?.score) ?? 0 },
       // After the last night nothing else says where to go.
