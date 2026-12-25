@@ -4,7 +4,7 @@ import { NIGHTS } from '../../game/nights';
 import { SLEIGHS } from '../../game/sleighs';
 import { TEAMS } from '../../game/teams';
 import { WISH_COUNT } from '../../game/wishes';
-import { currentSleigh, currentTeam, hasTeam, isUnlocked, totalCrowns, totalStars, totalWishes, totalWreaths } from '../../progress';
+import { collected, currentSleigh, currentTeam, hasTeam, isUnlocked, stillOpen, totalCrowns, totalStars, totalWishes, totalWreaths, type Progress, type Triumph } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
 import { number } from './parts';
@@ -58,6 +58,45 @@ export const stable = ({ nights: progress, team }: Saved): string => {
     </section>`;
 };
 
+const TALLY = [['stars', 'star', 'Stars'], ['wishes', 'letter', 'Letters'], ['wreaths', 'wreath', 'Nights with every wreath'], ['crowns', 'crown', 'Crowns']] as const;
+
+/** How much of everything the player has. */
+const tallies = (progress: Progress): string => {
+  const all = collected(progress);
+  return `<p class="tallies">${TALLY.map(([key, icon, label]) => `<span class="${all[key][0] === all[key][1] ? 'is-full' : ''}">${icons[icon]}<span class="sr">${label}: </span><b>${all[key][0]}</b>/${all[key][1]}</span>`).join('')}</p>`;
+};
+
+const TRIUMPHS: Record<Triumph, { title: string; text: string }> = {
+  stars: { title: 'Every star is yours!', text: 'Ten nights, and behind every window somebody is unwrapping a present. Thank you, from Santa and the whole team!' },
+  crowns: { title: 'Ten crowns!', text: 'Nobody has ever flown like this. Even the Snow Giant takes off his hat.' },
+  wishes: { title: 'No letter is left!', text: 'Thirty children have asked, and thirty wishes have come true. Santa puts his feet up.' },
+  everything: { title: 'You have done it all!', text: 'Every star, every letter, every wreath, every crown. The sleigh is yours whenever you want it: there is a new flight every day, and a night without an end.' },
+};
+
+/** The end of the journey, or of a large part of it, beside the player's own tree. */
+export const triumph = ({ nights: progress, logbook }: Saved, kind: Triumph): string => {
+  const { title, text } = TRIUMPHS[kind];
+  const open = stillOpen(progress);
+  const nameOf = (id: string): string => NIGHTS.find((night) => night.id === id)!.name;
+  const brave = NIGHTS.find(({ id }) => !progress[id]?.crown);
+  const next = open
+    ? `<button type="button" class="main-button" data-action="fly" data-id="${open.id}" data-focus>${open.letters ? icons.letter : icons.wreath} ${open.letters ? `Letters from ${nameOf(open.id)}` : `Wreaths of ${nameOf(open.id)}`}</button>`
+    : brave ? `<button type="button" class="main-button" data-action="dare" data-id="${brave.id}" data-focus>${icons.crown} A daring flight</button>` : '';
+  return `
+    <section class="panel triumph" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <p class="eyebrow">Home again</p>
+      <h2 id="panel-title">${title}</h2>
+      <p>${text}</p>
+      <dl class="numbers">
+        <div><dt>Flights</dt><dd>${number.format(logbook.flights)}</dd></div>
+        <div><dt>Presents</dt><dd>${number.format(logbook.presents)}</dd></div>
+        <div><dt>Kilometres</dt><dd>${number.format(Math.round(logbook.metres / 1000))}</dd></div>
+      </dl>
+      ${tallies(progress)}
+      <div class="buttons">${next}<button type="button" ${next ? '' : 'class="main-button" data-focus'} data-action="map">Journey</button></div>
+    </section>`;
+};
+
 /** What the player has brought home. The tree itself is shown by the scene. */
 export const tree = ({ nights: progress, logbook }: Saved): string => {
   const pieces = keepsakes(progress);
@@ -74,6 +113,7 @@ export const tree = ({ nights: progress, logbook }: Saved): string => {
       ${tabs('tree')}
       <p>${pieces.length === NIGHTS.length ? 'A keepsake from every night! Now the whole tree shines.' : `You have ${pieces.length} of ${NIGHTS.length} keepsakes.`} <span class="rule">Every night with a star gives your tree one, and more light. A crown adds a golden ring.</span></p>
       ${logbook.flights ? `<p class="logbook">In your logbook: <b>${number.format(logbook.presents)}</b> presents, <b>${number.format(Math.round(logbook.metres / 1000))} km</b></p>` : ''}
+      ${pieces.length ? tallies(progress) : ''}
       <ul class="sleighs" tabindex="0" aria-label="Keepsakes">${items.join('')}</ul>
       ${Object.keys(progress).length ? `<div class="buttons carry"><button type="button" data-action="carry">Take your journey to another device</button></div><p class="link" aria-live="polite"></p>` : ''}
     </section>`;

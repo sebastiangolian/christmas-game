@@ -37,6 +37,8 @@ export interface ResultDetails {
   offerGentle: boolean;
   /** The flight of a missed day: there the player comes from and goes back to. */
   late: boolean;
+  /** The flight has completed something great: the way leads home to the tree. */
+  triumph: boolean;
 }
 
 /** One line for each piece of news. A great flight brings so many that they share lines, so the buttons stay on the screen. */
@@ -102,15 +104,15 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       ? `The sleigh lands on a quiet roof. Your longest flight is ${number.format(details.record)} metres.`
       : 'The sleigh lands on a quiet roof. Time for a rest and a carrot.'
     : details.lost
-    ? `You lost your last heart after ${percent}% of the presents.`
+    ? `You lost your last heart after ${percent}% of the presents.${percent >= RATING_STEPS[0] * 100 ? ' That is enough for a star, but only a flight that reaches the tree earns one.' : ''}`
     : next
       ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for ${daring && result.rating === 2 ? 'the crown' : daring ? `the next star, ${Math.ceil(RATING_STEPS[2] * result.targets) - result.delivered} for the crown` : 'the next star'}.`
       : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;
   // After a lost flight most people want to try the same night again.
-  const goOn = details.canGoOn && !details.lost;
+  const goOn = details.canGoOn && !details.lost && !details.triumph;
   const nextNight = details.canGoOn ? `<button type="button" ${goOn ? 'class="main-button" data-focus' : ''} data-action="next">${goOn ? icons.play : ''} Next night</button>` : '';
   // Whoever has opened a window looks for the next one.
-  const more = details.late && result.rating > 0;
+  const more = (details.late && result.rating > 0) || details.triumph;
   const again = `<button type="button" ${goOn || more ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
@@ -130,7 +132,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       </dl>
       ${letters(night.id, details.wishes)}
       <div class="buttons">
-        ${more ? `<button type="button" class="main-button" data-focus data-action="calendar">${icons.calendar} Calendar</button>` : ''}
+        ${details.triumph ? `<button type="button" class="main-button" data-focus data-action="home">${icons.tree} Home to your tree</button>` : more ? `<button type="button" class="main-button" data-focus data-action="calendar">${icons.calendar} Calendar</button>` : ''}
         ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
         ${details.offerGentle ? `<button type="button" data-action="gentle">${icons.gentle} Gentle flight</button>` : ''}
         ${details.late && !more ? '<button type="button" data-action="calendar">Calendar</button>' : ''}

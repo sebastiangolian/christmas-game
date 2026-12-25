@@ -50,7 +50,39 @@ export const suggested = (progress: Progress, level: Level, last: string | null)
   // Whoever has just flown over a night has seen enough of it for the moment, unless it is much closer than the others.
   const distance = ({ id }: Night): number => (missingFor(progress[id], level) ?? UNKNOWN) + (id === last ? 3 : 0);
   const open = NIGHTS.filter(({ id }) => (level === 'daring' ? !progress[id]?.crown : (progress[id]?.rating ?? 0) < 3));
-  return open.length ? open.reduce((best, night) => (distance(night) < distance(best) ? night : best)).id : (last ?? way.id);
+  if (open.length) return open.reduce((best, night) => (distance(night) < distance(best) ? night : best)).id;
+  return (level === 'daring' ? null : stillOpen(progress, last)?.id) ?? last ?? way.id;
+};
+
+/** What a night still has for somebody with every star: letters first, then wreaths. Not the night that was flown last, if there is another. */
+export const stillOpen = (progress: Progress, last: string | null = null): { id: string; letters: number } | null => {
+  const letters = ({ id }: Night): number => 3 - (progress[id]?.wishes?.length ?? 0);
+  const others = (nights: Night[]): Night[] => (nights.length > 1 ? nights.filter(({ id }) => id !== last) : nights);
+  const asked = others(NIGHTS.filter((night) => letters(night) > 0));
+  // The fewest letters first: they are the next small success.
+  if (asked.length) return asked.map((night) => ({ id: night.id, letters: letters(night) })).reduce((best, night) => (night.letters < best.letters ? night : best));
+  const [wreaths] = others(NIGHTS.filter(({ id }) => !progress[id]?.wreaths));
+  return wreaths ? { id: wreaths.id, letters: 0 } : null;
+};
+
+/** Everything that can be collected on the journey: how much there is, and how much of it the player has. */
+export const collected = (progress: Progress): Record<'stars' | 'wishes' | 'wreaths' | 'crowns', readonly [number, number]> => ({
+  stars: [totalStars(progress), NIGHTS.length * 3],
+  wishes: [totalWishes(progress), NIGHTS.length * 3],
+  wreaths: [totalWreaths(progress), NIGHTS.length],
+  crowns: [totalCrowns(progress), NIGHTS.length],
+});
+
+/** Something great that a flight has completed. */
+export type Triumph = 'everything' | 'stars' | 'wishes' | 'crowns';
+
+export const triumphOf = (before: Progress, now: Progress): Triumph | null => {
+  const [had, has] = [collected(before), collected(now)];
+  const full = (things: ReturnType<typeof collected>, key: keyof ReturnType<typeof collected>): boolean => things[key][0] >= things[key][1];
+  const isNew = (key: keyof ReturnType<typeof collected>): boolean => !full(had, key) && full(has, key);
+  const keys = ['stars', 'crowns', 'wishes', 'wreaths'] as const;
+  if (keys.some(isNew) && keys.every((key) => full(has, key))) return 'everything';
+  return (['stars', 'crowns', 'wishes'] as const).find(isNew) ?? null;
 };
 
 /** Older journeys do not know how close a flight was. */

@@ -28,7 +28,12 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
       : `<li${kind && ` class="${kind}"`}><div class="card is-locked">${inner}<span class="lock">${icons.lock}</span></div></li>`;
   /** Why this card stands out when the way on is no longer a reason. */
   const near = (id: string): string | null => {
-    const missing = id === here && isComplete(progress) && settings.level !== 'daring' ? progress[id]?.missing : undefined;
+    if (id !== here || !isComplete(progress) || settings.level === 'daring') return null;
+    const { missing, wishes = [], rating: stars } = progress[id]!;
+    if (stars === 3 && totalStars(progress) === NIGHTS.length * 3) {
+      const letters = 3 - wishes.length;
+      return letters ? `<b>${letters} ${letters === 1 ? 'letter is' : 'letters are'} still open.</b>` : progress[id]!.wreaths ? null : '<b>Catch every wreath!</b>';
+    }
     return missing ? `<b>Only ${presents(missing)} more for a star!</b>` : null;
   };
   const journey = NIGHTS.map((night, i) => {
