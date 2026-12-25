@@ -31,6 +31,28 @@
         <noscript><p>This game needs JavaScript.</p></noscript>
       </main>
     </div>
+    <script>
+      // When the game itself does not arrive or cannot be read, only the page can say so. In words for very old browsers.
+      (function () {
+        function tell(words, again) {
+          var place = document.querySelector('.loading [role=status]');
+          if (!place) return;
+          place.textContent = words;
+          if (!again || document.querySelector('.loading button')) return;
+          var button = document.createElement('button');
+          button.textContent = 'Try again';
+          button.onclick = function () { location.reload(); };
+          place.parentNode.appendChild(button);
+        }
+        var old = 'This browser is too old for the game. A current version of Chrome, Firefox, Safari or Edge can play it.';
+        if (!('noModule' in document.createElement('script'))) tell(old, false);
+        window.addEventListener('error', function (event) {
+          if (event.target !== window && event.target.tagName !== 'SCRIPT') return;
+          if (event.error instanceof SyntaxError) tell(old, false);
+          else tell('The game did not arrive. Is there a connection to the internet?', true);
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
