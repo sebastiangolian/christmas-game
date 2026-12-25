@@ -1,6 +1,6 @@
 import { dailyFlight } from './daily';
 import type { Level } from './flight';
-import { endlessNight, NIGHTS, type Night } from './nights';
+import { courseId, endlessNight, FIRST_EDITIONS, NIGHTS, type Night } from './nights';
 import { seal, unseal } from './seal';
 import { teamById, type Team } from './teams';
 import { Trace } from './trace';
@@ -45,7 +45,7 @@ export const metresOf = (course: string): number | null => {
 /** The night of a course, or nothing when there is no such course. */
 export const nightOf = (course: string): Night | null => {
   if (metresOf(course) !== null) return endlessNight(Number(course.split('-')[1]));
-  return isDay(course) ? dailyFlight(course).night : (NIGHTS.find(({ id }) => id === course) ?? null);
+  return isDay(course) ? dailyFlight(course).night : ([...FIRST_EDITIONS, ...NIGHTS].find((night) => courseId(night) === course) ?? null);
 };
 
 /** The part of the address behind the `#`. Browsers do not send it to the server. */

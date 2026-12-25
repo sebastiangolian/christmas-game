@@ -67,7 +67,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
     { from: 'The Snow Giant', text: 'Come and see me without a hit.', measure: 'unhurt', goal: 1 },
   ],
   candy: [
-    { from: 'Pola, 6', text: 'Reach all 8 golden chimneys.', measure: 'golds', goal: 8 },
+    { from: 'Pola, 6', text: 'Reach all 10 golden chimneys.', measure: 'golds', goal: 10 },
     { from: 'Max, 8', text: 'Fly through 6 wreaths in a row.', measure: 'wreaths', goal: 6 },
     { from: 'Ella, 9', text: 'Hit 25 chimneys right in the middle.', measure: 'perfects', goal: 25 },
   ],
@@ -78,7 +78,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
   ],
   newyear: [
     { from: 'Iga, 9', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
-    { from: 'Grandpa Joe', text: 'Reach all 9 golden chimneys.', measure: 'golds', goal: 9 },
+    { from: 'Grandpa Joe', text: 'Reach all 11 golden chimneys.', measure: 'golds', goal: 11 },
     { from: 'The Snow Giant', text: 'Fly very close to 2 rockets.', measure: 'rockets', goal: 2 },
   ],
   pole: [

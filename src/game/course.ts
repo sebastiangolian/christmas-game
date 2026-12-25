@@ -153,7 +153,8 @@ export class Course {
     const last = this.openFrom - OUTRO;
     while (!this.complete && (targetHouses.at(-1)?.s ?? 0) <= s) {
       const previous = targetHouses.at(-1);
-      const gap = previous ? ramp(night.gap, difficulty(night, previous.s)) * random.range(0.85, 1.15) : INTRO;
+      const beat = night.rhythm?.[(targetHouses.length + night.rhythm.length - 1) % night.rhythm.length] ?? 1;
+      const gap = previous ? ramp(night.gap, difficulty(night, previous.s)) * random.range(0.85, 1.15) * beat : INTRO;
       const row = Math.max(
         Math.round(((previous?.s ?? 0) + gap) / ROW - 0.5),
         previous ? Math.round(previous.s / ROW - 0.5) + 2 : 0,
@@ -166,7 +167,7 @@ export class Course {
       const kind = weighted(random, madeOf(night, at).houses);
       const facing = random.sign();
       const id = targetHouses.length;
-      const house: House = { kind, x: this.nextX(previous?.x ?? 0, at - (previous?.s ?? 0), ramp(night.speed, difficulty(night, at))), s: at, facing, look: random.int(0, 99) };
+      const house: House = { kind, x: previous && beat < 0.8 ? this.besideX(previous.x) : this.nextX(previous?.x ?? 0, at - (previous?.s ?? 0), ramp(night.speed, difficulty(night, at))), s: at, facing, look: random.int(0, 99) };
       const { golds = 0.16 } = night;
       // The first ones are plain, so that a golden one is a surprise; on a golden night all are.
       const gold = golds === 1 || (id > 3 && random.chance(golds));
@@ -249,6 +250,11 @@ export class Course {
       if (move <= reach && move > 3) return x;
     }
     return Math.sign(previous || 1) * (Math.abs(previous) > 9 ? 6 : 12);
+  }
+
+  /** The next one of a volley stands nearly in line. */
+  private besideX(previous: number): number {
+    return Math.sign(previous) * clamp(Math.abs(previous) + this.random.range(-3, 3), 5.5, 12.5);
   }
 
   private build(index: number): Chunk {

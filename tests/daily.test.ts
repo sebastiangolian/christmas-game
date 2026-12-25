@@ -64,6 +64,16 @@ describe("today's flight", () => {
   });
 });
 
+it('flights get a rhythm from a day on, and those before stay as they were', () => {
+  const days = Array.from({ length: 80 }, (_, i) => dayOf(new Date(2026, 11, 1 + i)));
+  const flights = days.map((day) => ({ day, ...dailyFlight(day) }));
+  for (const { day, night } of flights) if (day < '2026-12-27') expect(night.rhythm, day).toBeUndefined();
+  const later = flights.filter(({ day }) => day >= '2026-12-27');
+  expect(later.filter(({ night }) => night.rhythm).length).toBeGreaterThan(later.length / 3);
+  // Whoever flies straight on in a volley could not get out of the way there.
+  for (const { night, twist } of later) if (twist.name === 'Snowball fight' || ['peaks', 'pines'].includes(night.land)) expect(night.rhythm).toBeUndefined();
+});
+
 it('knows what time of the year it is', () => {
   const said = (day: string) => seasonOf(`2026-${day}`);
   expect(said('12-01')).toBe('23 nights until Christmas Eve');

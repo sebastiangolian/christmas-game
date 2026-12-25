@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, ROW, type Chunk } from '../src/game/course';
 import { HOUSES } from '../src/game/houses';
-import { daringNight, ENDLESS, endlessNight, LAND_LENGTH, landAt, madeOf, NIGHTS } from '../src/game/nights';
+import { daringNight, difficulty, ENDLESS, endlessNight, LAND_LENGTH, landAt, madeOf, NIGHTS, ramp } from '../src/game/nights';
 import { groundHeight } from '../src/render/scenery';
 
 const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -60,6 +60,20 @@ describe.each([...NIGHTS, ENDLESS])('course of $name', (night) => {
       }
     }
   });
+});
+
+it.each(NIGHTS.filter(({ rhythm }) => rhythm))('$name has volleys and squares to breathe', (night) => {
+  const houses = new Course(night, night.seed).targetsUpTo(night.length);
+  const seconds = houses.slice(1).map(({ s }, i) => (s - houses[i]!.s) / ramp(night.speed, difficulty(night, s)));
+  const even = new Course({ ...night, rhythm: undefined }, night.seed).targetCount;
+  expect(Math.abs(houses.length - even)).toBeLessThan(4);
+  // Long enough to breathe, too short to be bored.
+  expect(Math.max(...seconds)).toBeLessThan(5);
+  const beats = seconds.map((_, i) => night.rhythm![i % night.rhythm!.length]!);
+  const mean = (of: number[]) => of.reduce((sum, value) => sum + value, 0) / of.length;
+  expect(mean(seconds.filter((_, i) => beats[i]! > 1.5))).toBeGreaterThan(2 * mean(seconds.filter((_, i) => beats[i]! < 0.8)));
+  // A volley is nearly in line: no steering from side to side.
+  houses.slice(1).forEach(({ x }, i) => beats[i]! < 0.8 && expect(Math.abs(x - houses[i]!.x)).toBeLessThanOrEqual(3));
 });
 
 it('gives ids that do not repeat', () => {
