@@ -60,6 +60,9 @@ export const autopilot = (flight: Flight): Controls => {
   };
 };
 
+/** Santa steers, and somebody else decides when to throw. */
+export const steered = (flight: Flight, throwing: boolean): Controls => ({ ...autopilot(flight), throwing });
+
 /** The next blue star for somebody who takes every trail on the way. */
 export const alongTrail = ({ course, s, speed, gust }: Flight): { x: number; y: number } | null => {
   const near = [0, 1].flatMap((i) => course.chunk(Math.floor(s / CHUNK) + i).dares).find(({ stars }) => stars.at(-1)!.s > s - 1 && stars[0]!.s < s + 22);

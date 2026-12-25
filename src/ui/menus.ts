@@ -20,7 +20,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'two' | 'duel' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'single' | 'two' | 'duel' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -107,10 +107,10 @@ export class Menus {
     for (const button of this.element.querySelectorAll<HTMLElement>('[data-action="level"]')) button.setAttribute('aria-pressed', String(button.dataset.id === settings.level));
     const text = this.element.querySelector('[data-level-text]');
     if (text) text.textContent = levelText(settings);
-    const pair = this.element.querySelector<HTMLElement>('[data-action="pair"]');
-    if (pair) {
-      pair.hidden = settings.level !== 'gentle';
-      pair.setAttribute('aria-pressed', String(settings.pair));
+    for (const key of ['pair', 'single'] as const) {
+      const button = this.element.querySelector<HTMLElement>(`[data-action="${key}"]`);
+      if (button) button.hidden = settings.level !== 'gentle';
+      button?.setAttribute('aria-pressed', String(settings[key]));
     }
     for (const key of ['music', 'effects'] as const) {
       const button = this.element.querySelector(`[data-action="${key}"]`);
@@ -317,7 +317,8 @@ export class Menus {
 
   result(night: Night, result: Result, details: ResultDetails): void {
     this.open('result', inFlight.result(night, result, details));
-    this.waitForQuiet();
+    // A small hand goes on pressing for long.
+    this.waitForQuiet(details.single ? TURN_PATIENCE : PATIENCE);
   }
 
   /** Where the scene can be seen beside or above the panel, in shares of the window. */

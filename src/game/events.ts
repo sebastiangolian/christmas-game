@@ -69,7 +69,8 @@ export type FlightEvent =
   | { type: 'lit'; buoy: Spot; count: number; all: number; points: number }
   | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
   | { type: 'express'; points: number }
-  | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null }
+  /** `free`: it has cost nothing, so nobody has to hear about it. */
+  | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null; free?: boolean }
   | { type: 'passed'; target: Target }
   | { type: 'star'; star: Star; streak: number }
   | { type: 'pickup'; pickup: Pickup; healed: boolean }

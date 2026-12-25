@@ -21,13 +21,14 @@ export const LEVEL_TEXTS: Record<Level, { name: string; text: string }> = {
 };
 
 /** What a level means, in a sentence. */
-export const levelText = ({ level, pair }: Pick<Settings, 'level' | 'pair'>): string =>
-  level === 'gentle' && pair ? 'Five hearts. One of you steers, the other throws.' : LEVEL_TEXTS[level].text;
+export const levelText = ({ level, pair, single }: Pick<Settings, 'level' | 'pair' | 'single'>): string =>
+  level === 'gentle' && single ? 'Five hearts. Santa steers, and any key or tap throws.' : level === 'gentle' && pair ? 'Five hearts. One of you steers, the other throws.' : LEVEL_TEXTS[level].text;
 
-export const levels = ({ level: chosen, pair }: Settings): string => `
+export const levels = ({ level: chosen, pair, single }: Settings): string => `
   <div class="levels"><div class="choice" role="group" aria-label="How to fly">${LEVELS.map((level) => `<button type="button" data-action="level" data-id="${level}" aria-pressed="${level === chosen}">${level === 'daring' ? icons.crown : level === 'gentle' ? icons.gentle : ''}${LEVEL_TEXTS[level].name}</button>`).join('')}</div>
-  <p aria-live="polite" data-level-text>${levelText({ level: chosen, pair })}</p>
-  <button type="button" class="pair" data-action="pair" aria-pressed="${pair}" ${chosen === 'gentle' ? '' : 'hidden'}>${icons.people} Two on one sleigh</button></div>`;
+  <p aria-live="polite" data-level-text>${levelText({ level: chosen, pair, single })}</p>
+  <button type="button" class="pair" data-action="pair" aria-pressed="${pair}" ${chosen === 'gentle' ? '' : 'hidden'}>${icons.people} Two on one sleigh</button>
+  <button type="button" class="pair" data-action="single" aria-pressed="${single}" ${chosen === 'gentle' ? '' : 'hidden'}>${icons.sleigh} One button</button></div>`;
 
 const loudness = (action: keyof typeof LOUDNESS, volume: Volume): string =>
   `<button type="button" class="toggle" data-action="${action}" aria-label="${LOUDNESS[action]}: ${VOLUMES[volume]}">${icons[action]}<span>${LOUDNESS[action]}</span><span class="bars" data-level="${volume}"><u></u><u></u><u></u></span></button>`;

@@ -36,6 +36,8 @@ export interface ResultDetails {
   level: Level;
   /** Two on one sleigh. */
   pair: boolean;
+  /** Santa steers, and any key throws. */
+  single: boolean;
   /** How a challenge has ended. */
   race: { headline: string; message: string; won: boolean } | null;
   /** Who has sent this flight, if somebody has. */
@@ -149,7 +151,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const again = `<button type="button" ${goOn || more ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-      <p class="eyebrow">${endless && daring ? DAWN_NAME : night.name}${daring ? (endless ? '' : ', daring flight') : details.pair ? ', two on one sleigh' : details.level === 'gentle' ? ', gentle flight' : ''}</p>
+      <p class="eyebrow">${endless && daring ? DAWN_NAME : night.name}${daring ? (endless ? '' : ', daring flight') : details.pair ? ', two on one sleigh' : details.single ? ', Santa steers' : details.level === 'gentle' ? ', gentle flight' : ''}</p>
       <h2 id="panel-title">${headline}</h2>
       ${endless ? '' : rating(result.rating)}
       <p>${message}</p>

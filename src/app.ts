@@ -9,12 +9,12 @@ import { Duel, DUEL_LANDS, duelNight } from './game/duel';
 import { giftCourse, giftNight, isGift, writeGift, type Gift } from './game/gift';
 import { HALF_WIDTH, xOf, type Target } from './game/course';
 import { Flight, STEP, type Controls } from './game/flight';
-import { DAWN_RULES, RULES, type Level } from './game/rules';
+import { DAWN_RULES, ONE_BUTTON_RULES, RULES, type Level } from './game/rules';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
 import { courseId, daringNight, ENDLESS, endlessNight, isSameDaring, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
-import { autopilot, Errands } from './game/pilot';
+import { autopilot, Errands, steered } from './game/pilot';
 import { rate, RATING_STEPS } from './game/rating';
 import { firstAbove, flightOf, opponentsOver } from './game/rivals';
 import { otherSleigh, sleighById } from './game/sleighs';
@@ -34,7 +34,7 @@ import { currentSleigh, currentTeam, hasTeam, isComplete, isOpen, isUnlocked, ne
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Settings, type Volume } from './store';
 import { DuelHud, howTo } from './ui/duelHud';
-import { ROLES } from './ui/hints';
+import { PRESS, ROLES } from './ui/hints';
 import { Hud } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Orbit, type OrbitStep } from './ui/orbit';
@@ -97,7 +97,7 @@ export class Game {
   private readonly inbox = new Inbox();
   private level: Level = 'classic';
   /** How to fly until the player comes back to the title: an offer that was taken once does not change the player's own choice. */
-  private visit: Partial<Pick<Settings, 'level' | 'pair'>> = {};
+  private visit: Partial<Pick<Settings, 'level' | 'pair' | 'single'>> = {};
   /** Seconds until a flight goes on after a pause. Until then everything stands still. */
   private hold = 0;
   /** Whether this flight is a part of the journey: it can earn stars, wishes and days in a row. */
@@ -274,7 +274,7 @@ export class Game {
     // The first flight without an end begins at home.
     const edition = challenge && wanted !== 'daily' ? nightOf(challenge.course)! : night === ENDLESS ? this.nextEndless() : night;
     const course = this.level === 'daring' && night !== ENDLESS ? daringNight(edition) : edition;
-    this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : this.racing ? DAWN_RULES : RULES[this.level]);
+    this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : this.single ? ONE_BUTTON_RULES : this.racing ? DAWN_RULES : RULES[this.level]);
     this.hud.hints.pair = this.pair;
     this.hold = 0;
     this.trace = new Trace();
@@ -299,12 +299,13 @@ export class Game {
     this.hud.hints.known = this.saved.known;
     this.hud.hints.isFirst = NIGHTS.includes(night) && !this.saved.nights[night.id]?.rating;
     // New players have enough to read on their first night.
-    this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0, this.racing);
+    // Whoever cannot steer has no need to read what the children ask for.
+    this.hud.reset(this.lettersHere && !this.single && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0, this.racing);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
     if (isPresent && this.gift) this.hud.announce(this.gift.name ? `A present from ${escape(this.gift.name)}` : 'A present for you', escape(this.gift.words || 'Merry Christmas!'));
     if (opponent) this.hud.hints.introduceOpponent(opponent);
     else if (this.rival && !party && !challenge) this.hud.introduceGhost();
-    this.input.begin(this.pair);
+    this.input.begin(this.pair, this.single);
     this.enter('flying');
   }
 
@@ -364,7 +365,16 @@ export class Game {
   /** Two on one sleigh: the second one throws. */
   private get pair(): boolean {
     // Whoever sends a gentle challenge or a present for a child tells the friend that Santa throws.
-    return this.level === 'gentle' && this.settings.pair && !this.party && !this.challenge && !isGift(this.night.id);
+    return this.settings.pair && this.isGentleAtHome;
+  }
+
+  /** One button: Santa steers, and the player only throws. */
+  private get single(): boolean {
+    return this.settings.single && this.isGentleAtHome;
+  }
+
+  private get isGentleAtHome(): boolean {
+    return this.level === 'gentle' && !this.party && !this.challenge && !isGift(this.night.id);
   }
 
   /** The daring kind of Endless Night. */
@@ -472,13 +482,15 @@ export class Game {
   }
 
   private act(action: Action, id?: string): void {
-    if (action === 'music' || action === 'effects' || action === 'level' || action === 'pair') {
+    if (action === 'music' || action === 'effects' || action === 'level' || action === 'pair' || action === 'single') {
       const { settings } = this.saved;
       // Whoever chooses here chooses for good. Another level is no word about the two on one sleigh of this visit.
-      if (action === 'pair' || (action === 'level' && id === 'gentle')) Object.assign(settings, this.visit);
-      if (action === 'level' || action === 'pair') this.visit = {};
+      if (action === 'pair' || action === 'single' || (action === 'level' && id === 'gentle')) Object.assign(settings, this.visit);
+      if (action === 'level' || action === 'pair' || action === 'single') this.visit = {};
       if (action === 'level') settings.level = id as Level;
-      else if (action === 'pair') settings.pair = !settings.pair;
+      // Either two share the work, or Santa does a part of it.
+      else if (action === 'pair') Object.assign(settings, { pair: !settings.pair, single: false });
+      else if (action === 'single') Object.assign(settings, { single: !settings.single, pair: false });
       // One step quieter with every press, and from silence back to loud.
       else settings[action] = ((settings[action] + 3) % 4) as Volume;
       this.sound.set(settings.music, settings.effects);
@@ -532,12 +544,12 @@ export class Game {
     if (this.still) this.log();
     if (action === 'dare') this.visit = { level: 'daring' };
     if (action === 'usual' && this.settings.level === 'daring') this.visit = { level: 'classic' };
-    if (action === 'two') this.visit = { level: 'gentle', pair: true };
+    if (action === 'two') this.visit = { level: 'gentle', pair: true, single: false };
     // The present stays the same, only Santa helps with it.
     if (action === 'gentle' && this.gift) this.gift = { ...this.gift, gentle: true };
     else if (action === 'gentle' || action === 'child') {
       this.visit = {};
-      Object.assign(this.saved.settings, { level: 'gentle', pair: false });
+      Object.assign(this.saved.settings, { level: 'gentle', pair: false, single: false });
       save(this.saved);
     }
     if (action === 'retry' && this.duel) return this.race(this.duel.night, this.duel.racers);
@@ -853,7 +865,7 @@ export class Game {
     } else if (state === 'paused' && this.duel) {
       const { racers } = this.duel;
       menus.pause(this.night, this.saved.settings, [], undefined, racers.map(({ name, gentle }, i) => `${escape(name)}: ${howTo(this.duelInput.hands[i]!, i as 0 | 1, gentle)}`).join('<br />'));
-    } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name, this.pair ? ROLES[this.input.device] : undefined);
+    } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name, this.pair ? ROLES[this.input.device] : this.single ? `Santa steers. ${PRESS[this.input.device]} to throw` : undefined);
     else if (state === 'camera') menus.camera(sendsPictures(), this.input.device);
     else if (state === 'result') this.finish();
     else menus.hide();
@@ -922,9 +934,9 @@ export class Game {
         progress: wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.row.best, perfects: flight.perfects, lost: flight.phase === 'lost',
-      advice: race ? null : result.rating < 3 ? adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow)
-        : flight.rules.autoThrow ? null : richerWith(flight.mishaps, flight.rules.calm ? 0 : flight.course.content.dares.length - flight.dares, flight.perfects, flight.delivered),
-      newBest, news, behind, distance, record: this.record, race, sender: this.sender, level: this.level, pair: this.pair, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      advice: race ? null : result.rating < 3 ? flight.rules.steered ? 'A present lands best when the ring is green.' : adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow)
+        : flight.rules.autoThrow || flight.rules.steered ? null : richerWith(flight.mishaps, flight.rules.calm ? 0 : flight.course.content.dares.length - flight.dares, flight.perfects, flight.delivered),
+      newBest, news, behind, distance, record: this.record, race, sender: this.sender, level: this.level, pair: this.pair, single: this.single, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       before: { rating: before[night.id]?.rating ?? 0, score: (this.level === 'daring' ? before[night.id]?.daring : before[night.id]?.score) ?? 0 },
       // After the last night nothing else says where to go.
       near: missing ? { id: near, name: NIGHTS.find(({ id }) => id === near)!.name, missing } : null,
@@ -1090,7 +1102,7 @@ export class Game {
     }
     if (this.state === 'flying' && this.duel) return this.stepDuel(this.duel, dt);
     if (this.state === 'flying') {
-      const controls: Controls = this.auto ? autopilot(flight) : this.input.read();
+      const controls: Controls = this.auto ? autopilot(flight) : flight.rules.steered ? steered(flight, this.input.read().throwing) : this.input.read();
       flight.step(controls, dt);
       this.trace.follow(flight);
       if (flight.events.length) this.grantWishes();

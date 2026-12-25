@@ -37,6 +37,50 @@ beforeEach(() => {
   activePad();
 });
 
+describe('one button', () => {
+  it('any key throws at once, but only once while it is held', () => {
+    const { input, key, onPause } = setup();
+    input.begin(false, true);
+    for (const code of ['KeyG', 'ArrowLeft', 'KeyP', 'Digit4', 'Space']) {
+      key('down', code);
+      key('down', code, { repeat: true });
+      expect(input.read(), code).toMatchObject({ throwing: true });
+      expect(input.read().throwing).toBe(false);
+    }
+    expect(onPause).not.toHaveBeenCalled();
+    // These have another meaning, and the browser keeps its own.
+    for (const [code, more] of [['Tab'], ['F5'], ['ShiftLeft'], ['KeyR', { metaKey: true }]] as [string, object?][]) {
+      key('down', code, more);
+      expect(input.read().throwing, code).toBe(false);
+    }
+    key('down', 'Escape');
+    expect(onPause).toHaveBeenCalledTimes(1);
+  });
+
+  it('a finger throws when it comes down, however long it stays', () => {
+    const { input, finger } = setup();
+    input.begin(false, true);
+    finger('down', 1, 100, 0);
+    expect(input.read().throwing).toBe(true);
+    finger('down', 2, 300, 50);
+    expect(input.read().throwing).toBe(true);
+    finger('up', 1, 100, 900);
+    finger('up', 2, 300, 910);
+    expect(input.read().throwing).toBe(false);
+  });
+
+  it('so does every button of a gamepad, but not the one that stops', () => {
+    const { input } = setup();
+    input.begin(false, true);
+    for (const [button, throws] of [[3, true], [5, true], [13, true], [9, false]] as const) {
+      plugIn(pad());
+      input.read();
+      plugIn(pad({ button }));
+      expect(input.read().throwing, String(button)).toBe(throws);
+    }
+  });
+});
+
 describe('two on one sleigh', () => {
   it('with the mouse and Space: each hand has one task', () => {
     const { input, key, mouse } = setup();

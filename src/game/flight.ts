@@ -580,6 +580,7 @@ export class Flight {
         else if (present.wagon) this.loadExpress(present);
         else if (present.target && present.helping > 1) this.serve(present.target, present.helping);
         else if (present.target) this.deliver(present.target, present.perfect);
+        else if (this.rules.steered) this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s, fault: null, free: true });
         else {
           this.row.miss();
           if (present.fault) this.mishaps.faults[present.fault] = (this.mishaps.faults[present.fault] ?? 0) + 1;
@@ -593,8 +594,8 @@ export class Flight {
     const giant = this.giant!;
     if (giant.warm) return;
     if (!giant.reached(x)) {
-      this.row.miss();
-      this.events.push({ type: 'wasted', x, y, s, fault: null });
+      if (!this.rules.steered) this.row.miss();
+      this.events.push({ type: 'wasted', x, y, s, fault: null, free: this.rules.steered });
       return;
     }
     this.row.deliver();

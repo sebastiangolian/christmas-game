@@ -267,7 +267,7 @@ export class Hud {
     this.set('hint', this.hints.text(flight, device, dt));
     this.element.classList.toggle('shows-hand', this.hints.showsHand(flight, device));
     this.element.dataset.device = device;
-    this.element.classList.toggle('is-gentle', flight.rules.autoThrow);
+    this.element.classList.toggle('is-gentle', flight.rules.autoThrow || flight.rules.steered === true);
     if (this.words.length) this.spoken.textContent = `${this.words.splice(0).join('. ')}.`;
   }
 
@@ -399,6 +399,7 @@ export class Hud {
     } else if (event.type === 'close') {
       this.tellInTheMiddle(`Close! +${event.points}`, 1, 'good');
     } else if (event.type === 'wasted') {
+      if (event.free) return;
       this.lowered = null;
       const at = project(event.x, 1.5, event.s + 6);
       // Beside the sleigh: the next throw is aimed right in front of it.

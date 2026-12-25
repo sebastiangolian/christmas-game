@@ -14,7 +14,7 @@ it('remembers settings', () => {
   saved.settings.picture = 'low';
   saved.settings.pair = true;
   save(saved, storage);
-  expect(load(storage).settings).toEqual({ music: 1, effects: 3, picture: 'low', level: 'classic', pair: true });
+  expect(load(storage).settings).toEqual({ music: 1, effects: 3, picture: 'low', level: 'classic', pair: true, single: false });
 });
 
 it('keeps a gentle flight that was switched on before there were three levels', () => {

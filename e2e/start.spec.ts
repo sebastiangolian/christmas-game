@@ -2021,3 +2021,44 @@ test('a race waits when the gamepad of one of the two goes away', async ({ page 
   });
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
 });
+
+test('with one button Santa steers, and any key throws', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"settings":{"level":"gentle","pair":true}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  const [one, two] = [page.getByRole('button', { name: 'One button' }), page.getByRole('button', { name: 'Two on one sleigh' })];
+  await one.click();
+  // Santa does a part of it, or a friend does.
+  await expect(one).toHaveAttribute('aria-pressed', 'true');
+  await expect(two).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Five hearts. Santa steers, and any key or tap throws.')).toBeVisible();
+  await page.getByRole('button', { name: 'Classic' }).click();
+  await expect(one).toBeHidden();
+  await page.getByRole('button', { name: 'Gentle' }).click();
+  await page.evaluate(() => window.sleigh.start('hollow'));
+  await expect(page.locator('.hint')).toContainText('Santa steers. Press any key or click to throw a present');
+  // Moments of the game, however slow the machine draws them.
+  await page.evaluate(() => {
+    for (let i = 0; i < 1200 && !window.sleigh.flight.aim.target; i++) window.sleigh.skip(1 / 60);
+  });
+  await expect(page.locator('.hint')).toContainText('Now!');
+  await page.keyboard.press('KeyG');
+  await page.waitForFunction(() => window.sleigh.flight.presents.length || window.sleigh.flight.delivered);
+  expect(await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    for (let i = 0; i < 240 && (flight.presents.length || flight.aim.target); i++) window.sleigh.skip(1 / 60);
+    return flight.delivered;
+  })).toBe(1);
+  // A letter that stops other flights is a key like all others here, and a present in the snow is no mistake.
+  await page.keyboard.press('KeyP');
+  await page.waitForFunction(() => window.sleigh.flight.presents.length === 1);
+  await page.evaluate(() => {
+    for (let i = 0; i < 240 && window.sleigh.flight.presents.length; i++) window.sleigh.skip(1 / 60);
+  });
+  await expect(page.locator('.float-bad')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toContainText('Santa steers. Press any key to throw.');
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(one).toHaveAttribute('aria-pressed', 'true');
+});
