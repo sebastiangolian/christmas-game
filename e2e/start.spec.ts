@@ -484,3 +484,43 @@ test('a challenge over a locked night is only for fun', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'You beat your friend!' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('starlight-sleigh'))).toBeNull();
 });
+
+test('a family plays together on one computer', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Ola');
+  await page.getByRole('textbox', { name: 'Name of player 2' }).fill('Tata');
+  await page.getByRole('switch', { name: 'Gentle flight for player 1' }).click();
+  await page.getByRole('button', { name: 'Add a player' }).click();
+  await expect(page.getByRole('textbox', { name: 'Name of player 3' })).toBeFocused();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const fly = (auto: boolean) =>
+    page.evaluate((on) => {
+      window.sleigh.auto = on;
+      for (let i = 0; i < 200 && window.sleigh.state !== 'turn'; i++) window.sleigh.skip(1);
+    }, auto);
+  await page.getByRole('button', { name: 'Ola is ready' }).click();
+  await expect(page.getByRole('img', { name: '5 of 5 hearts' })).toBeVisible();
+  await page.evaluate(() => window.sleigh.skip(8));
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Ola is flying.')).toBeVisible();
+  await page.getByRole('button', { name: 'Land here' }).click();
+  await page.getByRole('button', { name: 'Tata is ready' }).click();
+  await expect(page.getByRole('img', { name: '3 of 3 hearts' })).toBeVisible();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(20);
+  });
+  await expect(page.locator('.lead-by')).toContainText('Ola');
+  await fly(true);
+  await page.getByRole('button', { name: 'Player 3 is ready' }).click();
+  await fly(false);
+  await expect(page.getByRole('heading', { name: 'Tata wins!' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Standings' }).getByRole('listitem').first()).toContainText('Tata');
+  // An evening together changes nothing on the journey, but remembers the players.
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!));
+  expect(saved.nights).toEqual({});
+  expect(saved.players).toEqual([{ name: 'Ola', gentle: true }, { name: 'Tata', gentle: false }, { name: '', gentle: false }]);
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+});
