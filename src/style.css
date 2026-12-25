@@ -200,7 +200,7 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .no-graphics { min-height: 100dvh; align-content: center; padding: 2rem; }
 /* Only seen by those who wait: on a fast connection the game is quicker than the delay. */
 .loading { height: 100dvh; align-content: center; padding: 1rem; animation: arrive 0.5s 0.4s both; }
-.loading p { margin: 0; }
+.loading p { margin: 0; text-wrap: balance; }
 @keyframes arrive { from { opacity: 0; } }
 
 .panel { width: min(32rem, 100%); background: linear-gradient(rgb(28 44 98 / 0.94), rgb(13 22 58 / 0.96)); border: 1.5px solid var(--edge); border-radius: 1.6rem; padding: 1.7rem 1.8rem; text-align: center; box-shadow: 0 1.5rem 4rem rgb(3 6 24 / 0.6); }

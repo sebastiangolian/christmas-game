@@ -452,6 +452,24 @@ test('says its name while a slow connection brings the game', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Starlight Sleigh' })).toHaveCount(1);
 });
 
+test('says so when the game does not arrive, and tries again', async ({ page }) => {
+  await page.route(/assets\/.*\.js/, (route) => route.abort());
+  await page.goto('/?test&quality=minimal');
+  await expect(page.getByRole('status')).toHaveText('The game did not arrive. Is there a connection to the internet?');
+  await page.unroute(/assets\/.*\.js/);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+});
+
+test('tells an old browser that it is too old', async ({ page }) => {
+  // To an old browser the words of today make no sense.
+  await page.route(/assets\/.*\.js/, (route) => route.fulfill({ contentType: 'text/javascript', body: 'const game = one ??? two;' }));
+  await page.goto('/?test&quality=minimal');
+  await expect(page.getByRole('status')).toHaveText(/^This browser is too old for the game/);
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+});
+
 for (const [width, height] of [[1280, 720], [390, 844], [844, 390]] as const) {
   test(`a wish that comes true covers nothing at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
