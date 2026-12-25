@@ -145,6 +145,7 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .float-count { color: #fff3c4; font-family: var(--display); font-size: clamp(3rem, 9vw, 6rem); animation-duration: 1.2s; }
 .float-tick { color: #fff3c4; font-family: var(--display); font-size: 2.6rem; animation: wish 1.1s ease-out forwards; }
 .float-midnight { color: #fff3c4; font-family: var(--display); font-size: min(6rem, 8.6vw); animation-duration: 3s; }
+.float-fall { color: #ffb3a6; font-size: 1.15rem; animation: wish 1.8s ease-out forwards; }
 .float-bad { color: #e4ebff; font-size: 1.25rem; animation-duration: 1.4s; }
 @keyframes wish { 0% { opacity: 0; transform: scale(0.5); } 8% { opacity: 1; transform: scale(1.12); } 14% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes float {

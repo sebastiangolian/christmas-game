@@ -110,6 +110,7 @@ const OVER = 19.4;
 /** What stands in the middle of the way in every land: something that is seen from far away and does not come and go. */
 const BLOCKER: Partial<Record<Land, HazardKind>> = { harbour: 'balloon', peaks: 'cloud', blizzard: 'pine', candy: 'lollipop', clouds: 'balloon', pole: 'pine', newyear: 'balloon' };
 const FIRST_BLOCKER = 480;
+const FIRST_TRAIL = 1280;
 const BLOCKER_ROOM = 34;
 const BLOCKERS_APART = 200;
 /** Metres from its middle to the good line. */
@@ -564,8 +565,8 @@ export class Course {
 
   /** A second line of stars for whoever is not afraid. The good line stays as it is. */
   private addDare(chunk: Chunk, start: number, end: number): void {
-    // Nobody has to choose on the very first night.
-    if (this.night.id === NIGHTS[0].id) return;
+    // On the very first night nobody has to choose before they know how to fly.
+    if (this.night.id === NIGHTS[0].id && start < FIRST_TRAIL) return;
     const half = (DARE.count - 1) / 2;
     // Also those right behind the last star.
     let dangers: Hazard[] | null = null;

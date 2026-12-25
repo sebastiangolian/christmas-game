@@ -1460,8 +1460,8 @@ test('three opponents wait on a night that has a star, one after another', async
   await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9000}}}'));
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Start flying' }).click();
-  await page.getByRole('button', { name: /Snowy Hollow.*To beat: Elf Pim, 15,370/ }).click();
-  await expect(page.locator('.hint')).toHaveText('The pale sleigh is Elf Pim. Can you beat 15,370 points?');
+  await page.getByRole('button', { name: /Snowy Hollow.*To beat: Elf Pim, 15,400/ }).click();
+  await expect(page.locator('.hint')).toHaveText('The pale sleigh is Elf Pim. Can you beat 15,400 points?');
   await page.evaluate(() => {
     window.sleigh.auto = true;
     window.sleigh.skip(12);
@@ -1498,4 +1498,25 @@ test('the letters leave the way free in a wide window, and the pale sleigh is ex
   await expect(page.locator('.post')).toContainText('It flies beside you as a pale sleigh');
   await page.evaluate(() => window.sleigh.start('hollow'));
   await expect(page.locator('.post')).toBeEmpty();
+});
+
+test('says what a hit and a missed chimney have cost', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    const { flight } = window.sleigh;
+    while (flight.multiplier < 4) window.sleigh.skip(0.2);
+    window.sleigh.auto = false;
+    while (flight.multiplier === 4) window.sleigh.skip(1 / 30);
+  });
+  await expect(page.locator('.float-fall')).toHaveText('Missed one: x3');
+  await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    document.querySelectorAll('.float').forEach((item) => item.remove());
+    flight.events.push({ type: 'multiplier', value: 1, up: false }, { type: 'hit', hearts: 2, x: 0, y: 14, s: flight.s });
+    window.sleigh.skip(1 / 60);
+  });
+  await expect(page.locator('.float-fall')).toHaveText('x3 lost');
 });
