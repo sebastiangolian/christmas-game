@@ -55,6 +55,8 @@ it('sends the same endless course, and the metres', () => {
 it('still leads to the houses of the day when a link was sent', () => {
   for (const night of NIGHTS.filter(({ edition }) => edition)) {
     const [before, now] = [nightOf(night.id)!, nightOf(courseId(night))!];
+    // Every edition in between is still there.
+    for (let edition = 2; edition < night.edition!; edition++) expect(nightOf(`${night.id}-${edition}`), `${night.id}-${edition}`).toMatchObject({ edition, id: night.id, seed: night.seed });
     expect(now).toBe(night);
     expect(before.rhythm).toBeUndefined();
     expect(before.seed).toBe(night.seed);

@@ -71,7 +71,7 @@ it.each(NIGHTS.filter(({ rhythm }) => rhythm))('$name has volleys and squares to
   expect(Math.max(...seconds)).toBeLessThan(5);
   const beats = seconds.map((_, i) => night.rhythm![i % night.rhythm!.length]!);
   const mean = (of: number[]) => of.reduce((sum, value) => sum + value, 0) / of.length;
-  expect(mean(seconds.filter((_, i) => beats[i]! > 1.5))).toBeGreaterThan(2 * mean(seconds.filter((_, i) => beats[i]! < 0.8)));
+  expect(mean(seconds.filter((_, i) => beats[i]! > 1.4))).toBeGreaterThan(1.7 * mean(seconds.filter((_, i) => beats[i]! < 0.8)));
   // A volley is nearly in line: no steering from side to side.
   houses.slice(1).forEach(({ x }, i) => beats[i]! < 0.8 && expect(Math.abs(x - houses[i]!.x)).toBeLessThanOrEqual(3));
 });

@@ -403,8 +403,6 @@ export class Course {
       if (!DARING.has(hazard.kind) || hazard.s - reach < start || hazard.s + reach > end) continue;
       // Behind the last chimney the star of the tree waits.
       if (hazard.s + reach > this.openFrom - OUTRO) continue;
-      // Where a present has to be thrown there is enough to do.
-      if (this.targetsUpTo(end + 100).some(({ target }) => Math.abs(target!.s - throwLead(this.night, target!.s) - hazard.s) < reach - 1)) continue;
       const line = this.guide(hazard.s);
       const side = line.x < hazard.x ? -1 : 1;
       // As close as nobody can be hit who flies through the middle of the stars, however the danger sways.
@@ -412,6 +410,12 @@ export class Course {
       while (Math.abs(x) <= HALF_WIDTH && swayRoom(hazard, x, line.y, hazard.s) < DARE.room) x += side * 0.2;
       const detour = Math.abs(x - line.x);
       if (Math.abs(x) > HALF_WIDTH - 0.5 || detour < 1.6 || detour > 6) continue;
+      // It costs courage, not a chimney: none is due on the other side of the way meanwhile, and no golden one shortly before or after.
+      const isDue = this.targetsUpTo(end + 100).some(({ target }) => {
+        const { x: aside, s, gold } = target!;
+        return Math.abs(s - throwLead(this.night, s) - hazard.s) < reach + (gold ? 14 : 5) && Math.abs(aside - x) > 3;
+      });
+      if (isDue) continue;
       const stars = Array.from({ length: DARE.count }, (_, i): Star => {
         const s = hazard.s + (i - half) * DARE.apart;
         const good = this.guide(s);

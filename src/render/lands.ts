@@ -146,7 +146,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 0.6, fall: 1.5, side: 0.6, sugar: 1 },
     storm: 0,
     lamps: '#ff9ac0',
-    beam: '#5a9dff',
+    beam: '#7b3cff',
     props: { cottonTree: 17, lollipop: 7, gumdrop: 6, donut: 2.4, iceCream: 1.5, cookie: 2, gingerMan: 2.6, candyCane: 7, lamp: 4, gifts: 0.6, carousel: 0.2 },
   },
   clouds: {
@@ -162,7 +162,7 @@ export const LANDS: Record<Land, LandLook> = {
     snowfall: { amount: 0.3, fall: 1.2, side: 1.2, sugar: 0 },
     storm: 0,
     lamps: '#ffc46b',
-    beam: '#4a6bff',
+    beam: '#7b3cff',
     props: { cloudPuff: 15, isle: 4, castle: 0.6, rainbow: 0.55, airship: 0.7 },
   },
   pole: {

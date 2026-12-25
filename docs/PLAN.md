@@ -57,14 +57,14 @@ they will do before they do it. Later nights place them closer to the good line.
 Nights 7 to 9 are the way home after the storm. They look warm and bright, because six nights in a row were blue.
 Night 10 is an encore, a week later.
 
-Chimneys in Candy Canyon, at the North Pole and on New Year's Eve come in a rhythm of their own: volleys of three, a
-gallop, volleys of four, nearly in line, and then two to five seconds to breathe. Today's flight (from 27 December 2026)
+Chimneys in Candy Canyon, at the North Pole and on New Year's Eve come in a rhythm of their own: volleys of three
+and five, a gallop, volleys of four, nearly in line, and then two to five seconds to breathe. Today's flight (from 27 December 2026)
 and evenings together draw one of them. Pines, peaks, the blizzard, daring flights and snowball fights stay even: there a
 sleigh that flies straight on cannot get out of the way. A course that changes gets a new `edition`, so old links still
 lead to the old houses.
 
 From night 2 on, trails of five blue stars pass a cloud, a balloon, a tree, a tower, a lollipop, a toy, a geyser or a
-thundercloud at arm's length, away from the good line and from chimneys that wait. A whole trail raises the multiplier by
+thundercloud at arm's length, away from the good line. None costs a chimney on the other side of the way, least of all a golden one. A whole trail raises the multiplier by
 one step and pays 250 points times the multiplier. However the danger sways, nobody is hit who flies through the middle of
 the stars. A pilot who takes all of them gets up to a quarter more points and misses a few presents. There are none on
 gentle flights and with the last heart.
