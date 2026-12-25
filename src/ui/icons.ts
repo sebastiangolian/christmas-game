@@ -26,6 +26,7 @@ export const icons = {
   right: svg('<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m15 5 5 4.500L15 14m4.500-4.500H10a5 5 0 0 0 0 10h3"/>'),
   plus: svg('<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M12 5v14M5 12h14"/>'),
   minus: svg('<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M5 12h14"/>'),
+  screen: svg('<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
   picture: svg('<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M3 5h18v14H3z"/><path fill="currentColor" d="m5 17 5-6 3.5 4 2.5-2.5L19 17z"/><circle cx="15.5" cy="9" r="1.6" fill="currentColor"/>'),
   magnet: svg('<path fill="none" stroke="#ff5a6e" stroke-width="4.5" d="M6 4v8a6 6 0 0 0 12 0V4"/><path fill="#fff" d="M3.7 2h4.6v4H3.7zm12 0h4.6v4h-4.6z"/>'),
   comet: svg('<circle cx="16" cy="8" r="4.5" fill="#fff3b0"/><path fill="none" stroke="#ffb13c" stroke-width="2.2" stroke-linecap="round" d="M11 9 3 17m9-5-6 9m9-8-2 8"/>'),

@@ -24,6 +24,8 @@ ring and drop every present down its chimney before dawn.
 | Phone | Drag anywhere | Tap, or the button | The button at the top |
 | Gamepad | Left stick or D-pad | A | Start |
 
+F, or the button on the title and in the pause, gives the game the whole screen.
+
 - The ring shows where a present thrown now would land. Over a marked chimney it closes and turns green.
 - Deliveries in a row raise the multiplier, up to x5. A miss or a hit resets it.
 - At the right edge of the valley the ring jumps to the open cars of the Christmas express. A full train is worth a lot.
