@@ -1,3 +1,4 @@
+import { NAME_LENGTH } from './game/challenge';
 import type { DailyRecord } from './game/daily';
 import { Trace } from './game/trace';
 import type { NightRecord, Progress } from './progress';
@@ -73,7 +74,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     if (typeof data?.distance === 'number' && data.distance > 0) saved.distance = Math.floor(data.distance);
     saved.daily = readDaily(data?.daily);
     for (const [id, trace] of Object.entries(data?.traces ?? {})) if (Trace.read(trace)) saved.traces[id] = trace as string;
-    if (typeof data?.signature === 'string') saved.signature = data.signature.slice(0, 28);
+    if (typeof data?.signature === 'string') saved.signature = data.signature.slice(0, NAME_LENGTH);
     for (const [id, night] of Object.entries(data?.nights ?? {})) {
       const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
       const score = typeof night?.score === 'number' && night.score > 0 ? Math.floor(night.score) : 0;

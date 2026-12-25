@@ -5,6 +5,7 @@ import { MARK, type Rival } from '../game/trace';
 import type { Device } from '../input';
 import type { Wish } from '../game/wishes';
 import { icons } from './icons';
+import { escape } from './text';
 
 const HINTS: Record<Device, { steer: string; throw: string }> = {
   keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present' },
@@ -162,7 +163,7 @@ export class Hud {
     const lead = flight.score - rival.trace.scoreAt(flight.s);
     if (!flight.score && !lead) return;
     const [tone, words] = lead > 0 ? ['ahead', `▲ ${number.format(lead)} ahead of`] : lead < 0 ? ['behind', `▼ ${number.format(-lead)} behind`] : ['even', 'Level with'];
-    this.set('lead', `<span class="is-${tone}">${words} ${rival.name}</span>`);
+    this.set('lead', `<span class="is-${tone}">${words} ${escape(rival.name)}</span>`);
   }
 
   react(event: FlightEvent, project: (x: number, y: number, s: number) => { x: number; y: number } | null): void {

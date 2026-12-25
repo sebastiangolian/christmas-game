@@ -1,0 +1,61 @@
+import { dailyFlight } from './daily';
+import { NIGHTS, type Night } from './nights';
+import { teamById, type Team } from './teams';
+import { Trace } from './trace';
+
+/** Longest name on a postcard or in a challenge. */
+export const NAME_LENGTH = 28;
+
+/** A flight that somebody has sent to a friend. The link holds all of it, so no server has to know about it. */
+export interface Challenge {
+  /** Id of the night, or the day of a daily flight. */
+  course: string;
+  /** Both fly by the same rules. */
+  gentle: boolean;
+  team: Team;
+  /** Empty when the friend has not signed. */
+  name: string;
+  trace: Trace;
+}
+
+const VERSION = '1';
+const KEY = 'race=';
+
+const isDay = (text: string): boolean => {
+  const time = /^\d{4}-\d\d-\d\d$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : NaN;
+  // Some browsers read the 31st of February as a day in March.
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(text);
+};
+
+/** The night of a course, or nothing when there is no such course. */
+export const nightOf = (course: string): Night | null => (isDay(course) ? dailyFlight(course).night : (NIGHTS.find(({ id }) => id === course) ?? null));
+
+/** The part of the address behind the `#`. Browsers do not send it to the server. */
+export const writeChallenge = ({ course, gentle, team, name, trace }: Challenge): string =>
+  // The last word is there because messengers leave a full stop at the end out of a link.
+  KEY + [VERSION, course, gentle ? 1 : 0, team.id, trace.toString(), encodeURIComponent(tidy(name)).replace(/\./g, '%2E'), 'go'].join('.');
+
+/** Names come from strangers: one line, without invisible signs, and short. */
+const tidy = (name: string): string => [...name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('');
+
+export const readChallenge = (hash: string): Challenge | null => {
+  const text = hash.replace(/^#/, '');
+  if (!text.startsWith(KEY)) return null;
+  const [version, course = '', gentle, team = '', marks, name = ''] = text.slice(KEY.length).split('.');
+  const trace = Trace.read(marks);
+  if (version !== VERSION || !trace || !trace.total || !nightOf(course)) return null;
+  try {
+    return { course, gentle: gentle === '1', team: teamById(team), name: tidy(decodeURIComponent(name)), trace };
+  } catch {
+    return null; // Half of a letter at the end of a link that was cut off.
+  }
+};
+
+const number = new Intl.NumberFormat('en-US');
+
+/** Who won, in the words of the player who has just landed. */
+export const verdict = (score: number, name: string, theirs: number): { headline: string; message: string; won: boolean } => ({
+  headline: score > theirs ? `You beat ${name}!` : score === theirs ? 'A draw!' : `${name[0]!.toUpperCase()}${name.slice(1)} stays ahead`,
+  message: score === theirs ? `Both of you have ${number.format(score)} points.` : `${number.format(score)} points against ${number.format(theirs)}.`,
+  won: score > theirs,
+});

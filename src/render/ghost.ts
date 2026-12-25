@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, damp, smoothstep } from '../core/math';
 import { SLEIGHS } from '../game/sleighs';
-import { TEAMS } from '../game/teams';
+import type { Team } from '../game/teams';
 import type { Flight } from '../game/flight';
 import type { Trace } from '../game/trace';
 import { shared, BEND_GLSL } from './materials';
@@ -30,9 +30,9 @@ export class Ghost {
   private lean = 0;
   private lastX: number | null = null;
 
-  constructor(private readonly trace: Trace) {
+  constructor(private readonly trace: Trace, team: Team) {
     const { body, santa } = buildSleigh(SLEIGHS[0]);
-    const { animal, leader, leg } = buildTeam(TEAMS[0].id);
+    const { animal, leader, leg } = buildTeam(team.id);
     const parts = [body.clone(), santa.clone().translate(0, 0, 0.12)];
     PLACES.forEach(([x, z], i) => {
       const place = (geometry: THREE.BufferGeometry, at: readonly [number, number, number], swing = 0) =>

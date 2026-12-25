@@ -1,6 +1,7 @@
 import { clamp } from '../core/math';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from './course';
 import type { Flight } from './flight';
+import type { Team } from './teams';
 
 /** Metres between two marks. */
 export const MARK = 20;
@@ -91,4 +92,6 @@ export interface Rival {
   /** As it stands behind a number: "350 ahead of ...". */
   name: string;
   trace: Trace;
+  /** The animals that pull the other sleigh. */
+  team: Team;
 }

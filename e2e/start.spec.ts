@@ -279,7 +279,7 @@ test('a postcard can be signed and saved', async ({ page }) => {
     window.sleigh.auto = true;
     window.sleigh.skip(120);
   });
-  await page.getByRole('button', { name: 'Postcard' }).click();
+  await page.getByRole('button', { name: 'Send to a friend' }).click();
   const picture = page.getByRole('img', { name: /Your postcard/ });
   const before = await picture.getAttribute('src');
   // P pauses a flight and Space throws, but not here.
@@ -287,7 +287,7 @@ test('a postcard can be signed and saved', async ({ page }) => {
   await expect(page.getByLabel('From')).toHaveValue('Pip P. Pepper');
   expect(await picture.getAttribute('src')).not.toBe(before);
   await page.getByRole('button', { name: 'Another greeting' }).click();
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save the picture' }).click()]);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save the postcard' }).click()]);
   expect(file.suggestedFilename()).toBe('starlight-sleigh-hollow.jpg');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Next night' })).toBeVisible();
@@ -442,4 +442,45 @@ test('the second flight over a night is a race against the best one', async ({ p
   });
   await fly();
   await expect(page.locator('.lead-by')).toContainText('your best');
+});
+
+test('a flight can be sent as a challenge, and the friend races it', async ({ page, browser }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await page.getByRole('button', { name: 'Send to a friend' }).click();
+  await page.getByRole('textbox', { name: 'From' }).fill('Maja <3');
+  await page.getByRole('button', { name: 'Send a challenge' }).click();
+  const link = await page.getByRole('textbox', { name: 'Link to the challenge' }).inputValue();
+  expect(link).toContain('#race=1.hollow.');
+
+  const friend = await (await browser.newContext()).newPage();
+  await friend.goto(link.replace('/#', '/?test&quality=minimal#'));
+  await expect(friend.getByRole('dialog', { name: 'Maja <3 challenges you!' })).toBeVisible();
+  await friend.getByRole('button', { name: 'Take off' }).click();
+  await friend.evaluate(() => window.sleigh.skip(20));
+  await expect(friend.locator('.lead-by')).toContainText('behind Maja <3');
+  await friend.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(friend.getByRole('heading', { name: 'Maja <3 stays ahead' })).toBeVisible();
+  await expect(friend.getByRole('button', { name: 'Fly again' })).toBeFocused();
+  await friend.getByRole('button', { name: 'Journey' }).click();
+  expect(friend.url()).not.toContain('#');
+});
+
+test('a challenge over a locked night is only for fun', async ({ page }) => {
+  await page.goto('/?test&quality=minimal#race=1.city.0.bears.AAAABBBB..go');
+  await expect(page.getByRole('dialog', { name: 'A friend challenges you!' })).toBeVisible();
+  await page.getByRole('button', { name: 'Take off' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(page.getByRole('heading', { name: 'You beat your friend!' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('starlight-sleigh'))).toBeNull();
 });
