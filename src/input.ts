@@ -1,7 +1,7 @@
 import { clamp } from './core/math';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from './game/course';
 import type { Controls } from './game/flight';
-import { activePad } from './pads';
+import { allPads, heldPads } from './pads';
 
 const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'throw'> = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -10,6 +10,9 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'throw'> = {
 
 const TAP_TIME = 220;
 const TAP_MOVE = 14;
+
+/** A, B, X or the right trigger. */
+const isThrowing = ({ buttons }: Gamepad): boolean => [0, 1, 2, 7].some((index) => buttons[index]?.pressed);
 
 export type Device = 'keys' | 'mouse' | 'touch' | 'pad';
 
@@ -21,7 +24,8 @@ export class Input {
   private wantsThrow = false;
   private goal: { x: number; y: number } | null = null;
   private drag: { id: number; x: number; y: number; from: { x: number; y: number }; at: number; moved: number } | null = null;
-  private padThrow = false;
+  /** Gamepads whose throwing button is down since the last look. */
+  private readonly padsThrowing = new Set<number>();
 
   constructor(
     private readonly surface: HTMLElement,
@@ -46,7 +50,7 @@ export class Input {
     this.drag = null;
     this.wantsThrow = false;
     // The press that started the flight is not a throw.
-    this.padThrow = true;
+    for (const [i, pad] of allPads()) if (isThrowing(pad)) this.padsThrowing.add(i);
   }
 
   throwNow(): void {
@@ -154,15 +158,22 @@ export class Input {
   };
 
   private readPad(): { x: number; y: number; throwing: boolean } {
-    const pad = activePad();
-    if (!pad) return { x: 0, y: 0, throwing: false };
-    const stick = (value = 0): number => (Math.abs(value) < 0.18 ? 0 : value);
-    const pressed = (index: number): boolean => pad.buttons[index]?.pressed ?? false;
-    const x = stick(pad.axes[0]) + Number(pressed(15)) - Number(pressed(14));
-    const y = -stick(pad.axes[1]) + Number(pressed(12)) - Number(pressed(13));
-    const down = pressed(0) || pressed(1) || pressed(2) || pressed(7);
-    const throwing = down && !this.padThrow;
-    this.padThrow = down;
+    let throwing = false;
+    // Before the others: this press may be the first that tells of a second player.
+    for (const [i, pad] of allPads()) {
+      const down = isThrowing(pad);
+      if (down && !this.padsThrowing.has(i)) throwing = true;
+      if (down) this.padsThrowing.add(i);
+      else this.padsThrowing.delete(i);
+    }
+    let x = 0;
+    let y = 0;
+    for (const { axes, buttons } of heldPads()) {
+      const stick = (value = 0): number => (Math.abs(value) < 0.18 ? 0 : value);
+      const pressed = (index: number): number => Number(buttons[index]?.pressed ?? false);
+      x += stick(axes[0]) + pressed(15) - pressed(14);
+      y += -stick(axes[1]) + pressed(12) - pressed(13);
+    }
     if (x || y || throwing) this.device = 'pad';
     return { x, y, throwing };
   }

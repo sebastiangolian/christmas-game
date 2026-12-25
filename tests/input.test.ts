@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HALF_WIDTH } from '../src/game/course';
 import { Input } from '../src/input';
+import { PadMenu } from '../src/menuKeys';
 
 type Handler = (event: unknown) => void;
 
@@ -92,5 +93,31 @@ describe('gamepads', () => {
     expect(input.read().x).toBe(0.5);
     plugIn(pad({ axes: [-1, 0] }));
     expect(input.read().x).toBe(-1);
+  });
+
+  it('lets one steer and another one throw', () => {
+    const { input } = setup();
+    plugIn(pad({ button: 1 }), pad());
+    input.read();
+    input.reset();
+    // Still down from the menu.
+    expect(input.read().throwing).toBe(false);
+    plugIn(pad({ axes: [-1, 0] }), pad({ button: 0 }));
+    expect(input.read()).toMatchObject({ x: -1, throwing: true });
+    expect(input.read()).toMatchObject({ x: -1, throwing: false });
+    // The first one throws too while the second one still presses.
+    plugIn(pad({ axes: [-1, 0], button: 0 }), pad({ button: 0 }));
+    expect(input.read().throwing).toBe(true);
+    plugIn(pad({ axes: [-1, 0] }), pad());
+    expect(input.read()).toMatchObject({ x: -1, throwing: false });
+  });
+
+  it('lets anybody pause while another one steers', () => {
+    plugIn(pad({ button: 14 }), pad());
+    const menu = new PadMenu();
+    menu.read();
+    plugIn(pad({ button: 14 }), pad({ button: 9 }));
+    expect(menu.read().start).toBe(true);
+    expect(menu.read().start).toBe(false);
   });
 });
