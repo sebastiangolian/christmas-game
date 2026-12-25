@@ -28,7 +28,7 @@ lights up depends on how many presents you delivered.
 | Combo | Every 3 deliveries or close calls raise the multiplier, up to x5. A miss ends the row and costs one step, a hit costs all of it. Chimneys that go by while the sleigh is beside the express cost nothing |
 | Hearts | Three. A hit costs one, then the sleigh blinks and is safe for a moment |
 | Comet | Fast, safe, and presents throw themselves |
-| Rating | 1, 2 or 3 stars for 50, 75 and 90 percent of the marked chimneys |
+| Rating | 1, 2 or 3 stars for 50, 75 and 90 percent of the marked chimneys. A gentle flight that reaches the tree with one present or more has earned the first |
 | Progress | One star opens the next night |
 
 Wreaths hang on the good line, one in every 160 metres. Points grow with every wreath in a row, and all
@@ -90,7 +90,8 @@ chase for points in between the chimneys. No star depends on it.
 | Endless Night | Survive as long as you can. Every land brings its own houses and obstacles, and every flight begins in another one |
 | Ghost | The best flight over every night flies along, with the lead in points at the same place |
 | Challenge | A link that holds a flight: place and points every 20 metres in about 500 letters behind the `#`. Same course, same rules, no server |
-| Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is |
+| Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is. Nothing ends an evening for good but "Finish": it waits on the title |
+| Two on one sleigh | One steers, the other throws. Whoever throws cannot take the steering away: beside the arrow keys the mouse only throws, beside a steering mouse only Space throws |
 | Workshop | Twelve sleighs for stars, one for wreaths, two for crowns |
 | Your tree | Every night with a star hangs a keepsake on the tree at the end of every flight, a crown puts it into a golden ring. The own tree stands in the workshop and gets its lights piece by piece |
 | Logbook | All presents ever delivered and the whole way flown, also with friends. A word at round numbers |
@@ -158,6 +159,7 @@ Each step was one pull request that left the game working.
 24. A second playtest, with a small child and over three weeks: any finger steers, a tap flies there, today's flight on the title, sleighs for the calendar
 25. Two on one sleigh, an ending, and one clear thing to do after it
 26. A reason to leave the good line: a miss forgives, close calls and the express pay, trails of blue stars dare, and the last present is for the star of the tree, and chimneys come in volleys
+27. Up and down: curtains of lanterns and banks of cloud. An evening that can always go on, a star for a small child who finds the way, larger words for whoever asks the browser for them
 
 ## Done means
 
