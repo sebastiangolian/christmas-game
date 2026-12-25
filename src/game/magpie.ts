@@ -44,20 +44,61 @@ const lose = (course: Course, from: number, visit: number, plan: number): Loot[]
   return loot;
 };
 
-/** Her first visit (0) or a later one. On a night that ends she comes only once, on some never. */
-export const theftFor = (course: Course, visit: number): Theft | null => {
-  const { magpieAt, length } = course.night;
-  if (magpieAt === undefined || (visit > 0 && Number.isFinite(length))) return null;
-  const from = magpieAt + visit * AGAIN;
-  // A few plans, and the one with the most presents: between towers there is not always room for all.
-  let loot: Loot[] = [];
-  for (let plan = 0; plan < (loot.length < FEWEST ? 40 : 8) && loot.length < LOOT; plan++) {
-    const next = lose(course, from, visit, plan);
-    if (next.length > loot.length) loot = next;
+/** Metres before a visit at which there is still plenty of time to plan it. */
+const EARLY = 700;
+
+/**
+ * Looks for good places for the presents of a visit. On an endless night this happens during the flight,
+ * a little in every step, because all of it at once would make the picture stop for a moment.
+ */
+export class TheftPlan {
+  private loot: Loot[] = [];
+  private tries = 0;
+  /** What was found; null when she never comes (again). */
+  theft: Theft | null = null;
+  done = false;
+
+  constructor(private readonly course: Course, private visit: number) {
+    this.begin(visit);
   }
-  // Hardly any room for her here: she stays away, on an endless night until the next time.
-  if (loot.length < FEWEST) return theftFor(course, visit + 1);
-  return { visit, from, to: from + LEAD + LOOT * APART, loot };
+
+  /** Planning may start when the sleigh is here. */
+  get from(): number {
+    return (this.course.night.magpieAt ?? Infinity) + this.visit * AGAIN - EARLY;
+  }
+
+  private begin(visit: number): void {
+    const { magpieAt, length } = this.course.night;
+    this.visit = visit;
+    this.loot = [];
+    this.tries = 0;
+    // On a night that ends she comes only once, on some never.
+    if (magpieAt === undefined || (visit > 0 && Number.isFinite(length))) this.done = true;
+  }
+
+  step(): void {
+    if (this.done) return;
+    const { course, visit } = this;
+    const from = course.night.magpieAt! + visit * AGAIN;
+    // A few plans, and the one with the most presents: between towers there is not always room for all.
+    if (this.loot.length < LOOT && this.tries < (this.loot.length < FEWEST ? 40 : 8)) {
+      const next = lose(course, from, visit, this.tries++);
+      if (next.length > this.loot.length) this.loot = next;
+    } else if (this.loot.length < FEWEST) {
+      // Hardly any room for her here: she stays away, on an endless night until the next time.
+      this.begin(visit + 1);
+    } else {
+      this.theft = { visit, from, to: from + LEAD + LOOT * APART, loot: this.loot };
+      this.done = true;
+    }
+  }
+}
+
+/** Her first visit (0) or a later one, planned at once. */
+export const theftFor = (course: Course, visit: number): Theft | null => {
+  const plan = new TheftPlan(course, visit);
+  while (!plan.done) plan.step();
+  return plan.theft;
 };
 
 /** So many metres between two presents are enough to look around first. */

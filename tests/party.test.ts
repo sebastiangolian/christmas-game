@@ -8,7 +8,7 @@ import { Trace } from '../src/game/trace';
 import { load, save } from '../src/store';
 import { fly } from './helpers';
 
-const points = (score: number) => new Trace([{ x: 0, y: 14, score }]);
+const points = (score: number) => new Trace([{ x: 0, y: 14, score: 0 }, { x: 0, y: 14, score }]);
 const players = ['Ola', 'Tomek', 'Zuza'].map((name) => ({ name, gentle: false }));
 
 it('gives everybody every course and counts the points', () => {
@@ -80,6 +80,8 @@ it('goes on after a break, and forgets an evening that makes no sense', () => {
   expect(again).toMatchObject({ turn: 2, round: 0 });
   expect(again.nights).toEqual(party.nights);
   expect(again.standings).toEqual(party.standings);
+  expect(again.leader!.player).toBe(1);
+  expect(again.leader!.trace.total).toBe(500);
   const good = party.toSaved();
   for (const bad of [null, 7, {}, { ...good, players: [] }, { ...good, courses: [['moon', 3]] }, { ...good, courses: [['city', 'x']] }, { ...good, points: ['a'] }, { ...good, points: Array(6).fill(1) }]) expect(Party.read(bad)).toBeNull();
 });
@@ -91,4 +93,13 @@ it('only those who have flown are on the podium of an evening that ends early', 
   party.stop();
   expect(party.over).toBe(true);
   expect(party.standings.map(({ player }) => player)).toEqual([0, 1]);
+});
+
+it('nobody wins an evening by having flown one course more', () => {
+  const party = new Party(players.slice(0, 2), partyNights(NIGHTS, 2, 5));
+  for (const score of [300, 500, 250]) party.land(points(score));
+  expect(party.standings[0]).toMatchObject({ player: 0, points: 550 });
+  party.stop();
+  expect(party.cut).toBe(true);
+  expect(party.standings).toEqual([{ player: 1, place: 1, points: 500 }, { player: 0, place: 2, points: 300 }]);
 });

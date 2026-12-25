@@ -160,8 +160,14 @@ export class Course {
   /** The line a careful pilot flies: over each chimney when it is time to throw. */
   guide(s: number): { x: number; y: number } {
     const houses = this.targetsUpTo(s + 200);
-    let index = houses.findIndex((house) => house.s - throwLead(this.night, house.s) > s);
-    if (index < 0) index = houses.length;
+    // The first one that is still ahead of a throw. An endless night has hundreds of houses, so no search from the start.
+    let index = 0;
+    for (let end = houses.length; index < end; ) {
+      const middle = (index + end) >> 1;
+      if (houses[middle]!.s > s) end = middle;
+      else index = middle + 1;
+    }
+    while (index < houses.length && houses[index]!.s - throwLead(this.night, houses[index]!.s) <= s) index++;
     const before = houses[index - 1]?.target;
     const after = houses[index]?.target;
     const from = before ? { x: before.x, s: before.s - throwLead(this.night, before.s) + 5 } : { x: 0, s: 0 };

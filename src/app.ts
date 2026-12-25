@@ -1,6 +1,6 @@
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
-import { isChallenge, nightOf, readChallenge, verdict, writeChallenge, type Challenge } from './game/challenge';
+import { isDamaged, nightOf, readChallenge, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { daringNight, ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
@@ -116,10 +116,12 @@ export class Game {
       this.sound.hold(document.hidden);
     });
     onSavedElsewhere((saved) => this.adopt(saved));
-    window.addEventListener('hashchange', () => this.receive());
+    window.addEventListener('hashchange', () => {
+      // Said on the title, at once when nothing else is going on.
+      if (!this.receive() && isDamaged(location.hash) && this.idle && this.state !== 'gather') this.enter('title');
+    });
     this.flight = this.demo();
     if (!this.receive()) this.enter('title');
-    if (!this.challenge && isChallenge(location.hash)) this.menus.notice('This challenge is damaged: a part of the link is missing. Ask your friend to send it again.');
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
@@ -130,6 +132,7 @@ export class Game {
     this.sound.set(saved.settings.music, saved.settings.effects);
     if (saved.settings.picture !== settings.picture) this.applyPicture();
     if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh), currentTeam(saved.nights, saved.team));
+    if (this.state === 'gather' && !saved.party) this.menus.forgetEvening();
     // Names that somebody is typing stay.
     if ((this.idle && this.state !== 'gather') || this.state === 'paused') this.enter(this.state);
   }
@@ -310,16 +313,20 @@ export class Game {
     const { saved } = this;
     if (again) {
       this.party = Party.read(saved.party);
+      // Finished in another tab in the meantime.
+      if (!this.party) return this.enter('gather');
       this.flight = this.demo();
       return this.enter('turn');
     }
+    // Once more: as many courses as before, also after a break.
+    const courses = this.state === 'gather' ? this.menus.evening.courses : this.party!.nights.length;
     saved.party = null;
     if (this.state === 'gather') {
       saved.players = this.menus.evening.players;
       save(saved);
     }
     const open = NIGHTS.filter((night) => isOpen(saved.nights, night));
-    this.party = new Party(saved.players.map(({ name, gentle }, i) => ({ name: name || `Player ${i + 1}`, gentle })), partyNights(open, this.menus.evening.courses, Date.now() % 1e6));
+    this.party = new Party(saved.players.map(({ name, gentle }, i) => ({ name: name || `Player ${i + 1}`, gentle })), partyNights(open, courses, Date.now() % 1e6));
     this.flight = this.demo();
     this.enter('turn');
   }
@@ -428,6 +435,10 @@ export class Game {
     document.body.dataset.state = state;
     if (state === 'title') {
       menus.title(this.saved.settings);
+      if (isDamaged(location.hash)) {
+        menus.notice('This challenge is damaged: a part of the link is missing. Ask your friend to send it again.');
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }
       this.sound.play(silentNight);
     } else if (state === 'challenge') {
       const { course, name, trace, level } = this.challenge!;

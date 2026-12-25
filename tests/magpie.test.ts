@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
 import { dailyFlight } from '../src/game/daily';
-import { Flight, type FlightEvent } from '../src/game/flight';
-import { AHEAD, FAR, isDropped, magpieAt, theftFor } from '../src/game/magpie';
+import { Flight, RULES, type FlightEvent } from '../src/game/flight';
+import { AHEAD, TheftPlan, FAR, isDropped, magpieAt, theftFor } from '../src/game/magpie';
 import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 
@@ -112,4 +112,22 @@ it.each([...visited, ENDLESS])('$name: turning straight to the next present neve
     expect(flight.caughtLoot.size, `seed ${course}`).toBe(theft!.loot.length);
   }
   expect(count / 40).toBeGreaterThan(4);
+});
+
+it('plans the next visit of an endless night during the flight, early and in small parts', () => {
+  const flight = new Flight(ENDLESS, 5, { ...RULES.classic, hearts: 1e6 });
+  const first = flight.theft!;
+  flight.s = first.to - 1;
+  while (flight.theft === first) flight.step(autopilot(flight));
+  expect(flight.theft).toBeNull();
+  const plan = new TheftPlan(flight.course, first.visit + 1);
+  flight.s = plan.from - 1;
+  let steps = 0;
+  while (!flight.theft) {
+    flight.step(autopilot(flight));
+    steps++;
+  }
+  expect(steps).toBeGreaterThan(2);
+  expect(flight.theft).toEqual(theftFor(new Course(ENDLESS, 5), first.visit + 1));
+  expect(flight.s).toBeLessThan(flight.theft.from - 400);
 });

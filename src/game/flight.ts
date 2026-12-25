@@ -4,7 +4,7 @@ import { Express, EXPRESS_X } from './express';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night } from './nights';
-import { CATCH_REACH, theftFor, type Loot, type Theft } from './magpie';
+import { CATCH_REACH, TheftPlan, theftFor, type Loot, type Theft } from './magpie';
 import { hasTrack } from './track';
 
 /** The longest step. Shorter ones give the same flight. */
@@ -192,6 +192,8 @@ export class Flight {
   events: FlightEvent[] = [];
 
   private chasing = false;
+  /** Her next visit on an endless night. */
+  private plan: TheftPlan | null = null;
   private reload = 0;
   private nextId = 1;
   private starStreak = 0;
@@ -573,7 +575,11 @@ export class Flight {
   }
 
   private chaseMagpie(): void {
-    const { theft, s } = this;
+    const { theft, s, plan } = this;
+    if (plan && s > plan.from) {
+      plan.step();
+      if (plan.done) [this.theft, this.plan] = [plan.theft, null];
+    }
     if (!theft || s < theft.from) return;
     if (!this.chasing) {
       this.chasing = true;
@@ -593,7 +599,8 @@ export class Flight {
     const points = count === theft.loot.length ? ALL_LOOT : 0;
     this.score += points;
     this.events.push({ type: 'magpie-gone', count, all: theft.loot.length, points });
-    this.theft = theftFor(this.course, theft.visit + 1);
+    this.theft = null;
+    this.plan = new TheftPlan(this.course, theft.visit + 1);
   }
 
   /** Returns true when cocoa gave a heart back. With full hearts it is worth points instead. */

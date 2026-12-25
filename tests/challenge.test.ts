@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isChallenge, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
+import { isDamaged, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
 import { LEVELS } from '../src/game/flight';
 import { NIGHTS } from '../src/game/nights';
 import { TEAMS } from '../src/game/teams';
@@ -37,12 +37,18 @@ it('notices a link that was cut off or changed', () => {
   expect(readChallenge(link)).not.toBeNull();
   for (let end = 0; end < link.length; end++) expect(readChallenge(link.slice(0, end))).toBeNull();
   expect(readChallenge(link.replace('Maja', 'Maya'))).toBeNull();
-  expect(isChallenge(link.slice(0, 40))).toBe(true);
-  expect(isChallenge('')).toBe(false);
+  expect(isDamaged(link.slice(0, 40))).toBe(true);
+  expect(isDamaged(link)).toBe(false);
+  expect(isDamaged('')).toBe(false);
 });
 
 it('names the winner', () => {
   expect(verdict(1200, 'Maja', 900)).toEqual({ headline: 'You beat Maja!', message: '1,200 points against 900.', won: true });
   expect(verdict(500, 'Maja', 900).headline).toBe('Maja stays ahead');
   expect(verdict(900, 'Maja', 900)).toMatchObject({ headline: 'A draw!', won: false });
+});
+
+it('still reads the first links, which had no checksum', () => {
+  expect(readChallenge('#race=1.pines.1.bears.AAAABBBB.Ola.go')).toMatchObject({ course: 'pines', level: 'gentle', name: 'Ola' });
+  expect(readChallenge('#race=1.pines.1.bears.AAAABB')).toBeNull();
 });
