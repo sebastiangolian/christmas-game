@@ -16,7 +16,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -116,6 +116,18 @@ export class Menus {
   showCards(saved: Saved, today: string, here: string): void {
     const cards = this.element.querySelector('.cards');
     if (cards) cards.innerHTML = journey.cards(saved, today, here);
+  }
+
+  /** The flights of a month. */
+  calendar(saved: Saved, today: string, month: string): void {
+    this.open('calendar', journey.calendar(saved, today, month));
+  }
+
+  /** Another month. The hand stays on the arrow while there is one more. */
+  turnMonth(saved: Saved, today: string, month: string): void {
+    const arrow = month < (this.element.querySelector<HTMLElement>('.window[data-id]')?.dataset.id ?? '') ? 'before' : 'after';
+    this.calendar(saved, today, month);
+    this.element.querySelector<HTMLElement>(`[aria-label="The month ${arrow}"]:not(:disabled)`)?.focus();
   }
 
   /** Santa's workshop. The sleigh itself is shown by the scene. */
