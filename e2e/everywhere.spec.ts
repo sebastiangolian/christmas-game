@@ -491,4 +491,22 @@ test('a larger text chosen in the browser makes the words larger, and they still
   await page.getByRole('button', { name: 'Workshop' }).click();
   // Whole names, not cut at the edge.
   expect(await page.evaluate(() => [...document.querySelectorAll('.sleigh, .panel')].filter((item) => item.scrollWidth > item.clientWidth + 1).length)).toBe(0);
+
+  // Two columns and the row of numbers fit beside each other, up to the largest text.
+  await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  for (const [width, height] of [[390, 844], [650, 900], [820, 1180], [960, 700]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await page.getByRole('button', { name: 'Start flying' }).click();
+    expect(await page.evaluate(() => [...document.querySelectorAll('.card')].filter((card) => card.getBoundingClientRect().right > innerWidth).length), `${width}`).toBe(0);
+    await page.evaluate(() => {
+      window.sleigh.start('hollow');
+      window.sleigh.auto = true;
+      window.sleigh.skip(30);
+      window.sleigh.flight.score = 48_250;
+    });
+    await expect(page.locator('.score b')).toHaveText(/^\d\d,\d{3}$/);
+    const edge = (await page.getByRole('button', { name: 'Pause' }).boundingBox())!;
+    expect(edge.x + edge.width, `${width}`).toBeLessThanOrEqual(width);
+  }
 });

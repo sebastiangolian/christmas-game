@@ -35,7 +35,7 @@ type Made = 0 | 1 | 2 | 3;
 const FIRST_GALLOP = [0.6, 1.2, 0.6, 1.6];
 
 /** A course over a land for one evening. */
-const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, made: Made = 3): Night => {
+export const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, made: Made = 3): Night => {
   const rhythm = made ? rhythmFor(seed, night.land) : undefined;
   return { ...night, rhythm: made === 1 && rhythm === RHYTHMS.gallop ? FIRST_GALLOP : rhythm, curtains: made >= 2 ? night.curtains : undefined, countdown: made === 3 ? night.countdown : undefined, id: 'party', seed, length: 1800 };
 };
@@ -159,8 +159,9 @@ export class Party {
     if (!Array.isArray(players) || !Array.isArray(courses) || !Array.isArray(points)) return null;
     if (players.length < FEWEST_PLAYERS || players.length > MOST_PLAYERS || !courses.length || courses.length > 3) return null;
     if (!points.every((value) => Number.isFinite(value) && value >= 0)) return null;
-    const [, , sign] = Array.isArray(courses[0]) ? (courses[0] as unknown[]) : [];
-    const made = ([1, 2, 3] as const).find((known) => known === sign) ?? 0;
+    // Evenings that began long ago have the sign only on some of their courses.
+    const signs = courses.map((course: unknown) => (Array.isArray(course) ? (course as unknown[])[2] : undefined));
+    const made = ([1, 2, 3] as const).find((known) => signs.includes(known)) ?? 0;
     const nights = courses.flatMap((course: unknown) => {
       const [land, seed] = Array.isArray(course) ? (course as unknown[]) : [];
       const night = NIGHTS.find((item) => item.land === land && item.giantAt === undefined);

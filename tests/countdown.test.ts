@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { COUNTDOWN, Course } from '../src/game/course';
+import { dailyFlight } from '../src/game/daily';
 import { Flight } from '../src/game/flight';
 import { daringNight, EARLIER, NIGHTS } from '../src/game/nights';
+import { partyNight } from '../src/game/party';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
 import { RULES } from '../src/game/rules';
@@ -24,6 +26,25 @@ it('ten presents strike the last ten seconds of the year', () => {
   expect(all[9]!.at - all[0]!.at).toBeGreaterThan(9);
   expect(all[9]!.at - all[0]!.at).toBeLessThan(12.5);
   expect(flight.strokes).toBe(COUNTDOWN.length);
+});
+
+it('counts from ten on the last day of every year', () => {
+  for (let year = 2026; year < 2050; year++) {
+    const { night: today } = dailyFlight(`${year}-12-31`);
+    const course = new Course(today, today.seed);
+    expect(course.targetsUpTo(today.length).map(({ target }) => course.strokeOf(target!)).filter(Boolean), String(year)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  }
+});
+
+it('pays for all ten strokes only once, on evenings together too', () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const evening = partyNight(night, seed);
+    const course = new Course(evening, seed);
+    const last = course.targetCount - 1;
+    const events = strokes(fly(new Flight(evening, seed), (now) => ({ ...autopilot(now), throwing: now.aim.target?.id !== last && autopilot(now).throwing })));
+    expect(events.map(({ left }) => left), String(seed)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(events.filter(({ points }) => points), String(seed)).toEqual([]);
+  }
 });
 
 it('nothing dangerous is on the way, and a second without a present costs only that present', () => {

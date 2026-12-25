@@ -40,8 +40,8 @@ const LADDER: Record<string, readonly (readonly [leaves: number, sure: boolean, 
 export const opponentsOf = (nightId: string): Opponent[] =>
   (LADDER[nightId] ?? []).map(([leaves, sure, points], i) => ({ name: WHO[i]![0], team: teamById(WHO[i]![1]), points, leaves, sure }));
 
-/** The first one above a score, or nobody when all of them are beaten. */
-export const nextOpponent = (nightId: string, score: number): Opponent | null => opponentsOf(nightId).find(({ points }) => points >= score) ?? null;
+/** The first one above the best score of a classic flight, or nobody when all of them are beaten. */
+export const nextOpponent = (nightId: string, best = 0): Opponent | null => opponentsOf(nightId).find(({ points }) => points >= best) ?? null;
 
 const flown = new Map<string, Trace>();
 

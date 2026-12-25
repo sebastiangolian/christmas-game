@@ -11,6 +11,8 @@ export interface NightRecord {
   wreaths?: boolean;
   /** Three stars on a daring flight. */
   crown?: boolean;
+  /** Best score of a classic flight. On gentle ones Santa throws so well that nobody of the story could keep up. */
+  classic?: number;
   /** Best score of a daring flight, which has a course of its own. */
   daring?: number;
   /** Presents that the best flight so far would have needed for the next star, and a daring one for the crown. */
@@ -103,8 +105,10 @@ export const totalStars = (progress: Progress): number =>
   NIGHTS.reduce((sum, night) => sum + (progress[night.id]?.rating ?? 0), 0);
 
 /** Keeps the best rating and the best score, which may come from different flights. */
-export const record = (progress: Progress, night: Night, result: Result, daring = false): { newBest: boolean; opened: Night | null } => {
+export const record = (progress: Progress, night: Night, result: Result, level: Level = 'classic'): { newBest: boolean; opened: Night | null } => {
   const before: NightRecord = progress[night.id] ?? { rating: 0, score: 0 };
+  const daring = level === 'daring';
+  const classic = Math.max(before.classic ?? 0, level === 'classic' ? result.score : 0);
   const next = nightAfter(night);
   const wasOpen = next ? isOpen(progress, next) : true;
   const rating = Math.max(before.rating, result.rating) as NightRecord['rating'];
@@ -119,6 +123,7 @@ export const record = (progress: Progress, night: Night, result: Result, daring 
     ...(missing ? { missing } : {}),
     ...(missingCrown ? { missingCrown } : {}),
     score: daring ? before.score : Math.max(before.score, result.score),
+    ...(classic ? { classic } : {}),
     ...(daring || before.daring ? { daring: Math.max(before.daring ?? 0, daring ? result.score : 0) } : {}),
     ...(before.wreaths || result.allWreaths ? { wreaths: true } : {}),
     ...(crown ? { crown: true } : {}),
@@ -135,6 +140,7 @@ export const bestOf = (a: Progress, b: Progress): Progress => {
   const best: Progress = {};
   for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
     const [one, two] = [a[id], b[id]].map((night): NightRecord => night ?? { rating: 0, score: 0 }) as [NightRecord, NightRecord];
+    const classic = Math.max(one.classic ?? 0, two.classic ?? 0);
     const daring = Math.max(one.daring ?? 0, two.daring ?? 0);
     const wishes = [...new Set([...(one.wishes ?? []), ...(two.wishes ?? [])])].sort();
     const rating = Math.max(one.rating, two.rating) as NightRecord['rating'];
@@ -145,6 +151,7 @@ export const bestOf = (a: Progress, b: Progress): Progress => {
       ...(missing ? { missing } : {}),
       ...(missingCrown ? { missingCrown } : {}),
       score: Math.max(one.score, two.score),
+      ...(classic ? { classic } : {}),
       ...(daring ? { daring } : {}),
       ...(one.wreaths || two.wreaths ? { wreaths: true } : {}),
       ...(one.crown || two.crown ? { crown: true } : {}),
