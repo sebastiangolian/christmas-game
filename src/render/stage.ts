@@ -111,8 +111,8 @@ export class Stage {
   private post: Post | null = null;
   /** 0 behind the sleigh, 1 in front of the tree. */
   private farewell = 0;
-  /** How much of the fog the lamps of the harbour have taken away. */
-  private lifted = 0;
+  /** The fog of the harbour and its lamps, as in `Flight.air`. */
+  private air = 0;
   /** The free part of the window that the camera fills, also while it moves away again. */
   private drawnAt = -Infinity;
   private framed = { x: 0, y: 0, width: 1, height: 1, team: false };
@@ -197,7 +197,7 @@ export class Stage {
     this.flight = flight;
     this.farewell = 0;
     this.dawn = 0;
-    this.lifted = 0;
+    this.air = flight.air;
     this.world?.dispose();
     const land = this.enterLand(flight, true);
     this.world = new World(flight.course, this.quality);
@@ -272,9 +272,9 @@ export class Stage {
   }
 
   /** Every lamp in the harbour takes a part of the fog away. */
-  private liftFog({ clearness }: Flight, land: LandLook, dt: number): void {
-    if (Math.abs(clearness - this.lifted) < 0.002) return;
-    this.lifted = damp(this.lifted, clearness, 1.6, dt);
+  private liftFog({ air }: Flight, land: LandLook, dt: number): void {
+    if (Math.abs(air - this.air) < 0.004) return;
+    this.air = damp(this.air, air, 1.6, dt);
     this.setWeather(land);
   }
 
@@ -284,9 +284,9 @@ export class Stage {
     const fog = this.scene.fog as THREE.Fog;
     fog.color.set(land.fog.color).lerp(this.fogColor.set('#c98a96'), dawn);
     // Clear air around the big tree at the end.
-    const clear = Math.max(dawn, this.farewell, this.lifted);
+    const clear = Math.max(dawn, this.farewell, this.air);
     // Where lamps wait for somebody to light them, it is thicker until then.
-    const thick = this.flight?.night.buoys ? 0.62 : 1;
+    const thick = lerp(1, 0.62, Math.max(0, -this.air));
     fog.near = lerp(land.fog.near * thick, 85, clear);
     fog.far = lerp(land.fog.far * thick, 330, clear);
     moonlight.color.set(land.moon.color).lerp(this.fogColor.set('#ffb98a'), dawn);

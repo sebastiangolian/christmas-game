@@ -7,7 +7,7 @@ import { Express, EXPRESS_X, WAGONS } from './express';
 import { Crown, CROWN, TREE_AHEAD } from './crown';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes, isForBigOnes } from './hazards';
-import { difficulty, ramp, type Night, type HazardKind } from './nights';
+import { difficulty, LAND_LENGTH, landAt, ramp, type Night, type HazardKind } from './nights';
 import { CATCH_REACH, TheftPlan, theftFor, type Theft } from './magpie';
 import { Row } from './row';
 import { RULES, type Rules } from './rules';
@@ -277,37 +277,48 @@ export class Flight {
 
   /** Whoever comes down onto one flies up again at once. It pays like a daring moment. */
   private landOnJelly(): void {
-    if (!this.night.jellies || this.y > JELLY.top) return;
-    const jelly = this.below(this.bounced, JELLY.along);
+    const jelly = this.below('jelly', this.bounced, JELLY.along);
     if (!jelly) return;
     this.bounced.set(jelly.id, this.time);
     this.flung = this.time + JELLY.seconds;
     this.vy = CLIMB_SPEED * 1.6;
     const points = JELLY.points * this.multiplier;
     this.score += points;
+    this.shift(DAWN.treat);
     this.events.push({ type: 'bounce', jelly, points });
     this.row.lift();
   }
 
   /** What the sleigh has come down to, unless it is in `done`. */
-  private below(done: { has(id: number): boolean }, ahead: number): Spot | undefined {
-    return this.course.spots.find(({ id, x, s }) => !done.has(id) && s > this.s - JELLY.along && s < this.s + ahead && Math.abs(x - this.x) < JELLY.reach);
+  private below(which: Spot['kind'], done: { has(id: number): boolean }, ahead: number): Spot | undefined {
+    if (this.y > JELLY.top) return undefined;
+    return this.course.spotsAt(this.s).find(({ id, kind, x, s }) => kind === which && !done.has(id) && s > this.s - JELLY.along && s < this.s + ahead && Math.abs(x - this.x) < JELLY.reach);
   }
 
   private lightBuoy(): void {
-    if (!this.night.buoys || this.y > JELLY.top) return;
-    const buoy = this.below(this.lit, BUOY.ahead);
+    const buoy = this.below('buoy', this.lit, BUOY.ahead);
     if (!buoy) return;
     this.lit.add(buoy.id);
-    const [count, all] = [this.lit.size, this.course.spots.length];
+    const { count, all } = this.lamps;
     const points = (BUOY.points + (count === all ? BUOY.all : 0)) * this.multiplier;
     this.score += points;
+    this.shift(DAWN.treat);
     this.events.push({ type: 'lit', buoy, count, all, points });
   }
 
-  /** How much of the fog has gone, 0 to 1. */
-  get clearness(): number {
-    return this.night.buoys ? this.lit.size / Math.max(1, this.course.spots.length) : 0;
+  /** The buoys of this part of the course. */
+  private get lamps(): { count: number; all: number } {
+    const buoys = this.course.spotsAt(this.s).filter(({ kind }) => kind === 'buoy');
+    return { count: buoys.filter(({ id }) => this.lit.has(id)).length, all: buoys.length };
+  }
+
+  /** -1 thick fog where every buoy is dark, 0 the usual air of the land, 1 a clear night with all of them lit. */
+  get air(): number {
+    const { count, all } = this.lamps;
+    if (!all) return 0;
+    const air = (count / all) * 2 - 1;
+    // On a flight through many lands the fog comes and goes with the harbour.
+    return this.night.lands ? air * clamp((this.s % LAND_LENGTH) / 120, 0, 1) * (1 - landAt(this.night, this.s).mix) : air;
   }
 
   /** Side wind right now, metres per second. */
@@ -606,6 +617,7 @@ export class Flight {
     if (isFull) this.feasts++;
     const points = (isFull ? 200 : 100) * this.multiplier;
     this.score += points;
+    if (isFull) this.shift(DAWN.treat);
     this.events.push({ type: 'feast', target, x: xOf(target, this.s), count, isFull, points });
   }
 
@@ -614,6 +626,7 @@ export class Flight {
     this.friends.add(snowman.id);
     const points = FRIEND * this.multiplier;
     this.score += points;
+    this.shift(DAWN.treat);
     this.events.push({ type: 'friend', snowman, points });
     this.row.lift();
   }

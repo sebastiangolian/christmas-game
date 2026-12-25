@@ -427,7 +427,7 @@ export class Hud {
     } else if (event.type === 'feast') {
       if (event.isFull) {
         this.known.feasts = LESSONS;
-        this.tellInTheMiddle(`All three! +${number.format(event.points)}`, 2);
+        this.tellInTheMiddle(`All three! ${this.gain(event.points)}`, 2);
         this.say('Three presents for the elves.');
       }
     } else if (event.type === 'loaded') {
@@ -581,9 +581,8 @@ export class Hud {
       // Only when the house before has its present: words that come while the hands are busy are not read.
       const next = flight.course.targetsUpTo(flight.s + 95).find(({ target }) => target!.s > flight.s + 12 && (!flight.isServed(target!) || (flight.isFeasting(target!) && flight.roomFor(target!) > 0)))?.target;
       const hasTime = next !== undefined && next.s > flight.s + 50 && next.s < flight.s + 95;
-      const { jellies, buoys } = flight.night;
-      const spot = flight.course.spots.find(({ id, s }) => s > flight.s + 12 && s < flight.s + 70 && !flight.bounced.has(id) && !flight.lit.has(id));
-      const lesson = (spot && (jellies || buoys) && this.teach(jellies ? 'jellies' : 'buoys', spot.id, spot.s > flight.s + 35 && this.isWayFree(flight, spot), jellies ? 'A giant jelly! <b>▼</b> Dive onto it' : 'A dark buoy! <b>▼</b> Swoop down to light it', dt))
+      const spot = flight.course.spotsAt(flight.s).find(({ id, s }) => s > flight.s + 12 && s < flight.s + 70 && !flight.bounced.has(id) && !flight.lit.has(id));
+      const lesson = (spot && this.teach(spot.kind === 'jelly' ? 'jellies' : 'buoys', spot.id, spot.s > flight.s + 35 && this.isWayFree(flight, spot), spot.kind === 'jelly' ? 'A giant jelly! <b>▼</b> Dive onto it' : 'A dark buoy! <b>▼</b> Swoop down to light it', dt))
         || (next?.drift && this.teach('drifts', next.id, hasTime && !flight.presents.length, 'This island drifts! Follow its light', dt))
         || (next?.feast && this.teach('feasts', next.id, hasTime, flight.rules.autoThrow ? 'Many elves live here: three presents!' : 'Many elves live here! Throw <b>three</b> presents, quickly', dt))
         || (snowman && this.teach('snowmen', snowman.id, this.knowsHow && this.isExpressQuiet && this.isWayFree(flight, snowman), flight.rules.autoThrow ? 'Snowmen like presents too! Fly over him' : 'Snowmen like presents too! Throw him one', dt));
