@@ -607,6 +607,27 @@ test('a damaged challenge says so', async ({ page }) => {
   await page.goto('/?test&quality=minimal#race=2.city.0.bears.AAAABB');
   await expect(page.getByRole('alert')).toContainText('This challenge is damaged');
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+  expect(page.url()).not.toContain('#');
+  // Also when the game is already open.
+  await page.evaluate(() => (location.hash = '#race=2.city.0.bears.AAAABBBB.Ola.wrong'));
+  await expect(page.getByRole('alert')).toContainText('This challenge is damaged');
+});
+
+test('an evening that was finished in another tab cannot go on', async ({ page, context }) => {
+  const party = { players: [{ name: 'Ola', gentle: false }, { name: 'Tata', gentle: false }], courses: [['hollow', 5]], points: [300], leader: null };
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate((saved) => localStorage.setItem('starlight-sleigh', JSON.stringify(saved)), { party });
+  await page.reload();
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Zuza');
+  await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('/?test&quality=minimal');
+  await other.evaluate(() => localStorage.setItem('starlight-sleigh', '{}'));
+  await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'Name of player 1' })).toHaveValue('Zuza');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await expect(page.getByRole('heading', { name: 'Zuza begins' })).toBeVisible();
 });
 
 test('an evening together survives a reload and ends on the podium when somebody has to go to bed', async ({ page }) => {
@@ -626,7 +647,9 @@ test('an evening together survives a reload and ends on the podium when somebody
   await turn('Ola');
   await page.reload();
   await page.getByRole('button', { name: 'Play together' }).click();
-  await page.getByRole('button', { name: "Go on: it is Tata's turn" }).click();
+  // Whoever presses Enter without looking does not lose the evening.
+  await expect(page.getByRole('button', { name: "Go on: it is Tata's turn" })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: /^Ola: .* points$/ })).toBeVisible();
   await turn('Tata');
   // Those points were won on the first course.

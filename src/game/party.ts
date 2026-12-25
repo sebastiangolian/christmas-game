@@ -96,13 +96,25 @@ export class Party {
     else if (!this.leader || trace.total > this.leader.trace.total) this.leader = { player, trace };
   }
 
+  /** Flights that count. When an evening stops in the middle of a course, nobody wins by having flown one more. */
+  private get counted(): number {
+    const whole = this.flown - (this.flown % this.players.length);
+    return this.stopped && whole ? whole : this.flown;
+  }
+
+  /** The last course was stopped before everybody had flown it, so it does not count. */
+  get cut(): boolean {
+    return this.counted < this.flown;
+  }
+
   /** Points of the flight that has just ended, and who flew it. */
   get last(): { player: number; points: number } | null {
     return this.flown ? { player: (this.flown - 1) % this.players.length, points: this.points.at(-1)! } : null;
   }
 
   get standings(): Standing[] {
-    const totals = this.players.map((_, player) => ({ player, points: this.points.reduce((sum, points, i) => sum + (i % this.players.length === player ? points : 0), 0) }));
+    const counted = this.points.slice(0, this.counted);
+    const totals = this.players.map((_, player) => ({ player, points: counted.reduce((sum, points, i) => sum + (i % this.players.length === player ? points : 0), 0) }));
     return totals
       .filter(({ player }) => !this.over || this.hasFlown(player))
       .map(({ player, points }) => ({ player, points, place: 1 + totals.filter((other) => other.points > points).length }))

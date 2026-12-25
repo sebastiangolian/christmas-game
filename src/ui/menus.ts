@@ -337,15 +337,22 @@ export class Menus {
           <h2 id="panel-title">Play together</h2>
         </header>
         <p>One sleigh for everybody: you fly the same course one after another, each beside the ghost of the leader.</p>
-        ${unfinished ? `<button type="button" class="resume" data-action="continue">${icons.play} Go on: it is ${escape(unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
+        ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
         <ul class="players">${rows.join('')}</ul>
         <p class="small">${icons.gentle} Gentle flight for children: five hearts, and Santa throws.</p>
         <div class="card-choices">
           <button type="button" data-arrange="add" ${players.length >= MOST_PLAYERS ? 'disabled' : ''}>Add a player</button>
           <button type="button" data-arrange="courses">Courses to fly: <b>${courses}</b></button>
         </div>
-        <div class="buttons"><button type="button" class="main-button" data-action="party" data-focus>${icons.play} Begin</button></div>
+        <div class="buttons"><button type="button" ${unfinished ? '' : 'class="main-button" data-focus'} data-action="party">${unfinished ? 'Begin a new game' : `${icons.play} Begin`}</button></div>
       </section>`);
+  }
+
+  /** The evening that could go on is over by now. */
+  forgetEvening(): void {
+    if (!this.unfinished) return;
+    this.unfinished = null;
+    this.showGathering();
   }
 
   /** Changes to the list of players stay in this panel. */
@@ -388,6 +395,7 @@ export class Menus {
           <h2 id="panel-title">${both} ${winners.length > 1 ? 'win' : 'wins'}!</h2>
           <div class="podium" aria-hidden="true">${podium.map(({ player, place }) => `<div data-place="${place}">${place === 1 ? icons.star : ''}<span>${name(player)}</span><b>${place}</b></div>`).join('')}</div>
           ${list}
+          ${party.cut ? '<p>The last course does not count, because not everybody has flown it.</p>' : ''}
           <div class="buttons">
             <button type="button" class="main-button" data-action="party" data-focus>${icons.play} Once more</button>
             <button type="button" data-action="end-party">Finish</button>

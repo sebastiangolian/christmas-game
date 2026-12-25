@@ -8,6 +8,7 @@ export default defineConfig({
   // Without a graphics card the game runs in slow motion.
   expect: { timeout: process.env.CI ? 25_000 : 5_000 },
   fullyParallel: true,
+  forbidOnly: !!process.env.CI,
   workers: 3,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],

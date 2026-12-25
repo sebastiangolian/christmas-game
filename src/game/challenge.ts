@@ -51,18 +51,17 @@ export const sealed = (text: string): string => `${KEY}${text}.${checksum(text)}
 /** Names come from strangers: one line, without invisible signs, and short. */
 const tidy = (name: string): string => [...name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('');
 
-/** The address was meant to be a challenge, readable or not. */
-export const isChallenge = (hash: string): boolean => hash.startsWith(`#${KEY}`);
-
 export const readChallenge = (hash: string): Challenge | null => {
   const text = hash.replace(/^#/, '');
   if (!text.startsWith(KEY)) return null;
   const [whole = '', given] = text.slice(KEY.length).split(/\.(?=[^.]*$)/);
-  if (checksum(whole) !== given) return null;
+  // The first links, sent on Christmas morning, had no checksum.
+  const first = whole.startsWith('1.') && given === 'go';
+  if (!first && checksum(whole) !== given) return null;
   const [version, course = '', sign, team = '', marks, name = ''] = whole.split('.');
   const trace = Trace.read(marks);
   const level = LEVEL_SIGNS[Number(sign)];
-  if (version !== VERSION || !level || !trace || !trace.total || !nightOf(course)) return null;
+  if ((version !== VERSION && !first) || !level || !trace || !trace.total || !nightOf(course)) return null;
   try {
     return { course, level, team: teamById(team), name: tidy(decodeURIComponent(name)), trace };
   } catch {
@@ -78,3 +77,6 @@ export const verdict = (score: number, name: string, theirs: number): { headline
   message: score === theirs ? `Both of you have ${number.format(score)} points.` : `${number.format(score)} points against ${number.format(theirs)}.`,
   won: score > theirs,
 });
+
+/** The address was meant to be a challenge, but nobody can read it. */
+export const isDamaged = (hash: string): boolean => hash.startsWith(`#${KEY}`) && !readChallenge(hash);

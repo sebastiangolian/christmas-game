@@ -183,6 +183,21 @@ for (const [name, viewport, insets] of [
 }
 
 
+test('no card on the map cuts its own words', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await open(page, SAVED);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  // A wider font than the one of this computer needs more lines.
+  await page.addStyleTag({ content: '.card-text { letter-spacing: 0.06em; }' });
+  const cut = await page.locator('.card').evaluateAll((cards) =>
+    cards.filter((card) => card.querySelector('.card-name')!.getBoundingClientRect().top < card.getBoundingClientRect().top).map((card) => card.textContent),
+  );
+  expect(cut).toEqual([]);
+  // The picture fills the card, and so does the shade below the words.
+  const widths = await page.locator('.card').first().evaluate((card) => ['img', '.card-text'].map((part) => card.clientWidth - card.querySelector(part)!.clientWidth));
+  expect(widths).toEqual([0, 0]);
+});
+
 test('arrow keys move through the map', async ({ page }) => {
   await open(page, SAVED);
   await page.keyboard.press('Enter');
