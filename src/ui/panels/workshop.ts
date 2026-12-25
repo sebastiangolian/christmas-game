@@ -4,9 +4,10 @@ import { NIGHTS } from '../../game/nights';
 import { SLEIGHS } from '../../game/sleighs';
 import { TEAMS } from '../../game/teams';
 import { WISH_COUNT } from '../../game/wishes';
-import { collected, currentSleigh, currentTeam, hasTeam, isUnlocked, stillOpen, totalCrowns, totalStars, totalWishes, totalWreaths, type Progress, type Triumph } from '../../progress';
+import { collected, currentSleigh, currentTeam, hasTeam, isUnlocked, stillOpen, suggested, totalCrowns, totalStars, totalWishes, totalWreaths, type Progress, type Triumph } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
+import type { Action } from '../menus';
 import { number } from './parts';
 
 const tabs = (open: 'workshop' | 'stable' | 'tree'): string => `
@@ -66,7 +67,7 @@ const tallies = (progress: Progress): string => {
   return `<p class="tallies">${TALLY.map(([key, icon, label]) => `<span class="${all[key][0] === all[key][1] ? 'is-full' : ''}">${icons[icon]}<span class="sr">${label}: </span><b>${all[key][0]}</b>/${all[key][1]}</span>`).join('')}</p>`;
 };
 
-const TRIUMPHS: Record<Triumph, { title: string; text: string }> = {
+const WORDS: Record<Triumph, { title: string; text: string }> = {
   stars: { title: 'Every star is yours!', text: 'Ten nights, and behind every window somebody is unwrapping a present. Thank you, from Santa and the whole team!' },
   crowns: { title: 'Ten crowns!', text: 'Nobody has ever flown like this. Even the Snow Giant takes off his hat.' },
   wishes: { title: 'No letter is left!', text: 'Thirty children have asked, and thirty wishes have come true. Santa puts his feet up.' },
@@ -74,14 +75,16 @@ const TRIUMPHS: Record<Triumph, { title: string; text: string }> = {
 };
 
 /** The end of the journey, or of a large part of it, beside the player's own tree. */
-export const triumph = ({ nights: progress, logbook }: Saved, kind: Triumph): string => {
-  const { title, text } = TRIUMPHS[kind];
-  const open = stillOpen(progress);
+export const triumph = ({ nights: progress, logbook }: Saved, kind: Triumph, flown: string | null): string => {
+  const { title, text } = WORDS[kind];
+  const open = stillOpen(progress, flown);
   const nameOf = (id: string): string => NIGHTS.find((night) => night.id === id)!.name;
   const brave = NIGHTS.find(({ id }) => !progress[id]?.crown);
-  const next = open
-    ? `<button type="button" class="main-button" data-action="fly" data-id="${open.id}" data-focus>${open.letters ? icons.letter : icons.wreath} ${open.letters ? `Letters from ${nameOf(open.id)}` : `Wreaths of ${nameOf(open.id)}`}</button>`
-    : brave ? `<button type="button" class="main-button" data-action="dare" data-id="${brave.id}" data-focus>${icons.crown} A daring flight</button>` : '';
+  const starless = totalStars(progress) < NIGHTS.length * 3 ? suggested(progress, 'classic', flown) : null;
+  const button = (action: Action, id: string, icon: string, label: string): string => `<button type="button" class="main-button" data-action="${action}" data-id="${id}" data-focus>${icon} ${label}</button>`;
+  const next = starless ? button('usual', starless, icons.star, `More stars in ${nameOf(starless)}`)
+    : open ? button('usual', open.id, open.letters ? icons.letter : icons.wreath, `${open.letters ? 'Letters from' : 'Wreaths of'} ${nameOf(open.id)}`)
+    : brave ? button('dare', brave.id, icons.crown, 'A daring flight') : '';
   return `
     <section class="panel triumph" role="dialog" aria-modal="true" aria-labelledby="panel-title">
       <p class="eyebrow">Home again</p>

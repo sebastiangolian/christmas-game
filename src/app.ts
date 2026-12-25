@@ -71,6 +71,8 @@ export class Game {
   private errands: Errands | null = null;
   /** What the last flight has completed. */
   private triumph: Triumph | null = null;
+  /** The month on the calendar. */
+  private month = '';
   /** The day that the open panel is about. */
   private shownDay = '';
   private trace = new Trace();
@@ -191,7 +193,7 @@ export class Game {
     if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh, openCount(saved.windows)), currentTeam(saved.nights, saved.team));
     if (this.state === 'gather' && !saved.party) this.menus.forgetEvening();
     // Names that somebody is typing stay.
-    if ((this.idle && this.state !== 'gather') || this.state === 'paused') this.enter(this.state);
+    if ((this.idle && this.state !== 'gather' && this.state !== 'home') || this.state === 'paused') this.enter(this.state);
   }
 
   /** Opens the challenge or the journey in the address, if there is one. `leaving`: the flight or the evening is over because the player goes away. */
@@ -265,7 +267,8 @@ export class Game {
 
   /** Two on one sleigh: the second one throws. */
   private get pair(): boolean {
-    return this.level === 'gentle' && this.saved.settings.pair && !this.party;
+    // Whoever sends a gentle challenge tells the friend that Santa throws.
+    return this.level === 'gentle' && this.saved.settings.pair && !this.party && !this.challenge;
   }
 
   /** This is the flight of a day that was missed. */
@@ -405,7 +408,11 @@ export class Game {
       this.menus.showChoice(action, this.saved[action]);
       return;
     }
-    if (action === 'month') return this.menus.turnMonth(this.saved, dayOf(new Date()), id!);
+    if (action === 'month') {
+      this.month = id!;
+      this.hud.spoken.textContent = this.menus.turnMonth(this.saved, dayOf(new Date()), id!);
+      return;
+    }
     // Everything up to here goes on with the same challenge or party.
     if (action === 'camera' || action === 'paused') return this.enter(action);
     if (action === 'look') return this.orbit.step(id as OrbitStep);
@@ -413,8 +420,8 @@ export class Game {
     if (action === 'resume') return this.resume();
     // Whatever comes now, this flight is over.
     if (this.still) this.log();
-    if (action === 'dare') {
-      this.saved.settings.level = 'daring';
+    if (action === 'dare' || (action === 'usual' && this.saved.settings.level === 'daring')) {
+      this.saved.settings.level = action === 'dare' ? 'daring' : 'classic';
       save(this.saved);
     }
     if (action === 'gentle' || action === 'child' || action === 'two') {
@@ -437,7 +444,7 @@ export class Game {
     this.dropLink();
     if (action === 'party' || action === 'continue') return this.gatherParty(action === 'continue');
     this.party = null;
-    if (action === 'fly' || action === 'dare') this.start(id);
+    if (action === 'fly' || action === 'dare' || action === 'usual') this.start(id);
     else if (action === 'next') this.start(nightAfter(this.night));
     // New players go straight to the first night; the map would only be in the way.
     else if ((action === 'play' || action === 'two') && !Object.keys(nights).length) this.start(NIGHTS[0]);
@@ -647,11 +654,16 @@ export class Game {
       menus.tree(this.saved);
     } else if (state === 'home') {
       this.showTree(false);
-      menus.triumph(this.saved, this.triumph ?? 'stars');
+      const triumph = this.triumph ?? 'stars';
+      menus.triumph(this.saved, triumph, this.flown);
+      if (!this.saved.told.includes(triumph)) this.saved.told.push(triumph);
+      save(this.saved);
       for (let n = 1; n <= 3; n++) this.sound.award(n);
     } else if (state === 'calendar') {
       const today = dayOf(new Date());
-      menus.calendar(this.saved, today, monthOf(this.past ?? today), this.past ?? today);
+      // Whoever leafs through it stays there, whatever another tab saves.
+      if (from !== 'calendar') this.month = monthOf(this.past ?? today);
+      menus.calendar(this.saved, today, this.month, this.past ?? today);
     } else if (state === 'gather') {
       menus.gather(this.saved.players, this.saved.courses, Party.read(this.saved.party));
     } else if (state === 'turn') {
@@ -687,7 +699,7 @@ export class Game {
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
     const { newBest, news } = this.counts ? keep(this.saved, { night, day: this.day, late: this.late, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
-    this.triumph = this.counts ? triumphOf(before, this.saved.nights) : null;
+    this.triumph = this.counts ? triumphOf(this.saved.nights, this.saved.told) : null;
     const near = this.counts && this.level !== 'daring' && NIGHTS.includes(night) && isComplete(this.saved.nights) ? suggested(this.saved.nights, this.level, night.id) : night.id;
     const missing = near !== night.id && this.saved.nights[near]?.missing;
     // After the last night nothing else says where to go.

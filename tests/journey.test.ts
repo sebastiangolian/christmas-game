@@ -118,7 +118,8 @@ it('knows the best of the same day', () => {
 
 it('joins the calendars window by window', () => {
   expect(joined(phone, laptop).windows).toEqual({ '2026-12': '.........1111111113012012' });
-  // A link from before the calendar has none.
+  // A link from before the calendar knows the days in a row.
+  expect(readJourney(forged({}, 'classic', 'reindeer', 0, daily(TODAY, 3), null), TODAY)?.windows).toEqual({ '2026-12': `${'.'.repeat(22)}001` });
   expect(readJourney(forged({}, 'classic', 'reindeer', 0, null, null), TODAY)?.windows).toEqual({});
   // Neither days before the game nor days to come. Another device may be a day ahead.
   const odd = { '2026-11': '333', '2026-12': '3'.repeat(31), '2027-01': '3', '2026-13': '3', moon: '3', '2026-10': 7 };

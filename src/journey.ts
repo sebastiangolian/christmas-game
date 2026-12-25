@@ -7,7 +7,7 @@ import { seal, unseal } from './game/seal';
 import { sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { bestOf, type Progress } from './progress';
-import { readDaily, readAmount, readNights, type Saved } from './store';
+import { firstWindows, readDaily, readAmount, readNights, type Saved } from './store';
 
 /** Everything that a player has reached. Settings, names and flights to fly against stay where they are. */
 export type Luggage = Pick<Saved, 'nights' | 'sleigh' | 'team' | 'distance' | 'daily' | 'windows' | 'logbook'>;
@@ -16,7 +16,7 @@ const KEY = 'journey=';
 const VERSION = 1;
 
 /** A link comes from anywhere. No real journey is longer or has larger numbers, not after years of flying. */
-const LONGEST = 6000;
+const LONGEST = 12_000;
 const MOST = { score: 1_000_000, distance: 1_000_000, flights: 100_000, presents: 10_000_000, metres: 1_000_000_000 };
 
 const COURSES: readonly string[] = [...NIGHTS, ENDLESS].map(({ id }) => id);
@@ -63,7 +63,9 @@ export const readJourney = (hash: string, today: string): Luggage | null => {
   try {
     const [version, nights, sleigh, team, distance, daily, logbook, windows] = JSON.parse(atob(link.text.replace(/-/g, '+').replace(/_/g, '/'))) as unknown[];
     if (version !== VERSION || typeof sleigh !== 'string' || typeof team !== 'string') return null;
-    return honest({ nights: readNights(nights), sleigh, team, distance: readAmount(distance), daily: readDaily(daily), windows: readWindows(windows), logbook: readLogbook(logbook) }, today);
+    const journey = honest({ nights: readNights(nights), sleigh, team, distance: readAmount(distance), daily: readDaily(daily), windows: readWindows(windows), logbook: readLogbook(logbook) }, today);
+    // The first links knew no calendar, only the days in a row.
+    return windows === undefined ? { ...journey, windows: firstWindows(journey.daily) } : journey;
   } catch {
     return null;
   }

@@ -17,7 +17,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'home' | 'pair' | 'two' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'two' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -129,11 +129,14 @@ export class Menus {
     this.open('calendar', journey.calendar(saved, today, month, focus));
   }
 
-  /** Another month. The hand stays on the arrow while there is one more. */
-  turnMonth(saved: Saved, today: string, month: string): void {
+  /** Another month. The hand stays on the arrow while there is one more. Returns the words for a screen reader. */
+  turnMonth(saved: Saved, today: string, month: string): string {
     const arrow = month < (this.element.querySelector<HTMLElement>('.window[data-id]')?.dataset.id ?? '') ? 'before' : 'after';
     this.calendar(saved, today, month);
-    this.element.querySelector<HTMLElement>(`[aria-label="The month ${arrow}"]:not(:disabled)`)?.focus();
+    const arrows = [arrow, arrow === 'before' ? 'after' : 'before'].map((to) => this.element.querySelector<HTMLButtonElement>(`[aria-label="The month ${to}"]`)!);
+    // At the end of the calendar the way back is under the hand, not a day that would take off.
+    arrows.find(({ disabled }) => !disabled)?.focus();
+    return this.element.querySelector('.month h3')!.textContent!.replace(/\s+/g, ' ').trim();
   }
 
   /** Santa's workshop. The sleigh itself is shown by the scene. */
@@ -152,8 +155,8 @@ export class Menus {
   }
 
   /** A large part of the journey is complete. The tree itself is shown by the scene. */
-  triumph(saved: Saved, kind: Triumph): void {
-    this.open('workshop', shop.triumph(saved, kind));
+  triumph(saved: Saved, kind: Triumph, flown: string | null): void {
+    this.open('workshop', shop.triumph(saved, kind, flown));
   }
 
   /** What is missing for a sleigh or a team that is only shown; nothing brings the usual words back. */

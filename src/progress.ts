@@ -73,16 +73,17 @@ export const collected = (progress: Progress): Record<'stars' | 'wishes' | 'wrea
   crowns: [totalCrowns(progress), NIGHTS.length],
 });
 
-/** Something great that a flight has completed. */
-export type Triumph = 'everything' | 'stars' | 'wishes' | 'crowns';
+/** Something great that is complete. */
+export const TRIUMPHS = ['everything', 'stars', 'crowns', 'wishes'] as const;
+export type Triumph = (typeof TRIUMPHS)[number];
 
-export const triumphOf = (before: Progress, now: Progress): Triumph | null => {
-  const [had, has] = [collected(before), collected(now)];
-  const full = (things: ReturnType<typeof collected>, key: keyof ReturnType<typeof collected>): boolean => things[key][0] >= things[key][1];
-  const isNew = (key: keyof ReturnType<typeof collected>): boolean => !full(had, key) && full(has, key);
-  const keys = ['stars', 'crowns', 'wishes', 'wreaths'] as const;
-  if (keys.some(isNew) && keys.every((key) => full(has, key))) return 'everything';
-  return (['stars', 'crowns', 'wishes'] as const).find(isNew) ?? null;
+/** The greatest thing that is complete and that nobody has told the player about. */
+export const triumphOf = (progress: Progress, told: readonly Triumph[]): Triumph | null => {
+  const all = collected(progress);
+  const isFull = (key: keyof typeof all): boolean => all[key][0] >= all[key][1];
+  // Whoever has heard of everything knows about its parts.
+  if (told.includes('everything')) return null;
+  return TRIUMPHS.find((key) => !told.includes(key) && (key === 'everything' ? (Object.keys(all) as (keyof typeof all)[]).every(isFull) : isFull(key))) ?? null;
 };
 
 /** Older journeys do not know how close a flight was. */

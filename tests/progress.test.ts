@@ -153,13 +153,15 @@ it('knows what is still open when every star is there', () => {
   expect(suggested(all, 'classic', NIGHTS[5]!.id)).toBe(NIGHTS[5]!.id);
 });
 
-it('notices when something great is complete, once', () => {
+it('tells about everything great that is complete, one after another and once', () => {
   const all = (over: Partial<Progress[string]> = {}): Progress => Object.fromEntries(NIGHTS.map(({ id }) => [id, { rating: 3, score: 1, ...over }]));
-  const almost = (over: Partial<Progress[string]>, last: Partial<Progress[string]>): Progress => ({ ...all(over), [first.id]: { rating: 3, score: 1, ...over, ...last } });
-  expect(triumphOf(almost({}, { rating: 2 }), all())).toBe('stars');
-  expect(triumphOf(all(), all())).toBeNull();
-  expect(triumphOf(almost({ crown: true }, { crown: false }), all({ crown: true }))).toBe('crowns');
-  expect(triumphOf(almost({ wishes: [0, 1, 2] }, { wishes: [0] }), all({ wishes: [0, 1, 2] }))).toBe('wishes');
-  const full = { crown: true, wishes: [0, 1, 2], wreaths: true } as const;
-  expect(triumphOf(almost({ ...full, wishes: [0, 1, 2] }, { wreaths: false }), all({ ...full, wishes: [0, 1, 2] }))).toBe('everything');
+  expect(triumphOf({ ...all(), [first.id]: { rating: 2, score: 1 } }, [])).toBeNull();
+  expect(triumphOf(all(), [])).toBe('stars');
+  expect(triumphOf(all(), ['stars'])).toBeNull();
+  expect(triumphOf(all({ crown: true, wishes: [0, 1, 2] }), ['stars'])).toBe('crowns');
+  expect(triumphOf(all({ crown: true, wishes: [0, 1, 2] }), ['stars', 'crowns'])).toBe('wishes');
+  const full = all({ crown: true, wishes: [0, 1, 2], wreaths: true });
+  expect(triumphOf(full, ['stars'])).toBe('everything');
+  // Whoever has heard of everything does not hear of its parts.
+  expect(triumphOf(full, ['everything'])).toBeNull();
 });
