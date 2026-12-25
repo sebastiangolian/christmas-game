@@ -26,13 +26,13 @@ const WHO = [['Elf Pim', 'huskies'], ['Mrs. Claus', 'unicorns'], ['the North Win
 const LADDER: Record<string, readonly (readonly [leaves: number, sure: boolean, points: number])[]> = {
   hollow: [[7, false, 15370], [18, false, 18870], [14, true, 23970]],
   pines: [[9, false, 20760], [6, true, 23960], [12, true, 31460]],
-  harbour: [[5, true, 19050], [14, false, 27250], [14, true, 36450]],
+  harbour: [[5, true, 15000], [14, false, 25900], [14, true, 35100]],
   peaks: [[4, false, 15950], [8, false, 24700], [14, true, 33450]],
   city: [[5, true, 20870], [11, false, 30620], [9, true, 38170]],
-  blizzard: [[3, false, 17440], [6, true, 21590], [9, false, 28340]],
-  candy: [[4, true, 19860], [14, false, 32510], [9, true, 43460]],
-  clouds: [[5, false, 19630], [9, false, 32480], [8, true, 43380]],
-  pole: [[6, true, 20000], [9, false, 29900], [9, true, 40350]],
+  blizzard: [[3, false, 17400], [6, true, 21550], [9, false, 28300]],
+  candy: [[4, true, 19820], [14, false, 32470], [9, true, 43420]],
+  clouds: [[5, false, 19610], [9, false, 32460], [8, true, 43360]],
+  pole: [[6, true, 20060], [9, false, 29960], [9, true, 40410]],
   newyear: [[6, true, 20110], [11, false, 36360], [25, true, 51860]],
 };
 

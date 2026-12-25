@@ -6,7 +6,7 @@ import type { Aim } from '../game/events';
 import { crossing, type Flight } from '../game/flight';
 import { WAGONS } from '../game/express';
 import { trackEnd } from '../game/track';
-import { geeseAt, geyserHeight, hazardPosition, jackHeight, planeAt, rocketAt, thunderAt, isCurtain } from '../game/hazards';
+import { geeseAt, geyserHeight, hazardPosition, jackHeight, planeAt, rocketAt, thunderAt, isForBigOnes } from '../game/hazards';
 import { landAt, type HazardKind, type Land } from '../game/nights';
 import { Builder } from './builder';
 import { LANDS } from './lands';
@@ -406,7 +406,7 @@ export class Actors {
   }
 
   private placeHazard(hazard: Hazard, flight: Flight): void {
-    if (flight.rules.calm && isCurtain(hazard)) return;
+    if (flight.rules.calm && isForBigOnes(hazard)) return;
     // Behind the sleigh it could only hide the view.
     if (hazard.s < flight.s - (hazard.kind === 'arch' ? 14 : 8)) return;
     if (hazard.kind === 'geese') return this.placeGeese(hazard, flight.time);

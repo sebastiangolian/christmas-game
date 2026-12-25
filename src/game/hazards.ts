@@ -15,6 +15,9 @@ const CURTAINS: ReadonlySet<Hazard['kind']> = new Set(['lanternsHigh', 'lanterns
 
 export const isCurtain = ({ kind }: Pick<Hazard, 'kind'>): boolean => CURTAINS.has(kind);
 
+/** What a small child flies straight through: it asks for a turn or for another height. */
+export const isForBigOnes = (hazard: Pick<Hazard, 'kind' | 'blocks'>): boolean => hazard.blocks === true || isCurtain(hazard);
+
 /** A geyser of hot chocolate: seconds from one burst to the next, and how high it gets. */
 export const GEYSER = { period: 3.6, height: 22 };
 

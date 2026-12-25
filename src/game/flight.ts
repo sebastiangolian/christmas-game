@@ -5,7 +5,7 @@ import type { Aim, Fault, FlightEvent, Present, Snowball } from './events';
 import { Express, EXPRESS_X, WAGONS } from './express';
 import { Crown, CROWN, TREE_AHEAD } from './crown';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
-import { distanceTo, hazardShapes, isCurtain } from './hazards';
+import { distanceTo, hazardShapes, isForBigOnes } from './hazards';
 import { difficulty, ramp, type Night, type HazardKind } from './nights';
 import { CATCH_REACH, TheftPlan, theftFor, type Theft } from './magpie';
 import { Row } from './row';
@@ -681,7 +681,7 @@ export class Flight {
   private checkHazards(): void {
     for (const chunk of this.nearby()) {
       for (const hazard of chunk.hazards) {
-        if (this.smashedHazards.has(hazard.id) || (this.rules.calm && isCurtain(hazard))) continue;
+        if (this.smashedHazards.has(hazard.id) || (this.rules.calm && isForBigOnes(hazard))) continue;
         const ahead = hazard.s - this.s;
         if (hazard.kind === 'snowman') this.maybeThrowSnowball(hazard, ahead);
         if (Math.abs(ahead) > 6) {
