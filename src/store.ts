@@ -24,6 +24,8 @@ export interface Settings {
   level: Level;
   /** On gentle flights a second player throws, not Santa. */
   pair: boolean;
+  /** On gentle flights Santa steers, and any key throws. */
+  single: boolean;
 }
 
 const KEY = 'starlight-sleigh';
@@ -114,7 +116,7 @@ export const readNights = (data: unknown): Progress => {
   return nights;
 };
 
-const fresh = (): Saved => ({ known: { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, feasts: 0, snowmen: 0, jellies: 0, buoys: 0, daresTold: 0, expressTold: 0, opponents: 0 }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, told: [], signature: '' });
+const fresh = (): Saved => ({ known: { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, feasts: 0, snowmen: 0, jellies: 0, buoys: 0, daresTold: 0, expressTold: 0, opponents: 0 }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false, single: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, told: [], signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -146,6 +148,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     // Before there were three levels, a gentle flight was switched on and off.
     saved.settings.level = LEVELS.find((level) => level === data?.settings?.level) ?? (data?.settings?.gentle === true ? 'gentle' : 'classic');
     saved.settings.pair = data?.settings?.pair === true;
+    saved.settings.single = data?.settings?.single === true && !saved.settings.pair;
     const picture = PICTURES.find((name) => name === data?.settings?.picture);
     if (picture) saved.settings.picture = picture;
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;

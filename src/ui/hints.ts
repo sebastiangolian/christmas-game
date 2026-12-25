@@ -12,6 +12,14 @@ export const ROLES: Record<Device, string> = {
   pad: 'One steers with the stick, the other throws with A',
 };
 
+/** Santa steers. */
+export const PRESS: Record<Device, string> = {
+  keys: 'Press any key',
+  mouse: 'Press any key or click',
+  touch: 'Tap anywhere',
+  pad: 'Press any button',
+};
+
 const HINTS: Record<Device, { steer: string; throw: string }> = {
   keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present' },
   mouse: { steer: 'Steer with the mouse or the arrow keys', throw: 'Click to throw a present' },
@@ -86,8 +94,8 @@ export class Hints {
   }
 
   /** A new player on a phone sees a hand that shows how to steer, until they do. */
-  showsHand({ phase, time }: Flight, device: Device): boolean {
-    return !this.steered && !this.knowsHow && device === 'touch' && phase === 'flying' && time > 1.2;
+  showsHand({ phase, time, rules }: Flight, device: Device): boolean {
+    return !rules.steered && !this.steered && !this.knowsHow && device === 'touch' && phase === 'flying' && time > 1.2;
   }
 
   /** Beside somebody who steers with the mouse the other one has the keyboard. */
@@ -135,8 +143,18 @@ export class Hints {
     return night.id === 'harbour' && !showsDares ? 'New tonight: balloons in the fog' : (NEW_TONIGHT[night.id] ?? '');
   }
 
+  /** Santa steers: one short line, always about the same thing. */
+  private single({ s, phase, giant, crown, aim, delivered }: Flight, device: Device): string {
+    if (phase !== 'flying') return '';
+    if (giant && !giant.warm && giant.warmth < 2) return `He is only lonely. ${PRESS[device]}: presents for his heart!`;
+    if (crown?.state === 'open') return `The last present is for the star!${aim.crown ? ` <b>Now!</b> ${PRESS[device]}` : ''}`;
+    if (s < ROLES_UNTIL) return `Santa steers. ${PRESS[device]} to throw a present`;
+    return delivered < 6 && aim.target ? `<b>Now!</b> ${PRESS[device]}` : '';
+  }
+
   /** The line for this moment, or nothing. */
   text(flight: Flight, device: Device, dt: number): string {
+    if (flight.rules.steered) return this.single(flight, device);
     this.steered ||= Math.abs(flight.x) > 2;
     // Two people first have to know who does what.
     if (this.pair && flight.s < ROLES_UNTIL && flight.phase === 'flying') return ROLES[device];

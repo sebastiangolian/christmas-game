@@ -34,6 +34,12 @@ interface Finger {
 /** A, B, X or the right trigger. */
 const isThrowing = ({ buttons }: Gamepad): boolean => [0, 1, 2, 7].some((index) => buttons[index]?.pressed);
 
+/** Anything but the two in the middle, which stop the flight, and the one of the system. */
+const isPressing = ({ buttons }: Gamepad): boolean => buttons.some(({ pressed }, index) => pressed && index !== 8 && index !== 9 && index !== 16);
+
+/** Keys that never throw, not even when all others do. */
+const KEEPS = /^(Escape|Tab|F\d+|(Shift|Control|Alt|Meta)(Left|Right)|CapsLock)$/;
+
 export type Device = 'keys' | 'mouse' | 'touch' | 'pad';
 
 /** Turns keys, mouse, fingers and gamepads into controls for the flight. */
@@ -42,6 +48,8 @@ export class Input {
   device: Device = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
   /** Two on one sleigh: whoever throws takes nothing from the one who steers. */
   private pair = false;
+  /** Santa steers: whatever is pressed throws. */
+  private single = false;
   /** On this flight of a pair the arrow keys steer, so the mouse only throws. */
   private arrows = false;
   private arrowAt = 0;
@@ -90,8 +98,8 @@ export class Input {
   }
 
   /** A new flight. */
-  begin(pair: boolean): void {
-    this.pair = pair;
+  begin(pair: boolean, single = false): void {
+    [this.pair, this.single] = [pair, single];
     this.arrows = false;
     if (this.pressed) this.device = this.pressed;
     this.reset();
@@ -131,6 +139,12 @@ export class Input {
     if (event.target instanceof HTMLInputElement && event.code !== 'Escape') return;
     // Together with Ctrl or Cmd the keys belong to the browser.
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (this.single && this.playing && !KEEPS.test(event.code)) {
+      this.use('keys');
+      event.preventDefault();
+      if (!event.repeat) this.wantsThrow = true;
+      return;
+    }
     if (event.code === 'Escape' || event.code === 'KeyP') {
       if (!event.repeat) this.onPause();
       return;
@@ -158,6 +172,11 @@ export class Input {
   };
 
   private readonly onDown = (event: PointerEvent): void => {
+    // At once: a small finger stays down for long.
+    if (this.single) {
+      this.wantsThrow = true;
+      return;
+    }
     if (event.pointerType === 'mouse') {
       // The mouse steers: the other one throws.
       if (this.pair && !this.arrows && this.device === 'mouse') return;
@@ -248,7 +267,7 @@ export class Input {
     let throwing = false;
     // Before the others: this press may be the first that tells of a second player.
     for (const [i, pad] of allPads()) {
-      const down = isThrowing(pad);
+      const down = this.single ? isPressing(pad) : isThrowing(pad);
       if (down && !this.padsThrowing.has(i)) throwing = true;
       if (down) this.padsThrowing.add(i);
       else this.padsThrowing.delete(i);

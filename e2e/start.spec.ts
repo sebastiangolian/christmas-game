@@ -2021,3 +2021,35 @@ test('a race waits when the gamepad of one of the two goes away', async ({ page 
   });
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
 });
+
+test('with one button Santa steers, and any key throws', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"settings":{"level":"gentle","pair":true}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  const [one, two] = [page.getByRole('button', { name: 'One button' }), page.getByRole('button', { name: 'Two on one sleigh' })];
+  await one.click();
+  // Santa does a part of it, or a friend does.
+  await expect(one).toHaveAttribute('aria-pressed', 'true');
+  await expect(two).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Five hearts. Santa steers, and any key or tap throws.')).toBeVisible();
+  await page.getByRole('button', { name: 'Classic' }).click();
+  await expect(one).toBeHidden();
+  await page.getByRole('button', { name: 'Gentle' }).click();
+  await page.evaluate(() => window.sleigh.start('hollow'));
+  await expect(page.locator('.hint')).toContainText('Santa steers. Press any key or click to throw a present');
+  await page.waitForFunction(() => window.sleigh.flight.aim.target, null, { timeout: 15_000 });
+  await expect(page.locator('.hint')).toContainText('Now!');
+  await page.keyboard.press('KeyG');
+  await page.waitForFunction(() => window.sleigh.flight.delivered === 1);
+  // A letter that stops other flights is a key like all others here, and a present in the snow is no mistake.
+  await page.waitForFunction(() => !window.sleigh.flight.aim.target && !window.sleigh.flight.presents.length);
+  await page.keyboard.press('KeyP');
+  await page.waitForFunction(() => window.sleigh.flight.presents.length === 1);
+  await page.waitForFunction(() => window.sleigh.flight.presents.length === 0);
+  await expect(page.locator('.float-bad')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toContainText('Santa steers. Press any key to throw.');
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(one).toHaveAttribute('aria-pressed', 'true');
+});
