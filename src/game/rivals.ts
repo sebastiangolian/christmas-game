@@ -31,16 +31,17 @@ const WHO = [
 
 /**
  * The three of every night: who leaves out what, and the points that come out of it. The rules fly them, so nothing else has to be kept.
+ * When something else on a course moves a few stars, the numbers stay: nobody loses an opponent who was beaten.
  * Most people beat the first one soon and the second one on a good flight. The third one takes every blue trail, so whoever wants to beat him can follow.
  */
 const LADDER: Record<string, readonly (readonly [leaves: number, sure: boolean, points: number])[]> = {
   hollow: [[7, true, 15400], [14, true, 19450], [14, true, 24680]],
   pines: [[14, false, 19950], [7, true, 23850], [14, true, 32860]],
-  harbour: [[7, false, 15700], [11, true, 27000], [7, true, 37090]],
+  harbour: [[7, false, 15700], [11, true, 27000], [7, true, 37080]],
   peaks: [[6, true, 16750], [11, true, 24300], [18, true, 34770]],
   city: [[8, false, 20820], [7, true, 31370], [9, true, 41000]],
   blizzard: [[6, true, 16250], [7, true, 21700], [11, true, 29930]],
-  candy: [[7, false, 21500], [9, true, 34200], [9, true, 45650]],
+  candy: [[7, false, 21500], [9, true, 34200], [9, true, 45630]],
   clouds: [[8, false, 19340], [11, true, 33890], [7, true, 44850]],
   pole: [[9, false, 22950], [7, true, 32350], [7, true, 53730]],
   newyear: [[7, false, 22800], [8, true, 37150], [14, true, 53060]],

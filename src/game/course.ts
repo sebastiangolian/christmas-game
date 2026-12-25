@@ -111,7 +111,7 @@ const DIP = [[-15, 13.6], [-11, 12.4], [-7, 11.4], [-3, 11], [3, 11], [7, 11.8],
  * to the next one. `house`: metres to a wall, `aside`: to the good line. Whoever is thrown up by a jelly needs more.
  */
 const SPOT = {
-  jelly: { before: 34, behind: 30, after: 16, until: 36, house: 4.6, aside: [0, 2, -2, 4, -4], apart: 230 },
+  jelly: { before: 34, behind: 30, after: 14, until: 33, house: 4.6, aside: [0, 2, -2, 4, -4, 6, -6], apart: 160 },
   buoy: { before: 40, behind: 26, after: 29, until: 18, house: 3, aside: [0, 2, -2, 4, -4, 6, -6, 8, -8], apart: 150 },
 } as const;
 /** In every land of Endless Night that has them. */

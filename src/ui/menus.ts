@@ -46,6 +46,8 @@ export class Menus {
     this.element.addEventListener('input', ({ target }) => {
       if (!(target instanceof HTMLInputElement) || target.readOnly) return;
       const { player, words } = target.dataset;
+      // A link that is already there holds the old words.
+      target.closest('.wrap')?.querySelector('.link')!.replaceChildren();
       if (words !== undefined) {
         this.parcel.words = target.value;
         return;

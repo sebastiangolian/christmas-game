@@ -204,8 +204,8 @@ export class Game {
     if (saved.settings.picture !== settings.picture) this.applyPicture();
     if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh, openCount(saved.windows)), currentTeam(saved.nights, saved.team));
     if (this.state === 'gather' && !saved.party) this.menus.forgetEvening();
-    // Names that somebody is typing stay.
-    if ((this.idle && this.state !== 'gather' && this.state !== 'home') || this.state === 'paused') this.enter(this.state);
+    // Names and words that somebody is typing stay.
+    if ((this.idle && this.state !== 'gather' && this.state !== 'home' && this.state !== 'wrap') || this.state === 'paused') this.enter(this.state);
   }
 
   /** Opens the challenge, the present or the journey in the address, if there is one. `leaving`: the flight or the evening is over because the player goes away. */
@@ -298,8 +298,8 @@ export class Game {
 
   /** Two on one sleigh: the second one throws. */
   private get pair(): boolean {
-    // Whoever sends a gentle challenge tells the friend that Santa throws.
-    return this.level === 'gentle' && this.settings.pair && !this.party && !this.challenge;
+    // Whoever sends a gentle challenge or a present for a child tells the friend that Santa throws.
+    return this.level === 'gentle' && this.settings.pair && !this.party && !this.challenge && !isGift(this.night.id);
   }
 
   /** The daring kind of Endless Night. */
@@ -618,8 +618,7 @@ export class Game {
   }
 
   private async give(): Promise<void> {
-    const { name, words } = this.wrapped;
-    await this.send(writeGift(this.wrapped), `${words || 'Merry Christmas!'}${name ? ` ${name}` : ''} has wrapped a flight for you:`, 'Link to the present', 'Paste it into a message.', true);
+    await this.send(writeGift(this.wrapped), `${this.wrapped.words || 'Merry Christmas!'}\nI have wrapped a flight for you:`, 'Link to the present', 'Paste it into a message.', true);
   }
 
   /** The whole journey as a link, for the other device of the same player. */

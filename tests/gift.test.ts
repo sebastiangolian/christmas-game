@@ -22,6 +22,24 @@ it('arrives as it was wrapped', () => {
   expect(writeGift({ ...present, name: 'Ż'.repeat(28), words: 'ż'.repeat(WORDS_LENGTH) }).length).toBeLessThan(1000);
 });
 
+it('keeps pictures that are joined to one, and nothing else that joins', () => {
+  const words = 'From 👨‍👩‍👧 with ❤️‍🔥 and 👩🏽‍🎄';
+  expect(readGift(`#${writeGift({ ...present, words })}`)!.words).toBe(words);
+  expect(readGift(`#${writeGift({ ...present, words: 'a\u200Db \u200D🎄\u200D' })}`)!.words).toBe('ab 🎄');
+  // Cut in the middle of a family nothing is left that joins.
+  expect(readGift(`#${writeGift({ ...present, words: `${'x'.repeat(WORDS_LENGTH - 2)}👨‍👩‍👧` })}`)!.words).toBe(`${'x'.repeat(WORDS_LENGTH - 2)}👨`);
+});
+
+it('the first presents had no jellies and no buoys, and stay as they were', () => {
+  for (const [land, i] of [['harbour', 2], ['candy', 6]] as const) {
+    const [before, now] = [giftNight(`gift-${i}-1-4711`)!, giftNight(giftCourse(land, 1, 4711))!];
+    expect(new Course(before, before.seed).spots).toEqual([]);
+    expect(new Course(now, now.seed).spots.length).toBeGreaterThan(0);
+    expect(new Course(before, before.seed).targetsUpTo(2000)).toEqual(new Course(now, now.seed).targetsUpTo(2000));
+  }
+  expect(giftNight('gift-2-1-4711-3')).toBeNull();
+});
+
 it('takes no words that hide something, and no more than there is room for', () => {
   const read = readGift(`#${writeGift({ ...present, name: ' a\u202e\n b ', words: 'x'.repeat(500) })}`)!;
   expect(read.name).toBe('a b');
