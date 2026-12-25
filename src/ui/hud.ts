@@ -1,4 +1,4 @@
-import { CHUNK } from '../game/course';
+import { CHUNK, DARE } from '../game/course';
 import { WAGONS } from '../game/express';
 import { nextRank, type Rank } from '../game/ranks';
 import type { Known } from '../store';
@@ -22,6 +22,10 @@ const HINTS: Record<Device, { steer: string; throw: string; pair: string }> = {
 
 /** Long enough to read it twice; then the view is free again. */
 const HINT_TIME = 4;
+/** Flights on which the blue stars are explained, unless somebody catches a whole trail before. */
+const DARE_HINTS = 3;
+/** So many points behind, and with less than half of theirs, there is no race any more. */
+const HOPELESS = 5000;
 /** Seconds for the letters at the beginning. */
 const READING = 5;
 
@@ -52,12 +56,16 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false, dares: false, crown: false };
+  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, daresTold: 0 };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
   private expressHint = 0;
   private dareHint = 0;
+  /** Stars of a blue trail caught so far, and how long that is still worth a word. */
+  private trail = { count: 0, left: 0 };
+  /** The news in the middle: only one at a time, and the more important one stays. */
+  private news: { item: HTMLElement; rank: number; at: number } | null = null;
   /** Two players on one sleigh. */
   pair = false;
   /** The player has moved the sleigh to the side on this flight. */
@@ -121,6 +129,8 @@ export class Hud {
     this.set('lead', '');
     this.expressHint = 0;
     this.dareHint = 0;
+    this.trail = { count: 0, left: 0 };
+    this.news = null;
     this.steered = false;
     this.score = 0;
     this.floats.splice(0).forEach((item) => item.remove());
@@ -133,6 +143,13 @@ export class Hud {
     this.post.innerHTML = `<b>${title}</b><span class="plain">${text}</span>`;
   }
 
+  /** The first time that somebody flies against the own best flight. Letters and the news of the day go first. */
+  introduceGhost(): void {
+    if (this.known.ghost || this.post.innerHTML) return;
+    this.known.ghost = true;
+    this.announce('Your best flight so far', 'It flies beside you as a pale sleigh. Can you beat it?');
+  }
+
   /** A child gets what the letter asked for, and a new team may thank for it. */
   wish({ from }: Wish, team?: string): void {
     this.tell(`A wish came true: ${from}`);
@@ -141,8 +158,7 @@ export class Hud {
 
   /** Good news in a line of its own: below those that are still there. */
   private tell(text: string): void {
-    const lines = this.element.querySelectorAll('.float-wish').length;
-    this.float({ x: window.innerWidth / 2, y: this.firstLine() + this.line * lines }, text, 'wish');
+    this.float({ x: window.innerWidth / 2, y: this.newsLine() }, text, 'wish');
     this.say(text);
   }
 
@@ -150,6 +166,20 @@ export class Hud {
   private firstLine(): number {
     const powers = this.element.querySelector('.powers')!.getBoundingClientRect();
     return Math.max(powers.top + this.line * (window.innerWidth <= 640 ? 2.9 : 1.75), window.innerHeight * 0.2);
+  }
+
+  /** The first free line below the last seconds of the year and the wishes that came true. */
+  private newsLine(): number {
+    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? 1.2 : 0));
+  }
+
+  /** Words in the middle of the picture, where the way ahead is, one at a time. They rise a little, so they begin below the wishes. Whatever matters less waits for nobody and is left out. */
+  private tellInTheMiddle(text: string, rank: 1 | 2 | 3, tone: 'good' | 'perfect' | 'bad' = 'perfect'): void {
+    const now = performance.now();
+    if (this.news?.item.isConnected && this.news.rank > rank && now - this.news.at < 900) return;
+    this.news?.item.remove();
+    const item = this.float({ x: window.innerWidth / 2, y: Math.max(window.innerHeight * 0.36, this.newsLine() + this.line) }, text, tone);
+    this.news = item && { item, rank, at: now };
   }
 
   /** From one line of large words to the next. */
@@ -183,7 +213,7 @@ export class Hud {
       this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m${this.record ? `<small>record ${number.format(this.record)} m</small>` : ''}`);
       if (this.record && flight.s > this.record && flight.phase === 'flying') {
         this.record = 0;
-        this.float({ x: window.innerWidth / 2, y: Math.max(window.innerHeight * 0.34, this.firstLine() + this.line) }, 'Further than ever before!', 'perfect');
+        this.tellInTheMiddle('Further than ever before!', 3);
         this.say('Further than ever before');
       }
       if (this.ahead && flight.s >= this.ahead.metres && flight.phase === 'flying') {
@@ -197,7 +227,9 @@ export class Hud {
     const { giant } = flight;
     this.set('giant', giant && !giant.warm ? `<span class="giant-name">Snow Giant</span><span class="warmth" role="img" aria-label="His heart: ${giant.warmth} of ${HEART_SIZE}">${Array.from({ length: HEART_SIZE }, (_, i) => `<i class="${i < giant.warmth ? 'on' : ''}"></i>`).join('')}</span>` : '');
     this.element.classList.toggle('is-giant', giant !== null && !giant.warm);
+    this.trail.left -= dt;
     const powers = [
+      this.trail.left > 0 && this.trail.count < DARE.count ? `<span class="trail">${icons.star}${this.trail.count}/${DARE.count}</span>` : '',
       flight.comet > 0 ? `<span>${icons.comet}Comet ${Math.ceil(flight.comet)}</span>` : '',
       flight.magnet > 0 ? `<span>${icons.magnet}Magnet ${Math.ceil(flight.magnet)}</span>` : '',
     ];
@@ -224,7 +256,8 @@ export class Hud {
     this.element.querySelectorAll('.float-count, .float-tick').forEach((item) => item.remove());
     // There are still chimneys to reach: only the last seconds stand in the middle of the way.
     const last = left <= 3;
-    this.float({ x: window.innerWidth / 2, y: last ? window.innerHeight * 0.42 : this.firstLine() + this.line * 0.2 }, String(left), last ? 'count' : 'tick');
+    // The large ones stand beside the tree: in front of it hangs the star for the last present.
+    this.float({ x: window.innerWidth * (last ? 0.2 : 0.5), y: last ? window.innerHeight * 0.42 : this.firstLine() + this.line * 0.2 }, String(left), last ? 'count' : 'tick');
     if (left === 10) this.say('Ten seconds to midnight');
   }
 
@@ -239,6 +272,8 @@ export class Hud {
     }
     const lead = flight.score - rival.trace.scoreAt(flight.s);
     if (!flight.score && !lead) return;
+    // Nobody wants to read for a whole minute how hopeless it is.
+    if (lead < -HOPELESS && -lead > flight.score) return this.set('lead', '');
     const [tone, words] = lead > 0 ? ['ahead', `▲ ${number.format(lead)} ahead of`] : lead < 0 ? ['behind', `▼ ${number.format(-lead)} behind`] : ['even', 'Level with'];
     this.set('lead', `<span class="is-${tone}">${words} ${escape(rival.name)}</span>`);
   }
@@ -257,43 +292,44 @@ export class Hud {
       if (at) at.x += at.x < window.innerWidth / 2 ? -120 : 120;
       this.float(at, `+${number.format(event.points)}`, 'perfect');
     } else if (event.type === 'warm') {
-      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.36 }, 'His heart is warm!', 'perfect');
+      this.tellInTheMiddle('His heart is warm!', 3);
       this.say('The heart of the Snow Giant is warm. The storm is over.');
     } else if (event.type === 'loaded') {
       this.known.express = true;
       this.float(project(event.x, event.y + 5, event.s), `${event.count}/${WAGONS.length} +${number.format(event.points)}`, 'good');
       this.say(`${event.count} of ${WAGONS.length} cars of the express are full.`);
     } else if (event.type === 'express') {
-      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `Full steam! +${number.format(event.points)}`, 'perfect');
+      this.tellInTheMiddle(`Full steam! +${number.format(event.points)}`, 3);
     } else if (event.type === 'wreath') {
-      this.float({ x: window.innerWidth / 2, y: Math.max(window.innerHeight * 0.3, this.firstLine() + this.line * (1 + this.element.querySelectorAll('.float-wish').length)) }, `${event.streak > 1 ? `${event.streak} wreaths! ` : ''}+${event.points}`, 'good');
+      this.tellInTheMiddle(`${event.streak > 1 ? `${event.streak} wreaths! ` : ''}+${event.points}`, 1, 'good');
+    } else if (event.type === 'dared') {
+      this.trail = { count: event.count, left: 1.2 };
     } else if (event.type === 'dare') {
       this.known.dares = true;
-      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.4 }, `Daring! +${number.format(event.points)}`, 'perfect');
+      this.trail.left = 0;
+      this.tellInTheMiddle(`Daring! +${number.format(event.points)}`, 3);
       this.say(`Daring! Every present counts ${event.multiplier} times.`);
     } else if (event.type === 'crown') {
-      // Under the numbers that count down to midnight.
-      const place = { x: window.innerWidth / 2, y: window.innerHeight * (this.countdown < 11 ? 0.56 : 0.4) };
       if (event.hit) {
         this.known.crown = true;
-        this.float(place, `The star shines! +${number.format(event.points)}`, 'perfect');
+        this.tellInTheMiddle(`The star shines! +${number.format(event.points)}`, 3);
         this.say('The last present has reached the star. It shines.');
-      } else this.float(place, 'Just past the star', 'bad');
+      } else this.tellInTheMiddle('Just past the star', 2, 'bad');
     } else if (event.type === 'magpie') {
       this.say('A magpie has stolen presents. Fly through them to get them back.');
     } else if (event.type === 'caught') {
       this.known.magpie = true;
       const at = project(event.loot.x, event.loot.y + 3, event.loot.s);
       this.float(at, `${event.count} saved +${number.format(event.points)}`, 'good');
-      this.say(`${event.count} presents saved.`);
+      this.say(`${event.count} ${event.count === 1 ? 'present' : 'presents'} saved.`);
     } else if (event.type === 'magpie-gone') {
-      if (event.points) this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `All ${event.all} presents saved! +${number.format(event.points)}`, 'perfect');
+      if (event.points) this.tellInTheMiddle(`All ${event.all} presents saved! +${number.format(event.points)}`, 3);
       this.say(`The magpie is gone. ${event.count} of ${event.all} presents saved.`);
     } else if (event.type === 'arrived' && this.countdown < 11) {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, 'Happy New Year!', 'midnight');
       this.say('Midnight. Happy New Year!');
     } else if (event.type === 'close') {
-      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
+      this.tellInTheMiddle(`Close! +${event.points}`, 1, 'good');
     } else if (event.type === 'wasted') {
       const at = project(event.x, 1.5, event.s + 6);
       // Beside the sleigh: the next throw is aimed right in front of it.
@@ -301,12 +337,12 @@ export class Hud {
       this.float(at, event.fault ? FAULTS[event.fault] : 'Missed', 'bad');
     } else if (event.type === 'pickup') {
       const text = { magnet: 'Star magnet!', comet: 'Comet!', cocoa: event.healed ? 'Hot cocoa: +1 heart' : 'Hot cocoa: +150' }[event.pickup.kind];
-      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.4 }, text, 'perfect');
+      this.tellInTheMiddle(text, 2);
     } else if (event.type === 'hit') {
       this.element.classList.remove('is-hurt');
       void this.element.offsetWidth; // Starts the flash again.
       this.element.classList.add('is-hurt');
-      this.say(`Hit. ${event.hearts} hearts left.`);
+      this.say(`Hit. ${event.hearts} ${event.hearts === 1 ? 'heart' : 'hearts'} left.`);
     }
   }
 
@@ -328,9 +364,14 @@ export class Hud {
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
     if (!this.known.dares && this.knowsHow && flight.showsDares && this.dareHint < HINT_TIME) {
       const near = [0, 1].flatMap((i) => flight.course.chunk(Math.floor(flight.s / CHUNK) + i).dares).some(({ stars }) => stars[0]!.s > flight.s && stars[0]!.s < flight.s + 75);
-      if (near) {
+      if (near && !this.dareHint && this.known.daresTold < DARE_HINTS) {
+        this.known.daresTold++;
+        this.dareHint = 1e-6;
+      }
+      // Once it is there it stays long enough to read, and does not come back on this flight.
+      if (this.dareHint) {
         this.dareHint += dt;
-        return 'Blue stars pass close to danger. Dare to catch all five!';
+        return 'Dare to catch all five blue stars: every present counts more!';
       }
     }
     const { express } = flight;
@@ -368,16 +409,19 @@ export class Hud {
     return this.element.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
   }
 
-  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'wish' | 'bad' | 'count' | 'tick' | 'midnight'): void {
-    if (!at) return;
+  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'wish' | 'bad' | 'count' | 'tick' | 'midnight'): HTMLElement | null {
+    if (!at) return null;
     const item = document.createElement('span');
     item.className = `float float-${tone}`;
     item.textContent = text.trim();
-    item.style.left = `${Math.min(window.innerWidth - 80, Math.max(80, at.x))}px`;
     item.style.top = `${Math.min(window.innerHeight - 60, Math.max(110, at.y))}px`;
     this.element.querySelector('.floats')!.append(item);
+    // Whole words, also next to the edge.
+    const half = item.offsetWidth / 2 + 8;
+    item.style.left = `${Math.max(half, Math.min(window.innerWidth - half, at.x))}px`;
     this.floats.push(item);
     item.addEventListener('animationend', () => item.remove());
     if (this.floats.length > 6) this.floats.shift()!.remove();
+    return item;
   }
 }

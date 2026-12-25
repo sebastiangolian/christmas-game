@@ -1339,3 +1339,44 @@ test('the last present lights the star, and without it the tree lights up too', 
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Fly again' })).toBeVisible({ timeout: 2_000 });
 });
+
+test('there is one word at a time in the middle, and the countdown has a line to itself', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}}}'));
+  await page.goto('/?test&quality=minimal');
+  const boxes = (selector: string) => page.locator(selector).evaluateAll((items) => items.map((item) => ({ text: item.textContent!, ...(item.getBoundingClientRect().toJSON() as DOMRect) })));
+  await page.evaluate(() => {
+    window.sleigh.start('pines');
+    window.sleigh.skip(1);
+    const { flight } = window.sleigh;
+    flight.events.push({ type: 'close', points: 300 }, { type: 'dare', points: 750, multiplier: 3 }, { type: 'close', points: 300 });
+    window.sleigh.skip(1 / 60);
+  });
+  expect((await boxes('.float')).map(({ text }) => text)).toEqual(['Daring! +750']);
+
+  // A wish that comes true in the last ten seconds of the year.
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('newyear');
+    const { flight } = window.sleigh;
+    while (flight.finish - flight.s > flight.speed * 14) window.sleigh.skip(0.1);
+    document.querySelectorAll('.float').forEach((item) => item.remove());
+  });
+  await page.waitForFunction(() => document.querySelector('.float-tick') && document.querySelector('.float-wish'), undefined, { timeout: 25_000 });
+  const [tick] = await boxes('.float-tick');
+  for (const wish of await boxes('.float-wish')) expect(wish.top).toBeGreaterThan(tick!.top + tick!.height * 0.6);
+});
+
+test('the letters leave the way free in a wide window, and the pale sleigh is explained once', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9,"wishes":[0,1,2]}},"traces":{"hollow":"AAAABBBB"}}'));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => window.sleigh.start('pines'));
+  await expect(page.locator('.post')).toContainText('Letters for this night');
+  expect((await page.locator('.post').boundingBox())!.x + (await page.locator('.post').boundingBox())!.width).toBeLessThan(1366 * 0.33);
+  // Nothing else to read on this one.
+  await page.evaluate(() => window.sleigh.start('hollow'));
+  await expect(page.locator('.post')).toContainText('It flies beside you as a pale sleigh');
+  await page.evaluate(() => window.sleigh.start('hollow'));
+  await expect(page.locator('.post')).toBeEmpty();
+});
