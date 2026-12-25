@@ -124,7 +124,7 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .float { position: absolute; translate: -50% -50%; font-weight: 800; font-size: 1.25rem; white-space: nowrap; animation: float 0.95s ease-out forwards; }
 .float-perfect { color: var(--gold); font-size: 1.5rem; }
 /* Seldom and worth reading: it stays longer, and does not rise into the magnet or the comet above it. */
-.float-wish { color: var(--gold); font-size: 1.5rem; animation: wish 2.4s ease-out forwards; }
+.float-wish { color: var(--gold); font-size: min(1.5rem, 4.8vw); animation: wish 2.4s ease-out forwards; }
 .float-count { color: #fff3c4; font-family: var(--display); font-size: clamp(3rem, 9vw, 6rem); animation-duration: 1.2s; }
 .float-tick { color: #fff3c4; font-family: var(--display); font-size: 2.6rem; animation: wish 1.1s ease-out forwards; }
 .float-midnight { color: #fff3c4; font-family: var(--display); font-size: min(6rem, 8.6vw); animation-duration: 3s; }
@@ -451,7 +451,7 @@ img.swatch { filter: none; }
   .combo { grid-row: 3; }
   .goals { grid-row: 3; grid-column: 2; margin-top: 0.4rem; gap: 0.3rem; }
   .goals span { padding: 0.1rem 0.45rem; font-size: 0.85rem; }
-  .powers { top: calc(9.5rem + var(--notch)); left: auto; right: max(0.8rem, env(safe-area-inset-right)); translate: none; flex-direction: column; align-items: end; }
+  .powers { top: calc(10rem + var(--notch)); left: auto; right: max(0.8rem, env(safe-area-inset-right)); translate: none; flex-direction: column; align-items: end; }
   .giant { top: calc(4.9rem + var(--notch)); }
   .panel { padding: 1.3rem 1rem; }
   .numbers { gap: 0.3rem; }

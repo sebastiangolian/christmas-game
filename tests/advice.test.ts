@@ -45,3 +45,19 @@ it('is counted during the flight', () => {
     expect(hits).toBe(flight.hits);
   }
 });
+
+it('does not say that nobody threw at a chimney when the throw came far too early', () => {
+  const night = NIGHTS[0]!;
+  const flight = new Flight(night, night.seed);
+  const thrown = new Set<number>();
+  // Once for every chimney, about a second before the right moment.
+  fly(flight, (now) => {
+    now.safe = 1;
+    const next = now.course.targetsUpTo(now.s + 60).find(({ target }) => target!.s > now.s && !thrown.has(target!.id))?.target;
+    const throwing = !!next && next.s - now.s < 52;
+    if (throwing) thrown.add(next.id);
+    return { ...autopilot(now), throwing };
+  });
+  expect(adviceFor(flight.mishaps, false, false)).toContain('too early');
+  expect(flight.mishaps.skipped).toBeLessThan(3);
+});

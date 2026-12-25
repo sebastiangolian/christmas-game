@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHUNK, Course } from '../src/game/course';
 import { HOUSES } from '../src/game/houses';
 import { ENDLESS, landAt, NIGHTS, type Land, type Night } from '../src/game/nights';
+import { hasTrack, trackX } from '../src/game/track';
 import type { Model } from '../src/render/builder';
 import { LANDS, type PropKind } from '../src/render/lands';
 import { buildProp } from '../src/render/models/props';
@@ -70,4 +71,16 @@ describe.each(nights)('the ground of $name', (night) => {
     // Pines and peaks have no houses on their slopes.
     if (night.land !== 'pines' && night.land !== 'peaks') expect(count).toBeGreaterThan(10);
   });
+});
+
+it.each(nights)('nothing long stands in a house or on the rails of $name', (night) => {
+  const course = new Course(night, night.seed);
+  for (let index = 0; index * CHUNK < night.length; index++) {
+    const { props, houses } = decorate(night, night.seed, course.chunk(index));
+    for (const { kind, x, s } of props.filter((prop) => prop.kind === 'ship' || prop.kind === 'deer')) {
+      const room = kind === 'ship' ? 10 : 6.5;
+      for (const house of houses) expect(Math.hypot(house.x - x, house.s - s), `${kind} at ${s.toFixed()}`).toBeGreaterThan(room);
+      if (hasTrack(night, s)) expect(Math.abs(x - trackX(s)), `${kind} at ${s.toFixed()}`).toBeGreaterThan(room);
+    }
+  }
 });

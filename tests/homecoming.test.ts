@@ -27,9 +27,9 @@ it('tells about everything that a first flight brings', () => {
   expect(newBest).toBe(false);
   expect(news).toEqual([`${second.name} is open now.`, 'New on your tree: Little house.', 'Every wreath of this night is yours!', expect.stringMatching(/^New in the workshop: /)]);
   expect(saved.nights.hollow).toEqual({ rating: 3, score: 1000, wreaths: true, wishes: [0, 1] });
-  // The same again is no news.
+  // The same again is no news, a better score is.
   expect(land(saved, { rating: 3, allWreaths: true, wishes: [0] })).toEqual({ newBest: false, news: [] });
-  expect(land(saved, { rating: 1, score: 1005 })).toEqual({ newBest: true, news: [] });
+  expect(land(saved, { rating: 1, score: 1005 })).toEqual({ newBest: true, news: ['A new best score!'] });
 });
 
 it('keeps daring and usual flights apart', () => {
@@ -62,7 +62,7 @@ it('measures Endless Night in metres', () => {
   expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1500.7, phase: 'lost' } }).newBest).toBe(false);
   expect(saved.distance).toBe(1500);
   expect(land(saved, { night: ENDLESS, rating: 0, score: 9999, flight: { s: 1400, phase: 'lost' } }).newBest).toBe(false);
-  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1600, phase: 'lost' } })).toEqual({ newBest: true, news: [] });
+  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1600, phase: 'lost' } })).toEqual({ newBest: true, news: ['Your longest flight so far!'] });
   expect(saved.traces).toEqual({});
   expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 6100, phase: 'lost' } }).news).toEqual(['From now on you are a Star Wanderer!']);
   // A shorter one later brings no old name again.

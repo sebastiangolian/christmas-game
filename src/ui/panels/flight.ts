@@ -114,7 +114,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       <p>${message}</p>
       ${details.advice && details.news.length < 3 ? `<p class="advice">${details.advice}</p>` : ''}
       ${details.offerGentle ? '<p>A gentle flight has five hearts, and Santa throws by himself.</p>' : ''}
-      ${newsLines(details.news.length ? details.news : details.newBest ? [details.distance === null ? 'A new best score!' : 'Your longest flight so far!'] : [])}
+      ${newsLines(details.news)}
       <dl class="numbers">
         <div><dt>Score</dt><dd>${number.format(result.score)}</dd></div>
         <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>

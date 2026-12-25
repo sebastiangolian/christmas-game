@@ -47,23 +47,23 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   keepTrace(saved, landing);
   const now = saved.nights;
   const rank = endless ? rankOf(distance) : null;
-  return {
-    newBest: endless ? landing.record > 0 && distance > landing.record : best.newBest,
-    news: [
-      ...(rank && rank.metres > landing.record ? [`From now on you are a ${rank.name}!`] : []),
-      ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
-      ...(daily?.month ? [`Every window of ${daily.month} is open!`] : daily?.opened && landing.late ? ['Another window of your calendar is open.'] : []),
-      ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
-      ...(best.opened ? [`${best.opened.name} is open now.`] : []),
-      ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
-      ...(now[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
-      ...namesOf('New on your tree', newKeepsakes(before, now).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
-      ...(result.allWreaths && !endless && !daily && !before[night.id]?.wreaths ? ['Every wreath of this night is yours!'] : []),
-      ...(totalStars(before) < ENDLESS_STARS && totalStars(now) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
-      ...namesOf('New in the stable', newTeams(before, now)),
-      ...namesOf('New in the workshop', newSleighs(before, now)),
-    ],
-  };
+  const newBest = endless ? landing.record > 0 && distance > landing.record : best.newBest;
+  const news = [
+    ...(rank && rank.metres > landing.record ? [`From now on you are a ${rank.name}!`] : []),
+    ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
+    ...(daily?.month ? [`Every window of ${daily.month} is open!`] : daily?.opened && landing.late ? ['Another window of your calendar is open.'] : []),
+    ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
+    ...(best.opened ? [`${best.opened.name} is open now.`] : []),
+    ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
+    ...(now[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
+    ...namesOf('New on your tree', newKeepsakes(before, now).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
+    ...(result.allWreaths && !endless && !daily && !before[night.id]?.wreaths ? ['Every wreath of this night is yours!'] : []),
+    ...(totalStars(before) < ENDLESS_STARS && totalStars(now) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
+    ...namesOf('New in the stable', newTeams(before, now)),
+    ...namesOf('New in the workshop', newSleighs(before, now)),
+  ];
+  // Larger news say it well enough.
+  return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'] };
 };
 
 /** What a flight has done to the calendar and the days in a row. */

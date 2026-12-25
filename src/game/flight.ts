@@ -242,6 +242,12 @@ export class Flight {
     return Number.isFinite(this.night.length) ? this.course.targetCount + (this.night.giantAt ? HEART_SIZE : 0) : this.passed;
   }
 
+  /** Stolen presents that can still be caught. While nobody knows whether the magpie comes again there is no end to them. */
+  get lootAhead(): number {
+    if (this.theft) return this.theft.loot.filter(({ id, s }) => !this.caughtLoot.has(id) && s > this.s - CATCH_REACH).length;
+    return this.plan && !this.plan.done ? Infinity : 0;
+  }
+
   drainEvents(): FlightEvent[] {
     const { events } = this;
     this.events = [];
@@ -533,7 +539,9 @@ export class Flight {
       if (!this.promised.has(target.id)) {
         this.breakCombo();
         this.events.push({ type: 'passed', target });
-        if (this.s - this.lastThrow > UNTRIED) this.mishaps.skipped++;
+        // A throw after the chimney before it was meant for this one, however early it came.
+        const since = house.s - (houses[this.nextTarget - 2]?.s ?? 0);
+        if (this.s - this.lastThrow > Math.max(UNTRIED, since)) this.mishaps.skipped++;
       }
     }
   }

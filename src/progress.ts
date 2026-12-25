@@ -75,7 +75,8 @@ export const record = (progress: Progress, night: Night, result: Result, daring 
   const wasOpen = next ? isOpen(progress, next) : true;
   const rating = Math.max(before.rating, result.rating) as NightRecord['rating'];
   const crown = before.crown || (daring && result.rating === 3);
-  const need = (step: number): number => Math.max(1, Math.ceil(step * result.targets) - result.delivered);
+  // A flight that was lost has missed more than presents.
+  const need = (step: number): number | undefined => (result.lost ? undefined : Math.max(1, Math.ceil(step * result.targets) - result.delivered));
   // A daring course has other chimneys, so it says nothing about the usual one.
   const missing = rating === 3 ? undefined : fewest(rating === before.rating ? before.missing : undefined, daring ? undefined : need(RATING_STEPS[rating]!));
   const missingCrown = crown ? undefined : fewest(before.missingCrown, daring ? need(RATING_STEPS[2]) : undefined);

@@ -107,12 +107,20 @@ export const chimneyOf = (house: Pick<House, 'kind' | 'x' | 's' | 'facing'>) => 
  * Everything that stands or floats along one night. The same seed gives the same course, and parts
  * are made on demand, so an endless night costs no more than a short one.
  */
+/** Metres along the valley of the things in it. */
+export interface Contents {
+  wreaths: number[];
+  stars: number[];
+  cocoa: number[];
+  hazards: Pick<Hazard, 'kind' | 's'>[];
+}
+
 export class Course {
   private readonly targetHouses: House[] = [];
   private readonly random: Random;
   private readonly chunks = new Map<number, Chunk>();
   private complete = false;
-  private wreathTotal: number | null = null;
+  private contents: Contents | null = null;
   /** Where the last arch of a part stands, for the part behind it. */
   private readonly lastArch = new Map<number, number>();
 
@@ -158,11 +166,22 @@ export class Course {
 
   /** Number of wreaths in a night that ends. */
   get wreathCount(): number {
-    if (this.wreathTotal !== null) return this.wreathTotal;
-    let count = 0;
-    // Built on the side, so the parts in use keep their state.
-    for (let index = 0; index * CHUNK < this.night.length; index++) count += (this.chunks.get(index) ?? this.build(index)).wreaths.length;
-    return (this.wreathTotal = count);
+    return this.content.wreaths.length;
+  }
+
+  /** Where everything lies in a night that ends. */
+  get content(): Contents {
+    if (this.contents) return this.contents;
+    const all: Contents = { wreaths: [], stars: [], cocoa: [], hazards: [] };
+    for (let index = 0; index * CHUNK < this.night.length; index++) {
+      // Built on the side, so the parts in use keep their state.
+      const { wreaths, stars, pickups, hazards } = this.chunks.get(index) ?? this.build(index);
+      all.wreaths.push(...wreaths.map(({ s }) => s));
+      all.stars.push(...stars.map(({ s }) => s));
+      all.cocoa.push(...pickups.filter(({ kind }) => kind === 'cocoa').map(({ s }) => s));
+      all.hazards.push(...hazards.map(({ kind, s }) => ({ kind, s })));
+    }
+    return (this.contents = all);
   }
 
   /** Number of marked chimneys in a night that ends. */
