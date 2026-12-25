@@ -10,7 +10,7 @@ import { Flight, STEP, type Controls } from './game/flight';
 import { DAWN_RULES, RULES, type Level } from './game/rules';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
-import { courseId, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
+import { courseId, daringNight, ENDLESS, endlessNight, isSameDaring, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot, Errands } from './game/pilot';
 import { rate, RATING_STEPS } from './game/rating';
@@ -255,7 +255,7 @@ export class Game {
     this.hold = 0;
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, to the flight of another day or to houses that have moved since. Those are only for fun.
-    this.counts = !party && (this.level === 'daring' || course.edition === night.edition) && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
+    this.counts = !party && (this.level === 'daring' ? isSameDaring(course, daringNight(night)) : course.edition === night.edition) && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
     const best = Trace.read(this.saved.traces[courseOf(night, day, this.level)]);
     const team = currentTeam(this.saved.nights, this.saved.team);
     // Somebody of the story flies along until all three are beaten. A night without a star has enough to look at.
@@ -328,7 +328,7 @@ export class Game {
 
   /** Another land to begin in than last time. The first flight without an end begins at home. */
   private nextEndless(): Night {
-    if (!this.saved[longestKey(this.level)]) return endlessNight(0);
+    if (!this.saved.distance && !this.saved.dawn) return endlessNight(0);
     let seed = Date.now() % 1e6;
     if (landAt(endlessNight(seed), 0).land === this.home) seed++;
     const night = endlessNight(seed);
@@ -584,7 +584,7 @@ export class Game {
 
   /** For the first line of the news in a chat. */
   private get beatenToday(): string {
-    const beaten = this.level === 'classic' ? opponentsOver(this.night).filter(({ points }) => points < this.flight.score).at(-1) : null;
+    const beaten = this.level === 'classic' && !this.late ? opponentsOver(this.night).filter(({ points }) => points < this.flight.score).at(-1) : null;
     return beaten ? `, ahead of ${beaten.name}` : '';
   }
 
@@ -780,7 +780,7 @@ export class Game {
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.row.best, perfects: flight.perfects, lost: flight.phase === 'lost',
       advice: race ? null : result.rating < 3 ? adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow)
-        : flight.rules.autoThrow ? null : richerWith(flight.mishaps, flight.course.content.dares.length - flight.dares, flight.perfects, flight.delivered),
+        : flight.rules.autoThrow ? null : richerWith(flight.mishaps, flight.rules.calm ? 0 : flight.course.content.dares.length - flight.dares, flight.perfects, flight.delivered),
       newBest, news, behind, distance, record: this.record, race, level: this.level, pair: this.pair, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       before: { rating: before[night.id]?.rating ?? 0, score: (this.level === 'daring' ? before[night.id]?.daring : before[night.id]?.score) ?? 0 },
       // After the last night nothing else says where to go.

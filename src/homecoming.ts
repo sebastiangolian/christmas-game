@@ -94,6 +94,7 @@ const raceOf = (opponents: readonly Opponent[], best: number, score: number, tog
   if (!rival) return null;
   const beaten = opponents.filter(({ points }) => points >= rival.points && points < score);
   if (beaten.length) return { won: true, text: `You have beaten ${listOf(beaten)}! ${invitation(opponents, score) || 'Nobody is better than you here.'}` };
+  if (together && score === rival.points) return { won: false, text: `${points.format(score)} points: exactly as many as ${rival.name}!` };
   return together ? { won: false, text: `${sentence(rival.name)}: ${points.format(rival.points)}. You were ${points.format(rival.points - score)} behind.` } : null;
 };
 

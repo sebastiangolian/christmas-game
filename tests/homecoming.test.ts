@@ -39,6 +39,7 @@ it('tells whom a flight has beaten, who comes next and how little was missing', 
   const saved = start({});
   expect(land(saved, { rating: 1, score: 9000 }).news.at(-1)).toBe(`Elf Pim flies beside you next time: ${number(pim)} points.`);
   expect(land(saved, { rating: 1, score: pim - 200 }).behind).toBe(`Elf Pim: ${number(pim)}. You were 200 behind.`);
+  expect(land(saved, { rating: 1, score: pim }).behind).toBe(`${number(pim)} points: exactly as many as Elf Pim!`);
   expect(land(saved, { rating: 1, score: pim - 5000 })).toMatchObject({ news: [], behind: `Elf Pim: ${number(pim)}. You were 5,000 behind.` });
   expect(land(saved, { rating: 1, score: claus + 5 }).news).toEqual([`You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: ${number(wind)} points.`]);
   // On a gentle flight and on the course for experts nobody of them is there.
