@@ -141,6 +141,7 @@ test('stars open sleighs and Endless Night', async ({ page }) => {
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).sleigh ?? 'classic')).not.toBe('gingerbread');
   await page.getByRole('button', { name: 'Evergreen' }).click();
   await expect(page.getByRole('button', { name: 'Evergreen' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(/only to look at/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to the journey' }).click();
   await page.getByRole('button', { name: /Endless Night/ }).click();
   // Without steering the sleigh is lost sooner or later.
@@ -331,6 +332,28 @@ test('the map remembers where the player comes from, and what is still missing',
   await expect(page.getByRole('button', { name: /Endless Night/ })).toBeFocused();
 });
 
+test('a record and the logbook stay when the player leaves', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":3,"score":9}},"distance":500,"logbook":{"flights":9,"presents":95,"metres":9000}}'));
+  await page.reload();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('endless');
+    while (window.sleigh.flight.s < 900) window.sleigh.skip(0.5);
+  });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(page.getByRole('button', { name: /Endless Night/ })).toContainText(/Longest flight\s*9\d\d m/);
+  const { logbook } = await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!));
+  expect([logbook.flights, logbook.presents > 100, logbook.metres > 9800]).toEqual([10, true, true]);
+  // The round number is told with the next result.
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.skip(150);
+  });
+  await expect(page.getByText('100 presents are in your logbook!')).toBeVisible();
+});
+
 test('a night brings a keepsake for the tree', async ({ page }) => {
   await open(page);
   await page.evaluate(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9,"crown":true}}}'));
@@ -346,7 +369,7 @@ test('a night brings a keepsake for the tree', async ({ page }) => {
   await page.getByRole('button', { name: 'Workshop' }).click();
   await page.getByRole('button', { name: 'Tree' }).click();
   await expect(page.getByText('You have 2 of 10.')).toBeVisible();
-  await expect(page.getByText(/^\d+ presents delivered, 2 km flown$/)).toBeVisible();
+  await expect(page.getByText(/^In your logbook: \d+ presents, 2 km$/)).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Little house' })).toContainText('In a golden ring');
   await expect(page.getByRole('listitem').filter({ hasText: 'Still missing' })).toHaveCount(8);
   // The sleigh circles the tree and nothing ends the flight.

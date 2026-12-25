@@ -214,6 +214,37 @@ test('no card on the map cuts its own words', async ({ page }) => {
   expect(widths).toEqual([0, 0]);
 });
 
+test('the buttons of a result with a gentle offer stay inside a phone on its side', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await open(page, SAVED);
+  await page.evaluate(() => {
+    window.sleigh.start('harbour');
+    window.sleigh.flight.hearts = 99;
+    window.sleigh.skip(150);
+  });
+  await expect(page.getByRole('button', { name: 'Gentle flight' })).toBeVisible();
+  const outside = await page.locator('.buttons button').evaluateAll((buttons) => {
+    const panel = document.querySelector('.panel')!.getBoundingClientRect();
+    return buttons.map((button) => button.getBoundingClientRect()).filter(({ left, right }) => left < panel.left || right > panel.right).length;
+  });
+  expect(outside).toBe(0);
+});
+
+test('up on the scrolled map goes to the card above, not to the head that stays in view', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 });
+  await open(page, JSON.stringify({ nights: Object.fromEntries(['hollow', 'pines', 'harbour', 'peaks', 'city', 'blizzard'].map((id) => [id, { rating: 3, score: 9 }])) }));
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /The Great Blizzard/ }).focus();
+  for (const name of [/Crystal Peaks/, /Whispering Pines/]) {
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('button', { name })).toBeFocused();
+  }
+  // Nothing with the focus lies under the head.
+  await page.keyboard.press('ArrowUp');
+  const [head, focused] = await page.evaluate(() => [document.querySelector('.map header')!.getBoundingClientRect().bottom, document.activeElement!.getBoundingClientRect().top]);
+  expect(focused).toBeGreaterThanOrEqual(head! - 8);
+});
+
 test('arrow keys move through the map', async ({ page }) => {
   await open(page, SAVED);
   await page.keyboard.press('Enter');

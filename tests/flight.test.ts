@@ -356,14 +356,25 @@ describe('the Snow Giant', () => {
 });
 
 describe('gentle rules', () => {
-  it('forgives a press at the wrong moment', () => {
+  it.each([NIGHTS[0]!, NIGHTS.find(({ giantAt }) => giantAt)!])('forgives a press at the wrong moment in $name', (night) => {
+    let missed = 0;
     const taps = (flight: Flight, often: boolean) => {
       let step = 0;
-      while (flight.phase === 'flying') flight.step({ ...autopilot(flight), throwing: often && step++ % 40 === 0 });
+      while (flight.phase === 'flying') {
+        const controls = autopilot(flight);
+        // Not always in front of the giant.
+        const goal = flight.giant && step % 400 < 200 ? { x: -controls.goal!.x, y: controls.goal!.y } : controls.goal;
+        flight.step({ ...controls, goal, throwing: often && step % 40 === 0 });
+        step++;
+        for (const { type } of flight.drainEvents()) if (type === 'wasted') missed++;
+      }
       return flight;
     };
-    const quiet = taps(new Flight(NIGHTS[0]!, NIGHTS[0]!.seed, RULES.gentle), false);
-    const busy = taps(new Flight(NIGHTS[0]!, NIGHTS[0]!.seed, RULES.gentle), true);
+    const quiet = taps(new Flight(night, night.seed, RULES.gentle), false);
+    const without = missed;
+    missed = 0;
+    const busy = taps(new Flight(night, night.seed, RULES.gentle), true);
+    expect(missed).toBeLessThanOrEqual(without);
     expect(busy.bestCombo).toBe(quiet.bestCombo);
     expect(busy.delivered).toBe(quiet.delivered);
     expect(busy.score).toBeGreaterThan(quiet.score * 0.75);

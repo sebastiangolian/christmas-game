@@ -13,6 +13,8 @@ export const moveFocus = (root: HTMLElement, dx: number, dy: number): void => {
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   };
   const from = middle(current);
+  // It stays in view above a list that has scrolled, but it is not the next thing on the way up.
+  const head = root.querySelector('.is-scrolled header');
   let best: HTMLElement | null = null;
   let bestCost = Infinity;
   for (const button of buttons) {
@@ -22,7 +24,7 @@ export const moveFocus = (root: HTMLElement, dx: number, dy: number): void => {
     const aside = Math.abs((to.x - from.x) * dy) + Math.abs((to.y - from.y) * dx);
     if (along < 8) continue;
     // Things that really lie in this direction come before those far to the side.
-    const cost = along + aside * 2 + (aside > along * 1.5 ? 10_000 : 0);
+    const cost = along + aside * 2 + (aside > along * 1.5 ? 10_000 : 0) + (head?.contains(button) && !head.contains(current) ? 20_000 : 0);
     if (cost < bestCost) [best, bestCost] = [button, cost];
   }
   best?.focus();
