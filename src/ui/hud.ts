@@ -13,11 +13,19 @@ import type { Wish } from '../game/wishes';
 import { icons } from './icons';
 import { escape } from './text';
 
-const HINTS: Record<Device, { steer: string; throw: string; pair: string }> = {
-  keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present', pair: 'One steers with the arrows, the other throws with Space' },
-  mouse: { steer: 'Steer with the mouse or the arrow keys', throw: 'Click to throw a present', pair: 'One steers with the mouse, the other throws with Space' },
-  touch: { steer: 'Drag anywhere to steer', throw: 'Tap to throw', pair: 'One drags to steer, the other taps to throw' },
-  pad: { steer: 'The left stick steers', throw: 'Press A to throw a present', pair: 'One steers with the stick, the other throws with A' },
+/** Who does what on one sleigh. The device is the one that steers. */
+export const ROLES: Record<Device, string> = {
+  keys: 'One steers with the arrows, the other throws with Space or the mouse',
+  mouse: 'One steers with the mouse, the other throws with Space',
+  touch: 'One drags to steer, the other taps to throw',
+  pad: 'One steers with the stick, the other throws with A',
+};
+
+const HINTS: Record<Device, { steer: string; throw: string }> = {
+  keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present' },
+  mouse: { steer: 'Steer with the mouse or the arrow keys', throw: 'Click to throw a present' },
+  touch: { steer: 'Drag anywhere to steer', throw: 'Tap to throw' },
+  pad: { steer: 'The left stick steers', throw: 'Press A to throw a present' },
 };
 
 /** Long enough to read it twice; then the view is free again. */
@@ -103,6 +111,7 @@ export class Hud {
       <div class="powers" data-slot="powers"></div>
       <div class="post" data-post></div>
       <div class="hint" data-slot="hint"></div>
+      <div class="ready" data-slot="ready"></div>
       <div class="hand" aria-hidden="true">${icons.hand}</div>
       <button type="button" class="throw" data-throw aria-label="Throw a present">${icons.gift}</button>
       <div class="floats" aria-hidden="true"></div>
@@ -195,6 +204,11 @@ export class Hud {
   /** For screen readers. What happens at the same moment is read together; a new text would cut off the last one. */
   private say(text: string): void {
     this.words.push(text.replace(/\.$/, ''));
+  }
+
+  /** Three, two, one: the flight goes on after a pause. Nothing at 0. */
+  countIn(left: number): void {
+    this.set('ready', left > 0 ? `<b>${left}</b>` : '');
   }
 
   update(flight: Flight, device: Device, dt: number, rival: Rival | null = null): void {
@@ -359,12 +373,17 @@ export class Hud {
     return `<span class="${lost ? 'is-lost' : ''}" role="img" aria-label="${wish.text} ${lost ? 'Not on this flight.' : progress}">${wishIcon(wish.measure)}${progress}</span>`;
   }
 
+  /** Beside somebody who steers with the mouse the other one has the keyboard. */
+  private throwing(device: Device): string {
+    return HINTS[this.pair && device === 'mouse' ? 'keys' : device].throw;
+  }
+
   private hint(flight: Flight, device: Device, dt: number): string {
     const { giant } = flight;
     if (giant && !giant.warm && giant.warmth < 2) {
       return `He is only lonely. ${flight.rules.autoThrow ? 'Fly in front of' : 'Throw presents at'} his heart!`;
     }
-    if (flight.crown?.state === 'open' && !this.known.crown) return flight.rules.autoThrow ? 'The last present is for the star! Fly towards it' : `The last present is for the star! ${flight.aim.crown ? `<b>Now!</b> ${HINTS[device].throw}` : 'Steer until it is in the ring'}`;
+    if (flight.crown?.state === 'open' && !this.known.crown) return flight.rules.autoThrow ? 'The last present is for the star! Fly towards it' : `The last present is for the star! ${flight.aim.crown ? `<b>Now!</b> ${this.throwing(device)}` : 'Steer until it is in the ring'}`;
     if (this.known.curtains < CURTAIN_HINTS && !flight.rules.calm && flight.phase === 'flying') {
       const next = flight.course.curtains.find(({ s }) => s > flight.s);
       if (next && next.s < flight.s + 75) return next.high ? '<b>▼</b> Lanterns! Fly under them' : '<b>▲</b> Lanterns! Fly over them';
@@ -392,7 +411,7 @@ export class Hud {
       this.expressHint += dt;
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
-    if (this.pair && flight.s < 100 && flight.phase === 'flying') return HINTS[device].pair;
+    if (this.pair && flight.s < 100 && flight.phase === 'flying') return ROLES[device];
     // Whoever has finished the first night knows how to throw.
     if (this.knowsHow || flight.delivered > 1 || flight.phase !== 'flying') return '';
     const hints = HINTS[device];
@@ -400,7 +419,7 @@ export class Hud {
     // Whoever has not steered yet has not found out how.
     if (flight.s < 75 || !this.steered) return tap ? `${hints.steer}, or tap a chimney` : hints.steer;
     if (flight.rules.autoThrow) return `Fly over the glowing chimneys${tap ? ', or tap them' : ''}`;
-    return flight.aim.target ? `<b>Now!</b> ${hints.throw}` : `Put the ring on a glowing chimney. ${hints.throw}`;
+    return flight.aim.target ? `<b>Now!</b> ${this.throwing(device)}` : `Put the ring on a glowing chimney. ${this.throwing(device)}`;
   }
 
   private set(name: string, html: string, after?: (slot: HTMLElement) => void): void {

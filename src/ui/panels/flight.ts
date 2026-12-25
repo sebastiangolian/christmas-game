@@ -27,6 +27,8 @@ export interface ResultDetails {
   record: number;
   /** Daring: flown with two hearts on the course for experts. */
   level: Level;
+  /** Two on one sleigh. */
+  pair: boolean;
   /** How a challenge has ended. */
   race: { headline: string; message: string; won: boolean } | null;
   /** There is a lit tree to take a picture of. */
@@ -45,11 +47,12 @@ export interface ResultDetails {
 const newsLines = (news: readonly string[]): string =>
   (news.length > 3 ? [news.join(' ')] : news).map((item) => `<p class="news">${item}</p>`).join('');
 
-export const pause = (night: Night, settings: Settings, wishes: readonly WishState[], player?: string): string => {
+export const pause = (night: Night, settings: Settings, wishes: readonly WishState[], player?: string, roles?: string): string => {
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
       <h2 id="panel-title">Paused</h2>
-      ${player === undefined ? letters(night.id, wishes) || '<p>The team is catching its breath.</p>' : `<p>${escape(player)} is flying.</p>`}
+      ${player === undefined ? letters(night.id, wishes) || (roles ? '' : '<p>The team is catching its breath.</p>') : `<p>${escape(player)} is flying.</p>`}
+      ${roles ? `<p>${roles}.</p>` : ''}
       <div class="buttons">
         <button type="button" class="main-button" data-action="resume" data-focus>${icons.play} Resume</button>
         ${player === undefined
@@ -116,7 +119,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const again = `<button type="button" ${goOn || more ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-      <p class="eyebrow">${night.name}${daring ? ', daring flight' : details.level === 'gentle' ? ', gentle flight' : ''}</p>
+      <p class="eyebrow">${night.name}${daring ? ', daring flight' : details.pair ? ', two on one sleigh' : details.level === 'gentle' ? ', gentle flight' : ''}</p>
       <h2 id="panel-title">${headline}</h2>
       ${endless ? '' : rating(result.rating)}
       <p>${message}</p>

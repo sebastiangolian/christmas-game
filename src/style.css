@@ -104,6 +104,7 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .powers .trail svg { color: #3f8dff; }
 .hint { position: absolute; left: 50%; bottom: max(8%, 2rem); translate: -50%; width: max-content; max-width: min(92vw, 34rem); text-align: center; font-size: 1.15rem; font-weight: 600; padding: 0.6rem 1.3rem; border-radius: 99px; background: var(--glass); border: 1px solid var(--edge); }
 .hint:empty { display: none; }
+.ready { position: absolute; left: 50%; top: 30%; translate: -50% -50%; color: #fff3c4; font: 700 clamp(4rem, 12vw, 8rem) var(--display); text-shadow: 0 0.1em 0.4em rgb(6 12 38 / 0.7); }
 .post { position: absolute; left: 50%; top: 21%; translate: -50%; width: max-content; max-width: min(92vw, 30rem); display: grid; gap: 0.35rem; padding: 0.8rem 1.2rem; border-radius: 1.2rem; background: var(--glass); border: 1px solid var(--edge); transition: opacity 0.6s, translate 0.6s; }
 .post:empty { display: none; }
 .post.is-read { opacity: 0; translate: -50% -2rem; }

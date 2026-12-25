@@ -243,8 +243,8 @@ export class Menus {
     this.waitForQuiet(TURN_PATIENCE);
   }
 
-  pause(night: Night, settings: Settings, wishes: readonly WishState[], player?: string): void {
-    this.open('pause', inFlight.pause(night, settings, wishes, player));
+  pause(night: Night, settings: Settings, wishes: readonly WishState[], player?: string, roles?: string): void {
+    this.open('pause', inFlight.pause(night, settings, wishes, player, roles));
   }
 
   /** Buttons for a look around the sleigh. The rest of the window belongs to the picture. */

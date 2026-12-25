@@ -28,8 +28,8 @@ import { PLACES, type State } from './places';
 import { granted, isLost, isSure, progressOf, wishesOf } from './game/wishes';
 import { currentSleigh, currentTeam, hasTeam, isComplete, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newTeams, grant, record, suggested, totalStars, triumphOf, type Progress, type Triumph } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
-import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
-import { Hud } from './ui/hud';
+import { load, onSavedElsewhere, PICTURES, save, type Saved, type Settings, type Volume } from './store';
+import { Hud, ROLES } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action } from './ui/menus';
@@ -39,6 +39,8 @@ import { canShareFiles, sendLink, sendPicture, sendsPictures } from './ui/sendin
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
+/** Seconds from the end of a pause until the sleigh flies on. */
+const READY = 1.8;
 /** What is left of that time when a new keepsake is hung on the tree. */
 const HUNG = ENDING.arrived - HANGING;
 
@@ -85,6 +87,10 @@ export class Game {
   private luggage: Luggage | null = null;
   private readonly inbox = new Inbox();
   private level: Level = 'classic';
+  /** How to fly until the player comes back to the title: an offer that was taken once does not change the player's own choice. */
+  private visit: Partial<Pick<Settings, 'level' | 'pair'>> = {};
+  /** Seconds until a flight goes on after a pause. Until then everything stands still. */
+  private hold = 0;
   /** Whether this flight is a part of the journey: it can earn stars, wishes and days in a row. */
   private counts = true;
   /** The flight that the result or the panel between two turns is about. */
@@ -236,7 +242,7 @@ export class Game {
     const night = wanted === 'daily' ? { ...today.night, ...(day === now ? {} : { name: `The flight of ${dayName(day)}` }) } : wanted === 'endless' ? ENDLESS : (NIGHTS.find(({ id }) => id === wanted) ?? (choice as Night));
     this.day = day;
     this.night = night;
-    const { level } = this.saved.settings;
+    const { level } = this.settings;
     // Today's flight is the same for everybody, and an endless one gets daring by itself.
     const wantedLevel = level === 'daring' && !NIGHTS.includes(night) ? 'classic' : level;
     this.level = challenge?.level ?? (party ? (party.players[party.turn]!.gentle ? 'gentle' : 'classic') : wantedLevel);
@@ -244,7 +250,8 @@ export class Game {
     const edition = challenge && wanted !== 'daily' ? nightOf(challenge.course)! : night === ENDLESS ? this.nextEndless() : night;
     const course = this.level === 'daring' && night !== ENDLESS ? daringNight(edition) : edition;
     this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : RULES[this.level]);
-    this.hud.pair = this.pair;
+    this.hud.pair = this.input.pair = this.pair;
+    this.hold = 0;
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, to the flight of another day or to houses that have moved since. Those are only for fun.
     this.counts = !party && (this.level === 'daring' || course.edition === night.edition) && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
@@ -268,10 +275,15 @@ export class Game {
     this.enter('flying');
   }
 
+  /** The player's settings, with what is meant only for now. */
+  private get settings(): Settings {
+    return { ...this.saved.settings, ...this.visit };
+  }
+
   /** Two on one sleigh: the second one throws. */
   private get pair(): boolean {
     // Whoever sends a gentle challenge tells the friend that Santa throws.
-    return this.level === 'gentle' && this.saved.settings.pair && !this.party && !this.challenge;
+    return this.level === 'gentle' && this.settings.pair && !this.party && !this.challenge;
   }
 
   /** This is the flight of a day that was missed. */
@@ -330,8 +342,8 @@ export class Game {
   resume(): void {
     if (this.state !== 'paused') return;
     this.input.reset();
-    // A moment to find the way again.
-    this.flight.safe = Math.max(this.flight.safe, 1.2);
+    // A moment to see where the sleigh is and to take the hands to the controls.
+    this.hold = READY;
     this.enter('flying');
   }
 
@@ -371,6 +383,11 @@ export class Game {
   private act(action: Action, id?: string): void {
     if (action === 'music' || action === 'effects' || action === 'level' || action === 'pair') {
       const { settings } = this.saved;
+      // Whoever chooses here chooses for good.
+      if (action === 'level' || action === 'pair') {
+        Object.assign(settings, this.visit);
+        this.visit = {};
+      }
       if (action === 'level') settings.level = id as Level;
       else if (action === 'pair') settings.pair = !settings.pair;
       // One step quieter with every press, and from silence back to loud.
@@ -423,13 +440,12 @@ export class Game {
     if (action === 'resume') return this.resume();
     // Whatever comes now, this flight is over.
     if (this.still) this.log();
-    if (action === 'dare' || (action === 'usual' && this.saved.settings.level === 'daring')) {
-      this.saved.settings.level = action === 'dare' ? 'daring' : 'classic';
-      save(this.saved);
-    }
-    if (action === 'gentle' || action === 'child' || action === 'two') {
-      this.saved.settings.level = 'gentle';
-      this.saved.settings.pair = action === 'two';
+    if (action === 'dare') this.visit = { level: 'daring' };
+    if (action === 'usual' && this.settings.level === 'daring') this.visit = { level: 'classic' };
+    if (action === 'two') this.visit = { level: 'gentle', pair: true };
+    if (action === 'gentle' || action === 'child') {
+      this.visit = {};
+      Object.assign(this.saved.settings, { level: 'gentle', pair: false });
       save(this.saved);
     }
     if (action === 'child') return this.start(NIGHTS[0]);
@@ -650,6 +666,7 @@ export class Game {
     hud.element.hidden = this.idle || state === 'camera' || state === 'result' || state === 'turn';
     document.body.dataset.state = state;
     if (state === 'title') {
+      this.visit = {};
       menus.title(this.saved, dayOf(new Date()));
       const { damage } = this.inbox;
       if (damage) {
@@ -665,8 +682,8 @@ export class Game {
       menus.arrival(this.luggage!, this.saved, joined(this.saved, this.luggage!));
       this.sound.play(silentNight);
     } else if (state === 'map') {
-      const here = suggested(this.saved.nights, this.saved.settings.level, this.flown);
-      menus.map(this.saved, dayOf(new Date()), here, from === 'workshop' || from === 'stable' || from === 'tree' ? 'workshop' : from === 'calendar' ? 'calendar' : here);
+      const here = suggested(this.saved.nights, this.settings.level, this.flown);
+      menus.map({ ...this.saved, settings: this.settings }, dayOf(new Date()), here, from === 'workshop' || from === 'stable' || from === 'tree' ? 'workshop' : from === 'calendar' ? 'calendar' : here);
       this.sound.play(silentNight);
     } else if (state === 'workshop') {
       menus.workshop(this.saved);
@@ -691,7 +708,7 @@ export class Game {
       menus.gather(this.saved.players, this.saved.courses, Party.read(this.saved.party));
     } else if (state === 'turn') {
       menus.turn(this.party!);
-    } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name);
+    } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name, this.pair ? ROLES[this.input.device] : undefined);
     else if (state === 'camera') menus.camera(sendsPictures(), this.input.device);
     else if (state === 'result') this.finish();
     else menus.hide();
@@ -746,7 +763,7 @@ export class Game {
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.row.best, perfects: flight.perfects, lost: flight.phase === 'lost',
       advice: result.rating === 3 || race ? null : adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow),
-      newBest, news, distance, record: this.record, race, level: this.level, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      newBest, news, distance, record: this.record, race, level: this.level, pair: this.pair, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       late: this.late,
       triumph: this.triumph !== null,
       offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !this.saved.nights[night.id]?.rating,
@@ -838,7 +855,12 @@ export class Game {
       if (simpler) this.stage.setQuality(QUALITY[simpler]);
     }
     this.last = now;
-    if (!this.still) {
+    const waits = this.state === 'flying' && this.hold > 0;
+    if (waits) {
+      this.hold -= dt;
+      // Whoever steers already keeps steering; a throw would come too early.
+      this.input.read();
+    } else if (!this.still) {
       this.time += dt;
       // The rules follow the display exactly. Fixed steps would sometimes give a frame two of them and
       // sometimes none, which shows as trembling, most of all on displays with 120 or 144 Hz.
@@ -847,11 +869,12 @@ export class Game {
     }
     const playing = this.state === 'flying' || this.state === 'paused';
     this.stage.view = this.orbit.follow(dt);
-    this.stage.render(this.time, this.still ? 0 : dt, playing);
+    this.stage.render(this.time, this.still || waits ? 0 : dt, playing);
     const flying = this.state === 'flying';
     if (flying) this.sound.play(SONGS[landAt(this.flight.night, this.flight.s).land]);
     this.sound.air(flying ? this.flight.speed : 0, flying ? this.flight.gust : 0, flying ? this.stage.storm : 0);
     this.sound.energy = !flying ? 0 : this.flight.giant ? 1 : (this.flight.multiplier - 1) / 4;
+    this.hud.countIn(flying ? Math.ceil((this.hold / READY) * 3) : 0);
     if (!this.hud.element.hidden) this.hud.update(this.flight, this.input.device, dt, this.rival);
   }
 
