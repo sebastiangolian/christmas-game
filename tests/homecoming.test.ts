@@ -29,20 +29,24 @@ it('tells about everything that a first flight brings', () => {
   expect(news).toEqual([`${second.name} is open now.`, 'New on your tree: Little house.', 'Every wreath of this night is yours!', expect.stringMatching(/^New in the workshop: /)]);
   expect(saved.nights.hollow).toEqual({ rating: 3, score: 1000, classic: 1000, wreaths: true, wishes: [0, 1] });
   // The same again is no news, a better score is.
-  expect(land(saved, { rating: 3, allWreaths: true, wishes: [0] })).toEqual({ newBest: false, news: [] });
-  expect(land(saved, { rating: 1, score: 1005 })).toEqual({ newBest: true, news: ['A new best score!'] });
+  expect(land(saved, { rating: 3, allWreaths: true, wishes: [0] })).toMatchObject({ newBest: false, news: [] });
+  expect(land(saved, { rating: 1, score: 1005 })).toMatchObject({ newBest: true, news: ['A new best score!'] });
 });
 
 it('tells whom a flight has beaten, who comes next and how little was missing', () => {
   const [pim, claus, wind] = opponentsOf('hollow').map(({ points }) => points) as [number, number, number];
   const saved = start({});
   expect(land(saved, { rating: 1, score: 9000 }).news.at(-1)).toBe('Elf Pim flies beside you next time: 15,370 points.');
-  expect(land(saved, { rating: 1, score: pim - 200 }).news).toEqual(['Only 205 points to beat Elf Pim.']);
-  expect(land(saved, { rating: 1, score: pim - 5000 }).news).toEqual([]);
+  expect(land(saved, { rating: 1, score: pim - 200 }).behind).toBe('Elf Pim: 15,370. You were 200 behind.');
+  expect(land(saved, { rating: 1, score: pim - 5000 })).toMatchObject({ news: [], behind: 'Elf Pim: 15,370. You were 5,000 behind.' });
   expect(land(saved, { rating: 1, score: claus + 5 }).news).toEqual(['You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: 23,970 points.']);
   // On a gentle flight and on the course for experts nobody of them is there.
   for (const level of ['gentle', 'daring'] as const) expect(land(start({ hollow: { rating: 1, score: 9 } }), { level, rating: 1, score: wind + 5 }).news.join(' ')).not.toMatch(/beaten|beside/);
   expect(land(saved, { rating: 1, score: wind + 5 }).news).toEqual(['You have beaten the North Wind! Nobody is better than you here.']);
+  // The very first flight may beat somebody too, and that comes before smaller news.
+  expect(land(start({}), { rating: 3, score: claus + 5 }).news[1]).toBe('You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: 23,970 points.');
+  // Without a star there was no race.
+  expect(land(start({}), { rating: 0, score: pim + 5 }).news.join(' ')).not.toMatch(/beaten/);
   // Santa's sure hand on a gentle flight beats nobody.
   const child = start({ hollow: { rating: 1, score: 9 } });
   land(child, { level: 'gentle', rating: 3, score: wind + 5 });
@@ -64,10 +68,10 @@ it('counts days in a row, and only flights that reach the tree', () => {
   const saved = start({ hollow: { rating: 1, score: 1 } });
   saved.daily = { day: '2026-12-24', score: 9000, rating: 3, streak: 4 };
   saved.traces['2026-12-24'] = flown(9000).toString();
-  expect(land(saved, { night: daily, flight: { s: 900, phase: 'lost' }, rating: 0 })).toEqual({ newBest: false, news: ['Only a flight that reaches the tree counts for the day.'] });
+  expect(land(saved, { night: daily, flight: { s: 900, phase: 'lost' }, rating: 0 })).toMatchObject({ newBest: false, news: ['Only a flight that reaches the tree counts for the day.'] });
   expect(saved.daily.day).toBe('2026-12-24');
-  expect(land(saved, { night: daily, rating: 2 })).toEqual({ newBest: false, news: ['5 days in a row!', 'Tomorrow brings another flight.'] });
-  expect(land(saved, { night: daily, score: 1200 })).toEqual({ newBest: true, news: ['Your best flight today!'] });
+  expect(land(saved, { night: daily, rating: 2 })).toMatchObject({ newBest: false, news: ['5 days in a row!', 'Tomorrow brings another flight.'] });
+  expect(land(saved, { night: daily, score: 1200 })).toMatchObject({ newBest: true, news: ['Your best flight today!'] });
   expect(saved.daily).toEqual({ day: TODAY, score: 1200, rating: 2, streak: 5, longest: 5 });
   expect(saved.nights.daily).toBeUndefined();
   // The flight of yesterday is gone, the one of today stays.
@@ -79,7 +83,7 @@ it('measures Endless Night in metres', () => {
   expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1500.7, phase: 'lost' } }).newBest).toBe(false);
   expect(saved.distance).toBe(1500);
   expect(land(saved, { night: ENDLESS, rating: 0, score: 9999, flight: { s: 1400, phase: 'lost' } }).newBest).toBe(false);
-  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1600, phase: 'lost' } })).toEqual({ newBest: true, news: ['Your longest flight so far!'] });
+  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1600, phase: 'lost' } })).toMatchObject({ newBest: true, news: ['Your longest flight so far!'] });
   expect(saved.traces).toEqual({});
   expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 6100, phase: 'lost' } }).news).toEqual(['From now on you are a Star Wanderer!']);
   // A shorter one later brings no old name again.
@@ -99,7 +103,7 @@ it('opens the window of a day that was missed, and leaves the row of days alone'
   const late = { night: daily, day: '2026-12-20', late: true };
   expect(land(saved, { ...late, flight: { s: 900, phase: 'lost' } }).news).toEqual(['Only a flight that reaches the tree opens its window.']);
   expect(saved.windows).toEqual({});
-  expect(land(saved, late)).toEqual({ newBest: false, news: ['Another window of your calendar is open.'] });
+  expect(land(saved, late)).toMatchObject({ newBest: false, news: ['Another window of your calendar is open.'] });
   expect(land(saved, { ...late, rating: 3 }).news).toEqual([]);
   expect(land(saved, late).news).toEqual([]);
   expect(starsOn(saved.windows, '2026-12-20')).toBe(3);

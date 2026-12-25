@@ -38,7 +38,7 @@ const listOf = (items: readonly { name: string }[]): string => items.map(({ name
 const namesOf = (what: string, items: readonly { name: string }[]): string[] => (items.length ? [`${what}: ${listOf(items)}.`] : []);
 
 /** Writes a flight of the journey down and tells what is new because of it. */
-export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: string[] } => {
+export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: string[]; behind: string | null } => {
   const { night, level, flight, result, before } = landing;
   const endless = night === ENDLESS;
   const windows = openCount(saved.windows);
@@ -51,6 +51,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   const now = saved.nights;
   const rank = endless ? rankOf(distance) : null;
   const newBest = endless ? landing.record > 0 && distance > landing.record : best.newBest;
+  const race = level === 'classic' && !daily ? raceOf(night.id, before[night.id], now[night.id], result.score) : null;
   const news = [
     ...(rank && rank.metres > landing.record ? [`From now on you are a ${rank.name}!`] : []),
     ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
@@ -59,8 +60,8 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...(daily?.month ? [`Every window of ${daily.month} is open!`] : daily?.opened && landing.late ? ['Another window of your calendar is open.'] : []),
     ...(daily && !landing.late && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
     ...(best.opened ? [`${best.opened.name} is open now.`] : []),
+    ...(race?.won ? [race.text] : []),
     ...(level === 'daring' && totalStars(now) > totalStars(before) ? [totalStars(now) - totalStars(before) === 1 ? 'Your journey has another star.' : `Your journey has ${totalStars(now) - totalStars(before)} more stars.`] : []),
-    ...(level === 'classic' && !daily ? raceNews(night.id, before[night.id], now[night.id], result.score) : []),
     ...(now[night.id]?.crown && !before[night.id]?.crown ? [`Crown ${totalCrowns(now)} of ${NIGHTS.length}! It adds a golden ring to your tree.`] : []),
     ...namesOf('New on your tree', newKeepsakes(before, now).filter(({ id }) => !before[id]?.rating).map(({ id }) => ({ name: keepsakeName(id) }))),
     ...(result.allWreaths && !endless && !daily && !before[night.id]?.wreaths ? ['Every wreath of this night is yours!'] : []),
@@ -69,23 +70,21 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...namesOf('New in the workshop', newSleighs(before, now, windows, openCount(saved.windows))),
   ];
   // After the first star of a night, unless there is a lot to read already.
-  if (level === 'classic' && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(night.id, now[night.id]!.classic)].filter(Boolean));
+  if (level === 'classic' && !race && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(night.id, now[night.id]!.classic)].filter(Boolean));
   // Larger news say it well enough.
-  return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'] };
+  return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'], behind: race && !race.won ? race.text : null };
 };
 
 const points = new Intl.NumberFormat('en-US');
-/** So close to somebody it is worth saying. */
-const CLOSE = 0.12;
 
-/** Whom the flight has beaten, who comes next, or how little was missing. */
-const raceNews = (id: string, before: NightRecord | undefined, now: NightRecord | undefined, score: number): string[] => {
-  // Nobody flies along before the first star.
-  const rival = before?.rating ? nextOpponent(id, before.classic) : null;
-  if (!rival || !now) return [];
+/** Whom the flight has beaten and who comes next, or how much was missing. */
+const raceOf = (id: string, before: NightRecord | undefined, now: NightRecord | undefined, score: number): { won: boolean; text: string } | null => {
+  const rival = nextOpponent(id, before?.classic);
+  if (!rival || !now?.rating) return null;
   const beaten = opponentsOf(id).filter(({ points }) => points >= rival.points && points < score);
-  if (beaten.length) return [`You have beaten ${listOf(beaten)}! ${invitation(id, now.classic) || 'Nobody is better than you here.'}`];
-  return score > rival.points * (1 - CLOSE) ? [`Only ${points.format(rival.points - score + 5)} points to beat ${rival.name}.`] : [];
+  if (beaten.length) return { won: true, text: `You have beaten ${listOf(beaten)}! ${invitation(id, now.classic) || 'Nobody is better than you here.'}` };
+  // Nobody flies along before the first star.
+  return before?.rating ? { won: false, text: `${sentence(rival.name)}: ${points.format(rival.points)}. You were ${points.format(rival.points - score)} behind.` } : null;
 };
 
 /** Who flies along on the next flight. */

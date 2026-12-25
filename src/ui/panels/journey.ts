@@ -4,7 +4,7 @@ import { dailyFlight, longestOf, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/rules';
 import { nextRank, rankOf } from '../../game/ranks';
-import { nextOpponent } from '../../game/rivals';
+import { beatenOn, nextOpponent } from '../../game/rivals';
 import { ENDLESS_STARS, isComplete, isOpen, totalCrowns, totalStars, type NightRecord, type Progress } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
@@ -13,13 +13,14 @@ import { levels, number, rating } from './parts';
 const presents = (count: number): string => `${count} ${count === 1 ? 'present' : 'presents'}`;
 
 /** What a night has brought so far. */
-const best = (record: NightRecord | undefined, level: Level): string => {
+const best = (id: string, record: NightRecord | undefined, level: Level): string => {
   const medal = (icon: string, label: string): string => `<span class="medal" role="img" aria-label="${label}">${icon}</span>`;
   const score = (points: number | undefined): string => (points ? `<b>${number.format(points)}</b>` : '');
   // On the courses for experts only their own results count.
   if (level === 'daring') return `<span class="card-best">${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : `<span class="card-hint">${record?.missingCrown ? `Crown: ${record.missingCrown} more` : 'No crown yet'}</span>`}${score(record?.daring)}</span>`;
   const wishes = record?.wishes?.length ?? 0;
-  return `<span class="card-best">${rating(record?.rating ?? 0)}${record?.wreaths ? medal(icons.wreath, 'All wreaths caught') : ''}${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : ''}${record?.rating || wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${wishes}/3</span><span class="sr">${wishes} of 3 letters answered</span></span>` : ''}${score(record?.score)}</span>`;
+  const beaten = beatenOn(id, record?.classic);
+  return `<span class="card-best">${rating(record?.rating ?? 0)}${record?.wreaths ? medal(icons.wreath, 'All wreaths caught') : ''}${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : ''}${record?.rating || wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${wishes}/3</span><span class="sr">${wishes} of 3 letters answered</span></span>` : ''}${beaten ? `<span class="wish-count">${icons.race}<span aria-hidden="true">${beaten}/3</span><span class="sr">${beaten} of 3 opponents beaten</span></span>` : ''}${score(record?.score)}</span>`;
 };
 
 /** Every night, today's flight and Endless Night. `here`: the card that stands out, `focus`: the one that is chosen, or the workshop. */
@@ -40,8 +41,9 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
   };
   /** With three stars there is still somebody to beat. */
   const ahead = (id: string): string | null => {
-    const next = progress[id]?.rating === 3 && settings.level === 'classic' ? nextOpponent(id, progress[id]!.classic) : null;
-    return next && `To beat: ${next.name}, ${number.format(next.points)}`;
+    if (progress[id]?.rating !== 3 || settings.level !== 'classic') return null;
+    const next = nextOpponent(id, progress[id]!.classic);
+    return next ? `To beat: ${next.name}, ${number.format(next.points)}` : 'Nobody is better than you here.';
   };
   const journey = NIGHTS.map((night, i) => {
     const open = isOpen(progress, night);
@@ -50,7 +52,7 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
       <span class="card-text">
         <span class="card-name">${i + 1}. ${night.name}</span>
         <span class="card-hint">${near(night.id) ?? (open ? (ahead(night.id) ?? night.hint) : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`)}</span>
-        ${open ? best(progress[night.id], settings.level) : ''}
+        ${open ? best(night.id, progress[night.id], settings.level) : ''}
       </span>`);
   });
   const stars = totalStars(progress);

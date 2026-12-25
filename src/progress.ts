@@ -2,6 +2,7 @@ import type { Level } from './game/rules';
 import { ENDLESS, NIGHTS, type Night } from './game/nights';
 import { sleighById, SLEIGHS, type SleighLook } from './game/sleighs';
 import { RATING_STEPS, type Result } from './game/rating';
+import { beatenOn } from './game/rivals';
 import { TEAMS, teamById, type Team } from './game/teams';
 
 export interface NightRecord {
@@ -69,15 +70,16 @@ export const stillOpen = (progress: Progress, last: string | null = null): { id:
 };
 
 /** Everything that can be collected on the journey: how much there is, and how much of it the player has. */
-export const collected = (progress: Progress): Record<'stars' | 'wishes' | 'wreaths' | 'crowns', readonly [number, number]> => ({
+export const collected = (progress: Progress): Record<'stars' | 'wishes' | 'wreaths' | 'crowns' | 'rivals', readonly [number, number]> => ({
   stars: [totalStars(progress), NIGHTS.length * 3],
   wishes: [totalWishes(progress), NIGHTS.length * 3],
   wreaths: [totalWreaths(progress), NIGHTS.length],
   crowns: [totalCrowns(progress), NIGHTS.length],
+  rivals: [totalBeaten(progress), NIGHTS.length * 3],
 });
 
 /** Something great that is complete. */
-export const TRIUMPHS = ['everything', 'stars', 'crowns', 'wishes'] as const;
+export const TRIUMPHS = ['everything', 'stars', 'crowns', 'rivals', 'wishes'] as const;
 export type Triumph = (typeof TRIUMPHS)[number];
 
 /** The greatest thing that is complete and that nobody has told the player about. */
@@ -168,15 +170,18 @@ export const totalWreaths = (progress: Progress): number => NIGHTS.filter((night
 
 export const totalCrowns = (progress: Progress): number => NIGHTS.filter((night) => progress[night.id]?.crown).length;
 
+/** Opponents left behind on usual flights. */
+export const totalBeaten = (progress: Progress): number => NIGHTS.reduce((sum, { id }) => sum + beatenOn(id, progress[id]?.classic), 0);
+
 /** `windows`: how many windows of the calendar are open. */
 export const isUnlocked = (progress: Progress, sleigh: SleighLook, windows = 0): boolean =>
-  totalStars(progress) >= sleigh.stars && totalWreaths(progress) >= (sleigh.wreaths ?? 0) && totalCrowns(progress) >= (sleigh.crowns ?? 0) && windows >= (sleigh.windows ?? 0);
+  totalStars(progress) >= sleigh.stars && totalWreaths(progress) >= (sleigh.wreaths ?? 0) && totalCrowns(progress) >= (sleigh.crowns ?? 0) && totalBeaten(progress) >= (sleigh.rivals ?? 0) && windows >= (sleigh.windows ?? 0);
 
 /** What is still missing for a sleigh, as a sentence. */
-export const needOf = (progress: Progress, { stars, crowns = 0, wreaths = 0, windows = 0 }: SleighLook, open = 0): string => {
+export const needOf = (progress: Progress, { stars, crowns = 0, wreaths = 0, rivals = 0, windows = 0 }: SleighLook, open = 0): string => {
   const missing = [
     [stars - totalStars(progress), 'star', 'stars'], [crowns - totalCrowns(progress), 'crown', 'crowns'], [wreaths - totalWreaths(progress), 'night with every wreath', 'nights with every wreath'],
-    [windows - open, 'window of the calendar', 'windows of the calendar'],
+    [rivals - totalBeaten(progress), 'beaten opponent', 'beaten opponents'], [windows - open, 'window of the calendar', 'windows of the calendar'],
   ] as const;
   const parts = missing.filter(([count]) => count > 0).map(([count, one, many]) => `${count} more ${count === 1 ? one : many}`);
   return parts.length ? `${parts.join(' and ')} will bring it.` : '';

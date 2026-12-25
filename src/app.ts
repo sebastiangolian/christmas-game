@@ -742,12 +742,10 @@ export class Game {
     const metres = challenge && metresOf(challenge.course);
     const race = challenge && this.rival ? (metres ? verdict(Math.floor(flight.s), this.rival.name, metres, 'metres') : verdict(flight.score, this.rival.name, this.rival.trace.total)) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
-    const { newBest, news } = this.counts ? keep(this.saved, { night, day: this.day, late: this.late, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : isOpen(this.saved.nights, night) && night.id !== 'daily' ? 'Only for fun: the houses of this night have moved since.' : 'Only for fun: your journey has not come to this flight yet.'] };
+    const { newBest, news, behind } = this.counts ? keep(this.saved, { night, day: this.day, late: this.late, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, behind: null, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : isOpen(this.saved.nights, night) && night.id !== 'daily' ? 'Only for fun: the houses of this night have moved since.' : 'Only for fun: your journey has not come to this flight yet.'] };
     this.triumph = this.counts ? triumphOf(this.saved.nights, this.saved.told) : null;
     const near = this.counts && this.level !== 'daring' && NIGHTS.includes(night) && isComplete(this.saved.nights) ? suggested(this.saved.nights, this.level, night.id) : night.id;
     const missing = near !== night.id && this.saved.nights[near]?.missing;
-    // After the last night nothing else says where to go.
-    if (missing) news.push(`${NIGHTS.find(({ id }) => id === near)!.name} is only ${missing} ${missing === 1 ? 'present' : 'presents'} away from another star.`);
     const round = milestone(this.saved.logbook);
     if (round) {
       news.push(`${round.toLocaleString('en-US')} presents are in your logbook!`);
@@ -767,7 +765,10 @@ export class Game {
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.row.best, perfects: flight.perfects, lost: flight.phase === 'lost',
       advice: result.rating === 3 || race ? null : adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow),
-      newBest, news, distance, record: this.record, race, level: this.level, pair: this.pair, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      newBest, news, behind, distance, record: this.record, race, level: this.level, pair: this.pair, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      before: { rating: before[night.id]?.rating ?? 0, score: (this.level === 'daring' ? before[night.id]?.daring : before[night.id]?.score) ?? 0 },
+      // After the last night nothing else says where to go.
+      near: missing ? { id: near, name: NIGHTS.find(({ id }) => id === near)!.name, missing } : null,
       late: this.late,
       triumph: this.triumph !== null,
       offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !this.saved.nights[night.id]?.rating,
