@@ -407,6 +407,9 @@ export class Stage {
       this.shake = 0.7;
       const { giant } = flight;
       for (let i = 0; i < 5; i++) this.burst(giant!.x() + (i - 2) * 5, 14 + (i % 2) * 9, flight.s + giant!.ahead - 6, i % 2 ? HEART_COLORS : partyColors(i * 11), 90, 19, 1.1, flight.speed);
+    } else if (event.type === 'stroke') {
+      // The sky answers, a little more with every second.
+      if (event.hit) for (let i = 0; i < (event.left > 5 ? 1 : 2); i++) firework(this.sparks, { x: Math.sign(event.x) * (i ? -1 : 1) * (12 + i * 9), y: 34 + (10 - event.left) * 1.2, z: -event.s - 45, force: 17, size: 2.2, sparks: 70, carry: flight.speed * 0.5 });
     } else if (event.type === 'crown') {
       if (event.hit) {
         this.sleigh.celebrate();

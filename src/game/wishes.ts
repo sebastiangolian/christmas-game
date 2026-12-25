@@ -19,6 +19,8 @@ const MEASURES = {
   /** Close calls with what only this land has. */
   thunder: closeTo('thunder'),
   rockets: closeTo('rocket'),
+  /** Seconds of the countdown to midnight that had their present. */
+  strokes: (flight: Flight) => flight.strokes,
   /** Arrives with every heart. Cocoa can put it right again. */
   whole: (flight: Flight) => (flight.hearts >= flight.rules.hearts ? 1 : 0),
   /** Hits that are still allowed. */
@@ -77,7 +79,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
     { from: 'Igor, 6', text: 'Collect 220 stars.', measure: 'stars', goal: 220 },
   ],
   newyear: [
-    { from: 'Iga, 9', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
+    { from: 'Iga, 9', text: 'A present for each of the last 10 seconds.', measure: 'strokes', goal: 10 },
     { from: 'Grandpa Joe', text: 'Reach all 11 golden chimneys.', measure: 'golds', goal: 11 },
     { from: 'The Snow Giant', text: 'Fly very close to 2 rockets.', measure: 'rockets', goal: 2 },
   ],
@@ -115,6 +117,7 @@ const LEFT: Record<Measure, (flight: Flight) => number> = {
   close: (flight) => ahead(flight.course.content.hazards.map(({ s }) => s), flight.s - PASSED),
   thunder: (flight) => hazardsLeft(flight, 'thunder'),
   rockets: (flight) => hazardsLeft(flight, 'rocket'),
+  strokes: (flight) => chimneysLeft(flight).filter(({ target }) => flight.course.strokeOf(target!)).length,
   whole: (flight) => (flight.rules.hearts - flight.hearts <= ahead(flight.course.content.cocoa, flight.s - PASSED) ? 1 : 0),
   unhurt: () => 0,
 };

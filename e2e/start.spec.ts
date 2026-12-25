@@ -1431,17 +1431,17 @@ test('there is one word at a time in the middle, and the countdown has a line to
   });
   expect((await boxes('.float')).map(({ text }) => text)).toEqual(['Daring! +750']);
 
-  // A wish that comes true in the last ten seconds of the year.
+  // The wishes that come true with the last second of the year.
   await page.evaluate(() => {
     window.sleigh.auto = true;
     window.sleigh.start('newyear');
     const { flight } = window.sleigh;
-    while (flight.finish - flight.s > flight.speed * 14) window.sleigh.skip(0.1);
+    while (flight.finish - flight.s > flight.speed * 6) window.sleigh.skip(0.1);
     document.querySelectorAll('.float').forEach((item) => item.remove());
   });
-  await page.waitForFunction(() => document.querySelector('.float-tick') && document.querySelector('.float-wish'), undefined, { timeout: 25_000 });
-  const [tick] = await boxes('.float-tick');
-  for (const wish of await boxes('.float-wish')) expect(wish.top).toBeGreaterThan(tick!.top + tick!.height * 0.6);
+  await page.waitForFunction(() => document.querySelector('.float-count') && document.querySelector('.float-wish'), undefined, { timeout: 25_000 });
+  const [second] = await boxes('.float-count');
+  for (const wish of await boxes('.float-wish')) expect(wish.top).toBeGreaterThan(second!.top + second!.height * 0.6);
 });
 
 test('the letters leave the way free in a wide window, and the pale sleigh is explained once', async ({ page }) => {

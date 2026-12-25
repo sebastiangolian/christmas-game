@@ -1,6 +1,6 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
-import { CHUNK, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type PickupKind, type Target } from './course';
+import { CHUNK, COUNTDOWN, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type PickupKind, type Target } from './course';
 import type { Aim, Fault, FlightEvent, Present, Snowball } from './events';
 import { Express, EXPRESS_X, WAGONS } from './express';
 import { Crown, CROWN, TREE_AHEAD } from './crown';
@@ -49,6 +49,9 @@ const ALL_LOOT = 1000;
 /** Points for a train with a present in every open car. */
 const FULL_TRAIN = 1500;
 
+/** Points for a present on every one of the last ten seconds of the year. */
+const FULL_COUNT = 1500;
+
 const PERFECT = { x: 1, s: 1.8 };
 
 /** When and where a snowball will pass the sleigh, if the sleigh keeps its speed. */
@@ -75,6 +78,8 @@ export class Flight {
   stars = 0;
   delivered = 0;
   perfects = 0;
+  /** Seconds of the countdown that had their present. */
+  strokes = 0;
   /** Golden chimneys reached. */
   golds = 0;
   closeCalls = 0;
@@ -488,6 +493,17 @@ export class Flight {
     const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
     this.score += points;
     this.events.push({ type: 'delivered', target, points, perfect, combo: this.row.count });
+    this.strike(target, true);
+  }
+
+  /** Every present strikes the clock; a second without one goes by quietly. */
+  private strike(target: Target, hit: boolean): void {
+    const left = this.course.strokeOf(target);
+    if (!left) return;
+    if (hit) this.strokes++;
+    const points = this.strokes === COUNTDOWN.length ? FULL_COUNT : 0;
+    this.score += points;
+    this.events.push({ type: 'stroke', left, hit, points, x: target.x, s: target.s });
   }
 
   private loadExpress({ wagon, x, y, s }: Present): void {
@@ -520,6 +536,7 @@ export class Flight {
       if (!this.promised.has(target.id)) {
         if (!this.atExpress) this.row.miss();
         this.events.push({ type: 'passed', target });
+        this.strike(target, false);
         // A throw after the chimney before it was meant for this one, however early it came.
         const since = house.s - (houses[this.nextTarget - 2]?.s ?? 0);
         if (this.s - this.lastThrow > Math.max(UNTRIED, since)) this.mishaps.skipped++;

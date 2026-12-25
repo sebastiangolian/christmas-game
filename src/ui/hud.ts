@@ -184,7 +184,7 @@ export class Hud {
 
   /** The first free line below the last seconds of the year and the wishes that came true. */
   private newsLine(): number {
-    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? 1.2 : 0));
+    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? (this.element.querySelector('.float-count') ? 2.6 : 1.2) : 0));
   }
 
   /** Words in the middle of the picture, where the way ahead is, one at a time. They rise a little, so they begin below the wishes. Whatever matters less waits for nobody and is left out. */
@@ -265,18 +265,21 @@ export class Hud {
     if (this.words.length) this.spoken.textContent = `${this.words.splice(0).join('. ')}.`;
   }
 
-  /** New Year's Eve ends at midnight, exactly when the sleigh arrives. */
+  /** On a course without chimneys for the last seconds of the year the clock counts them alone. Midnight is when the sleigh arrives. */
   private countDown(flight: Flight): void {
-    if (flight.night.land !== 'newyear' || flight.phase !== 'flying') return;
+    if (flight.night.land !== 'newyear' || flight.night.countdown || flight.phase !== 'flying') return;
     const left = Math.ceil((flight.finish - flight.s) / flight.speed);
     if (left >= this.countdown || left < 1) return;
+    // There are still chimneys to reach: only the last seconds stand in the way, beside the tree with its star.
+    this.showSecond(left, left <= 3 ? { x: window.innerWidth * 0.2, y: window.innerHeight * 0.42 } : null);
+  }
+
+  /** One of the last seconds of the year: large in the sky, or small when it goes by quietly. */
+  private showSecond(left: number, large: { x: number; y: number } | null): void {
     this.countdown = left;
     // With a comet the seconds run faster than a number fades.
     this.element.querySelectorAll('.float-count, .float-tick').forEach((item) => item.remove());
-    // There are still chimneys to reach: only the last seconds stand in the middle of the way.
-    const last = left <= 3;
-    // The large ones stand beside the tree: in front of it hangs the star for the last present.
-    this.float({ x: window.innerWidth * (last ? 0.2 : 0.5), y: last ? window.innerHeight * 0.42 : this.firstLine() + this.line * 0.2 }, String(left), last ? 'count' : 'tick');
+    this.float(large ?? { x: window.innerWidth / 2, y: this.firstLine() + this.line * 0.2 }, String(left), large ? 'count' : 'tick');
     if (left === 10) this.say('Ten seconds to midnight');
   }
 
@@ -328,6 +331,9 @@ export class Hud {
       this.trail.left = 0;
       this.tellInTheMiddle(`Daring! +${number.format(event.points)}`, 3);
       this.say(`Daring! Every present counts ${event.multiplier} times.`);
+    } else if (event.type === 'stroke') {
+      this.showSecond(event.left, event.hit ? { x: window.innerWidth / 2, y: this.firstLine() + this.line } : null);
+      if (event.points) this.tellInTheMiddle(`Every second! +${number.format(event.points)}`, 3);
     } else if (event.type === 'crown') {
       if (event.hit) {
         this.known.crown = true;
@@ -384,6 +390,7 @@ export class Hud {
       return `He is only lonely. ${flight.rules.autoThrow ? 'Fly in front of' : 'Throw presents at'} his heart!`;
     }
     if (flight.crown?.state === 'open' && !this.known.crown) return flight.rules.autoThrow ? 'The last present is for the star! Fly towards it' : `The last present is for the star! ${flight.aim.crown ? `<b>Now!</b> ${this.throwing(device)}` : 'Steer until it is in the ring'}`;
+    if (flight.s > flight.course.countFrom - 60 && flight.s < flight.course.countFrom + 40 && flight.phase === 'flying') return 'The last ten seconds of the year: a present for every one!';
     if (this.known.curtains < CURTAIN_HINTS && !flight.rules.calm && flight.phase === 'flying') {
       const next = flight.course.curtains.find(({ s }) => s > flight.s);
       if (next && next.s < flight.s + 75) return `<b>${next.high ? '▼' : '▲'}</b> ${flight.night.land === 'clouds' ? 'A bank of cloud! Fly' : 'Lanterns! Fly'} ${next.high ? 'under' : 'over'} ${flight.night.land === 'clouds' ? 'it' : 'them'}`;

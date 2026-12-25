@@ -63,10 +63,12 @@ describe.each([...NIGHTS, ENDLESS])('course of $name', (night) => {
 });
 
 it.each(NIGHTS.filter(({ rhythm }) => rhythm))('$name has volleys and squares to breathe', (night) => {
-  const houses = new Course(night, night.seed).targetsUpTo(night.length);
+  // The countdown has a way of its own.
+  const course = new Course(night, night.seed);
+  const houses = course.targetsUpTo(night.length).filter(({ s }) => s < course.countFrom);
   const seconds = houses.slice(1).map(({ s }, i) => (s - houses[i]!.s) / ramp(night.speed, difficulty(night, s)));
   const even = new Course({ ...night, rhythm: undefined }, night.seed).targetCount;
-  expect(Math.abs(houses.length - even)).toBeLessThan(4);
+  expect(Math.abs(course.targetCount - even)).toBeLessThan(4);
   // Long enough to breathe, too short to be bored.
   expect(Math.max(...seconds)).toBeLessThan(5);
   const beats = seconds.map((_, i) => night.rhythm![i % night.rhythm!.length]!);
