@@ -8,10 +8,12 @@ export type Shape =
   /** From one edge of the way to the other, between two heights. */
   | { type: 'curtain'; s: number; low: number; high: number; r: number };
 
-/** Curtains of lanterns: where the edge of a high one and of a low one is. The way through is on the other side of it. */
+/** Curtains of lanterns and banks of cloud: where the edge of a high one and of a low one is. The way through is on the other side of it. */
 export const CURTAIN = { high: 16.6, low: 15.4, top: 27, r: 0.35 };
 
-export const isCurtain = ({ kind }: Pick<Hazard, 'kind'>): boolean => kind === 'lanternsHigh' || kind === 'lanternsLow';
+const CURTAINS: ReadonlySet<Hazard['kind']> = new Set(['lanternsHigh', 'lanternsLow', 'bankHigh', 'bankLow']);
+
+export const isCurtain = ({ kind }: Pick<Hazard, 'kind'>): boolean => CURTAINS.has(kind);
 
 /** A geyser of hot chocolate: seconds from one burst to the next, and how high it gets. */
 export const GEYSER = { period: 3.6, height: 22 };
@@ -151,8 +153,10 @@ export const hazardShapes = (hazard: Hazard, time: number): Shape[] => {
     case 'geese':
       return geeseAt(hazard, time).birds.map((bird) => ({ type: 'ball', ...bird, r: 0.95 }));
     case 'lanternsHigh':
+    case 'bankHigh':
       return [{ type: 'curtain', s, low: CURTAIN.high, high: CURTAIN.top, r: CURTAIN.r }];
     case 'lanternsLow':
+    case 'bankLow':
       return [{ type: 'curtain', s, low: 0, high: CURTAIN.low, r: CURTAIN.r }];
     case 'snowman':
       return []; // Too low to hit. Its snowballs are the danger.

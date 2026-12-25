@@ -237,7 +237,7 @@ export class Actors {
       result.frustumCulled = false;
       return result;
     };
-    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser', 'thunder', 'geese', 'jack', 'plane', 'rocket', 'lanternsHigh', 'lanternsLow'] as const) {
+    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser', 'thunder', 'geese', 'jack', 'plane', 'rocket', 'lanternsHigh', 'lanternsLow', 'bankHigh', 'bankLow'] as const) {
       this.hazards.set(kind, new Pool(mesh(buildHazard(kind === 'geese' ? 'goose' : kind).geometry, kind === 'geyser' ? this.wet : this.snowy), this.group));
     }
     this.puddles = new Pool(mesh(buildHazard('puddle').geometry, this.snowy), this.group);

@@ -72,6 +72,7 @@ gentle flights and with the last heart.
 Five curtains of lanterns hang across Lantern City, each over the upper or the lower half of the way, high and low in
 turn. They are the reason to steer up and down: before, players used the height 1 to 3 percent of the time. The good line
 leads through, nothing else dangerous is within 40 metres, no throw is due there, and gentle flights go straight through.
+Four banks of dark cloud do the same in Cloud Kingdom.
 
 In the middle of nights 5, 7 and 9 and of Endless Night a magpie drops stolen presents beside the good line: a
 chase for points in between the chimneys. No star depends on it.
