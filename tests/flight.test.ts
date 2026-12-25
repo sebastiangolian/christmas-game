@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
 import { crossing, Flight, RULES, STEP } from '../src/game/flight';
 import { HEART_SIZE } from '../src/game/giant';
-import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
+import { daringNight, ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
 import { fly, still } from './helpers';
@@ -275,6 +275,27 @@ describe('people of different skill', () => {
 
   it('a regular player can earn all stars', () => {
     for (const { id } of NIGHTS) expect(share(flights(id, SKILLS.regular), 3), id).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it.each(NIGHTS)('a daring flight over $name is hard and fair', (usual) => {
+    const night = daringNight(usual);
+    const best = new Flight(night, night.seed, RULES.daring);
+    fly(best, autopilot);
+    // It can be done without a single hit.
+    expect(best.hits).toBe(0);
+    expect(rate(best).rating).toBe(3);
+    const stars = (skill: Skill) => {
+      const ratings = Array.from({ length: 16 }, (_, i) => {
+        const flight = new Flight(night, night.seed, RULES.daring);
+        fly(flight, human(skill, i + 1));
+        return rate(flight).rating;
+      });
+      return ratings.reduce<number>((sum, rating) => sum + rating, 0) / ratings.length;
+    };
+    expect(stars(SKILLS.regular)).toBeGreaterThan(1);
+    expect(stars(SKILLS.beginner)).toBeLessThan(2.8);
+    // Nobody has seen this course on the usual flight.
+    expect(night.seed).not.toBe(usual.seed);
   });
 
   it('nobody flies through Endless Night forever', () => {

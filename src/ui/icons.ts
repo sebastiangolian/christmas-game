@@ -17,6 +17,7 @@ export const icons = {
   cross: svg('<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/>'),
   back: svg('<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M15 4 7 12l8 8"/>'),
   people: svg('<circle cx="8" cy="7.5" r="3.6" fill="#ffd45c"/><path fill="#e2304a" d="M1.5 20c0-5 2.500-7.500 6.500-7.500s6.500 2.500 6.500 7.500z"/><circle cx="17" cy="9.500" r="2.900" fill="#fff1de"/><path fill="#2f9f62" d="M15.800 20c0-2.800-.6-4.700-1.700-6.200 5-1.800 8.400.7 8.400 6.200z"/>'),
+  crown: svg('<path fill="#ffc93f" stroke="#b0700f" stroke-width="1.200" stroke-linejoin="round" d="M3 19 1.800 7.500l5.700 4L12 4l4.500 7.500 5.700-4L21 19z"/><circle cx="12" cy="14.500" r="1.700" fill="#e2304a"/>'),
   gentle: svg('<path fill="currentColor" d="M20 3C9 3 4 9 4 15l-2 6 2 .5 1.5-4C14 18 20 13 20 3z"/>'),
   music: svg('<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3" fill="currentColor"/><circle cx="17.5" cy="16" r="3" fill="currentColor"/>'),
   effects: svg('<path fill="currentColor" d="M3 9v6h4l6 5V4L7 9z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/>'),

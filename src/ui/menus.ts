@@ -1,4 +1,5 @@
 import { ENDLESS, NIGHTS, type Night } from '../game/nights';
+import { LEVELS, type Level } from '../game/flight';
 import { RATING_STEPS, type Result } from '../game/rating';
 import { dailyFlight, streakOn } from '../game/daily';
 import { FEWEST_PLAYERS, MOST_PLAYERS, PLAYER_NAME, type Party, type Player } from '../game/party';
@@ -16,14 +17,21 @@ const number = new Intl.NumberFormat('en-US');
 const VOLUMES = ['off', 'quiet', 'medium', 'loud'] as const;
 const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
-type Switch = 'music' | 'effects' | 'gentle';
+type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
-const toggle = (action: Switch, label: string, on: boolean): string =>
-  `<button type="button" class="toggle" data-action="${action}" role="switch" aria-checked="${on}">${icons[action]}<span>${label}</span><i></i></button>`;
+const LEVEL_TEXTS: Record<Level, { name: string; text: string }> = {
+  gentle: { name: 'Gentle', text: 'Five hearts, and Santa throws the presents by himself.' },
+  classic: { name: 'Classic', text: 'Three hearts, and you throw.' },
+  daring: { name: 'Daring', text: 'Two hearts, faster, with a course of its own. Three stars earn the crown of a night.' },
+};
+
+const levels = (chosen: Level): string => `
+  <div class="levels"><div class="choice" role="group" aria-label="How to fly">${LEVELS.map((level) => `<button type="button" data-action="level" data-id="${level}" aria-pressed="${level === chosen}">${level === 'daring' ? icons.crown : level === 'gentle' ? icons.gentle : ''}${LEVEL_TEXTS[level].name}</button>`).join('')}</div>
+  <p aria-live="polite" data-level-text>${LEVEL_TEXTS[chosen].text}</p></div>`;
 
 const loudness = (action: keyof typeof LOUDNESS, volume: Volume): string =>
   `<button type="button" class="toggle" data-action="${action}" aria-label="${LOUDNESS[action]}: ${VOLUMES[volume]}">${icons[action]}<span>${LOUDNESS[action]}</span><span class="bars" data-level="${volume}"><u></u><u></u><u></u></span></button>`;
@@ -72,6 +80,8 @@ export interface ResultDetails {
   /** Metres of an endless flight, and whether nobody has flown further. */
   distance: number | null;
   /** How a challenge has ended. */
+  /** Flown with two hearts on the course for experts. */
+  daring: boolean;
   race: { headline: string; message: string; won: boolean } | null;
   /** There is a lit tree to take a picture of. */
   postcard: boolean;
@@ -152,7 +162,9 @@ export class Menus {
 
   /** Updates the switches without rebuilding the panel, so the focus stays. */
   showSettings(settings: Settings): void {
-    this.element.querySelector('[data-action="gentle"]')?.setAttribute('aria-checked', String(settings.gentle));
+    for (const button of this.element.querySelectorAll<HTMLElement>('[data-action="level"]')) button.setAttribute('aria-pressed', String(button.dataset.id === settings.level));
+    const text = this.element.querySelector('[data-level-text]');
+    if (text) text.textContent = LEVEL_TEXTS[settings.level].text;
     for (const key of ['music', 'effects'] as const) {
       const button = this.element.querySelector(`[data-action="${key}"]`);
       button?.setAttribute('aria-label', `${LOUDNESS[key]}: ${VOLUMES[settings[key]]}`);
@@ -172,7 +184,7 @@ export class Menus {
         <span class="card-text">
           <span class="card-name">${i + 1}. ${night.name}</span>
           <span class="card-hint">${open ? night.hint : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`}</span>
-          ${open ? `<span class="card-best">${rating(best?.rating ?? 0)}${best?.wreaths ? `<span class="medal" role="img" aria-label="All wreaths caught">${icons.wreath}</span>` : ''}${best?.wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${best.wishes.length}/3</span><span class="sr">${best.wishes.length} of 3 wishes granted</span></span>` : ''}${best?.score ? `<b>${number.format(best.score)}</b>` : ''}</span>` : ''}
+          ${open ? `<span class="card-best">${rating(best?.rating ?? 0)}${best?.wreaths ? `<span class="medal" role="img" aria-label="All wreaths caught">${icons.wreath}</span>` : ''}${best?.crown ? `<span class="medal" role="img" aria-label="Crown of a daring flight">${icons.crown}</span>` : ''}${best?.wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${best.wishes.length}/3</span><span class="sr">${best.wishes.length} of 3 wishes granted</span></span>` : ''}${best?.score ? `<b>${number.format(best.score)}</b>` : ''}</span>` : ''}
         </span>`;
       return open
         ? `<li><button type="button" class="card${night === next ? ' is-next' : ''}" data-action="fly" data-id="${night.id}" ${night === next ? 'data-focus' : ''}>${inner}</button></li>`
@@ -212,8 +224,8 @@ export class Menus {
           <button type="button" data-action="workshop">${icons.sleigh}<span class="label">Workshop</span></button>
           <p class="stars-total">${icons.star}<b>${stars}</b>/${NIGHTS.length * 3}<span class="sr">stars</span></p>
         </header>
+        ${levels(settings.level)}
         <ol class="cards">${cards.join('')}</ol>
-        <div class="toggles">${toggle('gentle', 'Gentle flight', settings.gentle)}<p>Five hearts, and Santa throws the presents by himself.</p></div>
       </section>`);
   }
 
@@ -225,7 +237,7 @@ export class Menus {
       const swatch = `<i class="swatch" style="--body:${look.body};--dark:${look.dark};--trim:${look.trim};--dust:${look.dust}"></i>`;
       return open
         ? `<li><button type="button" class="sleigh" data-action="sleigh" data-id="${look.id}" aria-pressed="${look === current}" ${look === current ? 'data-focus' : ''}>${swatch}<span>${look.name}</span></button></li>`
-        : `<li><div class="sleigh is-locked">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${look.wreaths} nights` : `${icons.star}${look.stars} stars`}</small></span></div></li>`;
+        : `<li><div class="sleigh is-locked">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${look.wreaths} nights` : look.crowns ? `${icons.crown}${look.crowns} crowns` : `${icons.star}${look.stars} stars`}</small></span></div></li>`;
     });
     this.open('workshop', `
       <section class="panel" aria-labelledby="panel-title">
@@ -278,7 +290,7 @@ export class Menus {
   }
 
   /** A friend has sent a flight. */
-  challenge(night: Night, { name, score, gentle }: { name: string; score: number; gentle: boolean }): void {
+  challenge(night: Night, { name, score, level }: { name: string; score: number; level: Level }): void {
     const who = escape(name);
     const course = night.id === 'daily' ? `a daily flight: ${night.hint}` : `${night.name}.`;
     this.open('challenge', `
@@ -288,7 +300,7 @@ export class Menus {
         <img src="./lands/${night.land}.jpg" alt="" width="480" height="270" />
         <p class="challenge-score"><b>${number.format(score)}</b> points</p>
         <p>The course is ${course} The other sleigh flies beside you, made of light. Drop more presents down the chimneys and beat it!</p>
-        ${gentle ? '<p>A gentle flight: five hearts, and Santa throws the presents by himself.</p>' : ''}
+        ${level === 'gentle' ? '<p>A gentle flight: five hearts, and Santa throws the presents by himself.</p>' : level === 'daring' ? '<p>A daring flight: two hearts, and faster than any other.</p>' : ''}
         <div class="buttons">
           <button type="button" class="main-button" data-action="accept" data-focus>${icons.play} Take off</button>
           <button type="button" data-action="title">Not now</button>
@@ -445,7 +457,7 @@ export class Menus {
     const again = `<button type="button" ${goOn ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
     this.open('result', `
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-        <p class="eyebrow">${night.name}</p>
+        <p class="eyebrow">${night.name}${details.daring ? ', daring flight' : ''}</p>
         <h2 id="panel-title">${headline}</h2>
         ${endless ? '' : rating(result.rating)}
         <p>${message}</p>

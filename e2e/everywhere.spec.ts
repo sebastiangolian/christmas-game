@@ -162,23 +162,26 @@ for (const [name, viewport, insets] of [
     const hidden = () =>
       page.evaluate(({ top, bottom, left, right }) => {
         const menus = document.querySelector('.menus')!;
-        const covered = (box: DOMRect) => box.left < left || box.right > window.innerWidth - right;
-        const items = [...menus.querySelectorAll('button')];
+        // A scrolled list may stop in the middle of a pixel.
+        const near = 0.5;
+        const items = [...menus.querySelectorAll('button')].map((item) => ({ item, box: () => item.getBoundingClientRect() }));
+        const names = (found: typeof items) => found.map(({ item, box }) => `${item.textContent?.trim()} ${JSON.stringify(box())}`);
         menus.scrollTop = 0;
-        const first = items.some((item) => covered(item.getBoundingClientRect()) || item.getBoundingClientRect().top < top);
+        const first = names(items.filter(({ box }) => box().left < left - near || box().right > window.innerWidth - right + near || box().top < top - near));
         menus.scrollTop = 1e4;
-        return first || items.some((item) => item.getBoundingClientRect().bottom > window.innerHeight - bottom);
+        return [...first, ...names(items.filter(({ box }) => box().bottom > window.innerHeight - bottom + near))];
       }, insets);
     await page.getByRole('button', { name: 'Start flying' }).click();
-    expect(await hidden()).toBe(false);
+    expect(await hidden()).toEqual([]);
     await page.getByRole('button', { name: 'Workshop' }).click();
-    expect(await hidden()).toBe(false);
+    expect(await hidden()).toEqual([]);
     await finish(page);
-    expect(await hidden()).toBe(false);
+    expect(await hidden()).toEqual([]);
     await page.getByRole('button', { name: 'Send to a friend' }).click();
-    expect(await hidden()).toBe(false);
+    expect(await hidden()).toEqual([]);
   });
 }
+
 
 test('arrow keys move through the map', async ({ page }) => {
   await open(page, SAVED);

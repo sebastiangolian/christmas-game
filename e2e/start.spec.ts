@@ -106,7 +106,7 @@ test('a gentle flight throws for the player', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":10}}}'));
   await page.reload();
   await page.getByRole('button', { name: 'Start flying' }).click();
-  await page.getByRole('switch', { name: 'Gentle flight' }).click();
+  await page.getByRole('button', { name: 'Gentle' }).click();
   await page.getByRole('button', { name: /Snowy Hollow/ }).click();
   await expect(page.getByRole('img', { name: '5 of 5 hearts' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -640,4 +640,27 @@ test('an evening together survives a reload and ends on the podium when somebody
   await page.getByRole('button', { name: 'Play together' }).click();
   await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
+});
+
+test('a daring flight has its own course and earns a crown', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":10}}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: 'Daring' }).click();
+  await expect(page.getByText('Three stars earn the crown of a night.')).toBeVisible();
+  await page.getByRole('button', { name: /Snowy Hollow/ }).click();
+  await expect(page.getByRole('img', { name: '2 of 2 hearts' })).toBeVisible();
+  // The letters are about the usual course.
+  await expect(page.getByText('for this night')).toBeHidden();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(page.getByText('The crown of this night is yours!')).toBeVisible();
+  await expect(page.getByText('Snowy Hollow, daring flight')).toBeVisible();
+  await page.getByRole('button', { name: 'Journey' }).click();
+  await expect(page.getByRole('img', { name: 'Crown of a daring flight' })).toBeVisible();
+  // Today's flight is the same for everybody.
+  await page.getByRole('button', { name: /Today/ }).click();
+  await expect(page.getByRole('img', { name: '3 of 3 hearts' })).toBeVisible();
 });

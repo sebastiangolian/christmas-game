@@ -41,6 +41,8 @@ export interface Night {
   pickups?: Partial<Record<PickupKind, number>>;
   /** Strength of side gusts, metres per second. */
   wind: number;
+  /** What a daring flight changes besides its pace: a course of its own, chosen because it can be won without a hit. */
+  daringly?: Partial<Pick<Night, 'seed' | 'daring'>>;
 }
 
 export const NIGHTS: readonly Night[] = [
@@ -58,6 +60,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { cloud: 3, pine: 1 },
     houses: { cottage: 4, cabin: 1, townhouse: 1, gingerbread: 1 },
     wind: 0,
+    daringly: { seed: 56 },
   },
   {
     id: 'pines',
@@ -73,6 +76,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { pine: 4, snowman: 2, cloud: 1 },
     houses: { cabin: 4, lodge: 2 },
     wind: 0,
+    daringly: { seed: 37 },
   },
   {
     id: 'harbour',
@@ -88,6 +92,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { balloon: 4, cloud: 2, tower: 1 },
     houses: { cottage: 2, townhouse: 3, cabin: 1 },
     wind: 1.5,
+    daringly: { seed: 73 },
   },
   {
     id: 'peaks',
@@ -103,6 +108,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { arch: 3, cloud: 2, pine: 2, snowman: 1 },
     houses: { lodge: 3, cabin: 2 },
     wind: 3.5,
+    daringly: { seed: 3 },
   },
   {
     id: 'city',
@@ -119,6 +125,7 @@ export const NIGHTS: readonly Night[] = [
     houses: { townhouse: 3, highrise: 3, gingerbread: 1 },
     magpieAt: 1050,
     wind: 1,
+    daringly: { seed: 29 },
   },
   {
     id: 'blizzard',
@@ -136,6 +143,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { cloud: 4, snowman: 3, pine: 2, arch: 1 },
     houses: { gingerbread: 3, cottage: 2, lodge: 1 },
     wind: 3,
+    daringly: { seed: 18 },
   },
   // The way home, after the storm.
   {
@@ -153,6 +161,7 @@ export const NIGHTS: readonly Night[] = [
     houses: { gingerbread: 3, cupcake: 4 },
     magpieAt: 900,
     wind: 1.5,
+    daringly: { seed: 42, daring: 3.1 },
   },
   {
     id: 'clouds',
@@ -168,6 +177,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { thunder: 4, geese: 2, balloon: 3, cloud: 1 },
     houses: { cottage: 3, townhouse: 2, lodge: 1, cabin: 1 },
     wind: 2,
+    daringly: { seed: 12 },
   },
   {
     id: 'pole',
@@ -185,6 +195,7 @@ export const NIGHTS: readonly Night[] = [
     houses: { elfhouse: 4, giftbox: 3 },
     magpieAt: 1250,
     wind: 1,
+    daringly: { seed: 46 },
   },
   // One more flight, a week later.
   {
@@ -202,6 +213,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { rocket: 6, balloon: 2, tower: 1 },
     houses: { townhouse: 3, highrise: 3, cottage: 2 },
     wind: 1,
+    daringly: { seed: 47 },
   },
 ];
 
@@ -223,6 +235,15 @@ export const ENDLESS: Night = {
   magpieAt: 1500,
   wind: 1,
 };
+
+/** The same night for people who know it: faster, closer to everything dangerous, and more of it. */
+export const daringNight = (night: Night): Night => {
+  const scale = ([start, end]: Ramp, by: number): Ramp => [start * by, end * by];
+  const { daring, seed } = { ...night, ...night.daringly };
+  return { ...night, seed, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), daring: daring + DARING.closer, wind: night.wind * 1.3 };
+};
+
+const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
 
 /** Endless Night reaches its top difficulty after this many metres. */
 const ENDLESS_RAMP = 7000;

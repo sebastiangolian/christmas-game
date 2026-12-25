@@ -2,8 +2,8 @@ import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
 import { isChallenge, nightOf, readChallenge, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily';
-import { Flight, RULES, STEP, type Controls } from './game/flight';
-import { ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
+import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
+import { daringNight, ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot } from './game/pilot';
 import { rate, type Result } from './game/rating';
@@ -57,6 +57,7 @@ export class Game {
   private challenge: Challenge | null = null;
   /** The part of the address it came from. */
   private received = '';
+  private level: Level = 'classic';
   /** Whether this flight is a part of the journey: it can earn stars, wishes and days in a row. */
   private counts = true;
   /** The flight that the result or the panel between two turns is about. */
@@ -170,7 +171,12 @@ export class Game {
     const night = wanted === 'daily' ? today.night : typeof choice === 'string' ? [...NIGHTS, ENDLESS].find(({ id }) => id === choice)! : choice;
     this.day = day;
     this.night = night;
-    this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[(challenge?.gentle ?? party?.players[party.turn]!.gentle ?? this.saved.settings.gentle) ? 'gentle' : 'classic']);
+    const { level } = this.saved.settings;
+    // Today's flight is the same for everybody, and an endless one gets daring by itself.
+    const wantedLevel = level === 'daring' && !NIGHTS.includes(night) ? 'classic' : level;
+    this.level = challenge?.level ?? (party ? (party.players[party.turn]!.gentle ? 'gentle' : 'classic') : wantedLevel);
+    const course = this.level === 'daring' ? daringNight(night) : night;
+    this.flight = new Flight(course, night === ENDLESS ? Date.now() % 1e6 : course.seed, RULES[this.level]);
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun.
     this.counts = !party && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === dayOf(new Date()) : isOpen(this.saved.nights, night)));
@@ -182,7 +188,7 @@ export class Game {
     this.stage.show(this.flight, this.rival);
     this.before = structuredClone(this.saved.nights);
     // New players have enough to read on their first night.
-    this.hud.reset(this.counts && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0);
+    this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0);
     if (night.id === 'daily') this.hud.announce(today.twist.name, today.twist.text);
     this.input.reset();
     this.enter('flying');
@@ -190,7 +196,12 @@ export class Game {
 
   /** One course for good, and one for every day. */
   private get courseId(): string {
-    return this.night.id === 'daily' ? this.day : this.night.id;
+    return `${this.night.id === 'daily' ? this.day : this.night.id}${this.level === 'daring' ? '!' : ''}`;
+  }
+
+  /** The letters are about the courses that the children know. */
+  private get lettersHere(): boolean {
+    return this.counts && this.level !== 'daring';
   }
 
   /** Keeps the best flight on a course, to fly against it. */
@@ -239,9 +250,9 @@ export class Game {
   }
 
   private act(action: Action, id?: string): void {
-    if (action === 'music' || action === 'effects' || action === 'gentle') {
+    if (action === 'music' || action === 'effects' || action === 'level') {
       const { settings } = this.saved;
-      if (action === 'gentle') settings.gentle = !settings.gentle;
+      if (action === 'level') settings.level = id as Level;
       // One step quieter with every press, and from silence back to loud.
       else settings[action] = ((settings[action] + 3) % 4) as Volume;
       this.sound.set(settings.music, settings.effects);
@@ -340,8 +351,7 @@ export class Game {
   /** The link to fly against this flight: to the apps of the phone, or into the clipboard. */
   private async sendChallenge(): Promise<void> {
     const { flight, saved, trace } = this;
-    const gentle = flight.rules === RULES.gentle;
-    const link = `${location.origin}${location.pathname}#${writeChallenge({ course: this.courseId, gentle, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace })}`;
+    const link = `${location.origin}${location.pathname}#${writeChallenge({ course: this.night.id === 'daily' ? this.day : this.night.id, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace })}`;
     const text = `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name}. Can you beat that?`;
     if (window.matchMedia('(pointer: coarse)').matches && 'share' in navigator) {
       await navigator.share({ title: 'Starlight Sleigh', text, url: link }).catch(() => undefined);
@@ -420,8 +430,8 @@ export class Game {
       menus.title(this.saved.settings);
       this.sound.play(silentNight);
     } else if (state === 'challenge') {
-      const { course, name, trace, gentle } = this.challenge!;
-      menus.challenge(nightOf(course)!, { name, score: trace.total, gentle });
+      const { course, name, trace, level } = this.challenge!;
+      menus.challenge(nightOf(course)!, { name, score: trace.total, level });
       this.sound.play(silentNight);
     } else if (state === 'map') {
       menus.map(this.saved, dayOf(new Date()));
@@ -453,18 +463,18 @@ export class Game {
       return this.enter('turn');
     }
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
-    const wishes = this.counts ? granted(night.id, flight) : [];
+    const wishes = this.lettersHere ? granted(night.id, flight) : [];
     const { newBest, news } = this.counts ? this.keep(result, wishes) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
     const distance = night === ENDLESS ? Math.floor(flight.s) : null;
     const next = challenge ? undefined : nightAfter(night);
     menus.result(night, result, {
-      wishes: (this.counts ? wishesOf(night.id) : []).map((wish, i) => ({
+      wishes: (this.lettersHere ? wishesOf(night.id) : []).map((wish, i) => ({
         done: this.saved.nights[night.id]?.wishes?.includes(i) ?? false,
         fresh: wishes.includes(i) && !before[night.id]?.wishes?.includes(i),
         progress: flight.phase === 'arrived' && wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
-      newBest, news, distance, race, postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      newBest, news, distance, race, daring: this.level === 'daring', postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
     });
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);
   }
@@ -476,7 +486,7 @@ export class Game {
     const firstWreaths = result.allWreaths && !endless && night.id !== 'daily' && !before[night.id]?.wreaths;
     grant(this.saved.nights, night, wishes);
     const daily = night.id === 'daily' ? this.keepDaily(result) : null;
-    const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result);
+    const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result, this.level === 'daring');
     const distance = endless ? Math.floor(flight.s) : null;
     const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
     this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
@@ -488,6 +498,7 @@ export class Game {
         ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
         ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
+        ...(this.saved.nights[night.id]?.crown && !before[night.id]?.crown ? ['The crown of this night is yours!'] : []),
         ...(firstWreaths ? ['Every wreath of this night is yours!'] : []),
         ...(totalStars(before) < ENDLESS_STARS && totalStars(this.saved.nights) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
         ...namesOf('New in the stable', newTeams(before, this.saved.nights)),
@@ -515,7 +526,7 @@ export class Game {
 
   /** The letters of this night while the flight goes on. */
   private wishStates(): WishState[] {
-    return (this.counts ? wishesOf(this.night.id) : []).map((wish, i) => ({
+    return (this.lettersHere ? wishesOf(this.night.id) : []).map((wish, i) => ({
       done: (this.saved.nights[this.night.id]?.wishes?.includes(i) ?? false) || isSure(wish, this.flight),
       progress: wish.goal > 1 ? `${progressOf(wish, this.flight)}/${wish.goal}` : '',
     }));
@@ -523,7 +534,7 @@ export class Game {
 
   /** Tells the player once when a wish comes true, and keeps it, however the flight ends. */
   private grantWishes(): void {
-    if (!this.counts) return;
+    if (!this.lettersHere) return;
     wishesOf(this.night.id).forEach((wish, i) => {
       if (!isSure(wish, this.flight) || this.saved.nights[this.night.id]?.wishes?.includes(i)) return;
       const before = structuredClone(this.saved.nights);

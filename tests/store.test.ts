@@ -13,7 +13,14 @@ it('remembers settings', () => {
   saved.settings.music = 1;
   saved.settings.picture = 'low';
   save(saved, storage);
-  expect(load(storage).settings).toEqual({ music: 1, effects: 3, picture: 'low', gentle: false });
+  expect(load(storage).settings).toEqual({ music: 1, effects: 3, picture: 'low', level: 'classic' });
+});
+
+it('keeps a gentle flight that was switched on before there were three levels', () => {
+  expect(load(memory('{"settings":{"gentle":true}}')).settings.level).toBe('gentle');
+  expect(load(memory('{"settings":{"gentle":false}}')).settings.level).toBe('classic');
+  expect(load(memory('{"settings":{"gentle":true,"level":"daring"}}')).settings.level).toBe('daring');
+  expect(load(memory('{"settings":{"level":"impossible"}}')).settings.level).toBe('classic');
 });
 
 it.each(['', 'null', '{"settings":3}', '{"settings":{"music":"loud","picture":"huge"}}', '{broken'])('starts fresh from damaged data %j', (value) => {
