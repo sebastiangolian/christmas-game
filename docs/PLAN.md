@@ -88,7 +88,8 @@ chase for points in between the chimneys. No star depends on it.
 | The end | The last star, letter or crown leads home: the own tree lights up, the logbook is read out, and one button leads to what is still open. After that the map stands on the night with the fewest letters left |
 | Calendar | A window for every day since the game began, month by month. Behind an open one there is the land of its flight and the most stars. A missed day can be flown later; the row of days grows only today. 7 and 24 open windows bring a sleigh |
 | Endless Night | Survive as long as you can. Every land brings its own houses and obstacles, and every flight begins in another one |
-| Ghost | The best flight over every night flies along, with the lead in points at the same place |
+| Somebody to beat | Three opponents per night: Elf Pim, Mrs. Claus, the North Wind. The rules fly them (the autopilot leaves out every so many chimneys), so only their points are written down, and a test compares them. Most people beat the first one soon; the third one takes blue trails or a very sure hand. From the first star on, on classic flights |
+| Ghost | Whoever has beaten all three flies against the own best flight, with the lead in points at the same place. The same on today's flight and on daring ones |
 | Challenge | A link that holds a flight: place and points every 20 metres in about 500 letters behind the `#`. Same course, same rules, no server |
 | Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is. Nothing ends an evening for good but "Finish": it waits on the title |
 | Two on one sleigh | One steers, the other throws. Whoever throws cannot take the steering away: beside the arrow keys the mouse only throws, beside a steering mouse only Space throws |

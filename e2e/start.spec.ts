@@ -1444,8 +1444,38 @@ test('there is one word at a time in the middle, and the countdown has a line to
   for (const wish of await boxes('.float-wish')) expect(wish.top).toBeGreaterThan(second!.top + second!.height * 0.6);
 });
 
+test('three opponents wait on a night that has a star, one after another', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9000}}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /Snowy Hollow.*To beat: Elf Pim, 15,370/ }).click();
+  await expect(page.locator('.hint')).toHaveText('The pale sleigh is Elf Pim. Can you beat 15,370 points?');
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(12);
+  });
+  await expect(page.locator('.lead-by')).toContainText('Elf Pim');
+  // A good flight, but not the best one.
+  await page.evaluate(() => {
+    while (window.sleigh.flight.score < 17000) window.sleigh.skip(0.1);
+    window.sleigh.auto = false;
+    window.sleigh.flight.s = window.sleigh.flight.finish - 5;
+    window.sleigh.skip(12);
+  });
+  await expect(page.getByText(/^You have beaten Elf Pim! (Mrs. Claus|The North Wind) flies beside you next time/)).toBeVisible();
+  // Small children fly without anybody to beat.
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.pause();
+  });
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(page.getByText(/^To beat: /)).toBeVisible();
+  await page.getByRole('button', { name: 'Gentle' }).click();
+  await expect(page.getByText(/^To beat: /)).toBeHidden();
+});
+
 test('the letters leave the way free in a wide window, and the pale sleigh is explained once', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9,"wishes":[0,1,2]}},"traces":{"hollow":"AAAABBBB"}}'));
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":60000,"wishes":[0,1,2]}},"traces":{"hollow":"AAAABBBB"}}'));
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/?test&quality=minimal');
   await page.evaluate(() => window.sleigh.start('pines'));

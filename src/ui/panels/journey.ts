@@ -4,6 +4,7 @@ import { dailyFlight, longestOf, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/rules';
 import { nextRank, rankOf } from '../../game/ranks';
+import { nextOpponent } from '../../game/rivals';
 import { ENDLESS_STARS, isComplete, isOpen, totalCrowns, totalStars, type NightRecord, type Progress } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
@@ -37,13 +38,18 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
     }
     return missing ? `<b>Only ${presents(missing)} more for a star!</b>` : null;
   };
+  /** With three stars there is still somebody to beat. */
+  const ahead = (id: string): string | null => {
+    const next = progress[id]?.rating === 3 && settings.level === 'classic' ? nextOpponent(id, progress[id]!.score) : null;
+    return next && `To beat: ${next.name}, ${number.format(next.points)}`;
+  };
   const journey = NIGHTS.map((night, i) => {
     const open = isOpen(progress, night);
     return card(night.id, open, `
       <img src="./lands/${night.land}.jpg" alt="" width="480" height="270" />
       <span class="card-text">
         <span class="card-name">${i + 1}. ${night.name}</span>
-        <span class="card-hint">${near(night.id) ?? (open ? night.hint : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`)}</span>
+        <span class="card-hint">${near(night.id) ?? (open ? (ahead(night.id) ?? night.hint) : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`)}</span>
         ${open ? best(progress[night.id], settings.level) : ''}
       </span>`);
   });

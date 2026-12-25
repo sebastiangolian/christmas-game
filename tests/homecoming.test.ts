@@ -3,6 +3,7 @@ import { starsOn } from '../src/game/calendar';
 import { dailyFlight } from '../src/game/daily';
 import { ENDLESS, NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
+import { opponentsOf } from '../src/game/rivals';
 import { Trace } from '../src/game/trace';
 import { courseOf, keep, type Landing } from '../src/homecoming';
 import type { Progress } from '../src/progress';
@@ -30,6 +31,18 @@ it('tells about everything that a first flight brings', () => {
   // The same again is no news, a better score is.
   expect(land(saved, { rating: 3, allWreaths: true, wishes: [0] })).toEqual({ newBest: false, news: [] });
   expect(land(saved, { rating: 1, score: 1005 })).toEqual({ newBest: true, news: ['A new best score!'] });
+});
+
+it('tells whom a flight has beaten, who comes next and how little was missing', () => {
+  const [pim, claus, wind] = opponentsOf('hollow').map(({ points }) => points) as [number, number, number];
+  const saved = start({});
+  expect(land(saved, { rating: 1, score: 9000 }).news.at(-1)).toBe('Elf Pim flies beside you next time: 15,370 points.');
+  expect(land(saved, { rating: 1, score: pim - 200 }).news).toEqual(['Only 205 points to beat Elf Pim.']);
+  expect(land(saved, { rating: 1, score: pim - 5000 }).news).toEqual([]);
+  expect(land(saved, { rating: 1, score: claus + 5 }).news).toEqual(['You have beaten Elf Pim! The North Wind flies beside you next time: 23,970 points.']);
+  // On a gentle flight and on the course for experts nobody of them is there.
+  for (const level of ['gentle', 'daring'] as const) expect(land(start({ hollow: { rating: 1, score: 9 } }), { level, rating: 1, score: wind + 5 }).news.join(' ')).not.toMatch(/beaten|beside/);
+  expect(land(saved, { rating: 1, score: wind + 5 }).news).toEqual(['You have beaten the North Wind! Nobody is better than you here.']);
 });
 
 it('keeps daring and usual flights apart', () => {
