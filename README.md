@@ -12,7 +12,7 @@ ring and drop every present down its chimney before dawn.
 | ![A Christmas tree lit by the delivered presents](docs/pictures/tree.jpg) | ![The Snow Giant](docs/pictures/giant.jpg) |
 | ![Candy Canyon with cupcake houses](docs/pictures/candy.jpg) | ![Islands above the clouds](docs/pictures/clouds.jpg) |
 | ![New Year's Eve with rockets over the roofs](docs/pictures/newyear.jpg) | ![The podium after an evening together](docs/pictures/together.jpg) |
-| ![A picture taken in a pause, over Frozen Harbour](docs/pictures/picture.jpg) | ![The player's own tree with its keepsakes](docs/pictures/keepsakes.jpg) |
+| ![Under the lanterns of Lantern City](docs/pictures/lanterns.jpg) | ![The player's own tree with its keepsakes](docs/pictures/keepsakes.jpg) |
 | ![Under the ice arches of Crystal Peaks](docs/pictures/peaks.jpg) | ![The calendar with a window for every day](docs/pictures/calendar.jpg) |
 | ![Blue stars lead close past a tower](docs/pictures/dares.jpg) | ![The last present lights the star of the big tree](docs/pictures/star.jpg) |
 | ![The map of the journey](docs/pictures/map.jpg) | ![A postcard from the North Pole](docs/pictures/postcard.jpg) |
@@ -34,6 +34,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - Cocoa gives back a heart, the magnet pulls stars in, a comet makes you fast and safe and throws by itself.
 - Fly through the wreaths. Catching every one on six nights opens a sleigh that stars cannot buy.
 - Blue stars lead close past a cloud, a tower or a balloon. Catch all five: points, and every present counts one time more. The yellow stars stay the safe way.
+- Curtains of lanterns hang across the streets of Lantern City. The arrows and the yellow stars show whether the way is over or under them.
 - A magpie comes by with stolen presents and loses them on her way. Fly through them; none of them costs a star.
 - Three children write to Santa from every land. Their wishes can come true on different flights, and bring new animals to pull the sleigh.
 - The last present of a night is for the star of the big tree. Balloons carry it to and fro: steer until it is in the ring, and throw. It pays like a golden chimney, and a miss costs nothing.

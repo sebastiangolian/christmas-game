@@ -26,6 +26,8 @@ const HINT_TIME = 4;
 const DARE_HINTS = 3;
 /** So many points behind, and with less than half of theirs, there is no race any more. */
 const HOPELESS = 5000;
+/** Curtains of lanterns until everybody knows what the arrows mean. */
+const CURTAIN_HINTS = 4;
 /** Seconds for the letters at the beginning. */
 const READING = 5;
 
@@ -56,12 +58,14 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, daresTold: 0 };
+  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, daresTold: 0 };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
   private expressHint = 0;
   private dareHint = 0;
+  /** How far the curtains of lanterns have been counted on this flight. */
+  private lastCurtain = 0;
   /** Stars of a blue trail caught so far, and how long that is still worth a word. */
   private trail = { count: 0, left: 0 };
   /** The news in the middle: only one at a time, and the more important one stays. */
@@ -129,6 +133,7 @@ export class Hud {
     this.set('lead', '');
     this.expressHint = 0;
     this.dareHint = 0;
+    this.lastCurtain = 0;
     this.trail = { count: 0, left: 0 };
     this.news = null;
     this.steered = false;
@@ -360,6 +365,14 @@ export class Hud {
       return `He is only lonely. ${flight.rules.autoThrow ? 'Fly in front of' : 'Throw presents at'} his heart!`;
     }
     if (flight.crown?.state === 'open' && !this.known.crown) return flight.rules.autoThrow ? 'The last present is for the star! Fly towards it' : `The last present is for the star! ${flight.aim.crown ? `<b>Now!</b> ${HINTS[device].throw}` : 'Steer until it is in the ring'}`;
+    if (this.known.curtains < CURTAIN_HINTS && !flight.rules.calm && flight.phase === 'flying') {
+      const next = flight.course.curtains.find(({ s }) => s > flight.s);
+      if (next && next.s < flight.s + 75) return next.high ? '<b>▼</b> Lanterns! Fly under them' : '<b>▲</b> Lanterns! Fly over them';
+      if (flight.course.curtains.some(({ s }) => s <= flight.s && s > this.lastCurtain)) {
+        this.lastCurtain = flight.s;
+        this.known.curtains++;
+      }
+    }
     const { theft } = flight;
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
     if (!this.known.dares && this.knowsHow && flight.showsDares && this.dareHint < HINT_TIME) {

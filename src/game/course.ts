@@ -1,7 +1,7 @@
 import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { HOUSES, type HouseKind } from './houses';
-import { distanceTo, hazardShapes, PLANE, rocketPhase } from './hazards';
+import { CURTAIN, distanceTo, hazardShapes, PLANE, rocketPhase } from './hazards';
 import { arrival, difficulty, landAt, madeOf, ramp, rhythmAt, type HazardKind, type Night, NIGHTS } from './nights';
 
 /** Distances are in metres: x to the right, y up, s forward along the flight. */
@@ -95,6 +95,14 @@ export const DARE = { count: 5, apart: 6.5, room: 1.45, points: 250 };
 const swayRoom = (hazard: Hazard, x: number, y: number, s: number): number =>
   Math.min(...Array.from({ length: 90 }, (_, i) => Math.min(...hazardShapes(hazard, i * 0.7).map((shape) => distanceTo(shape, x, y, s)))));
 
+/** Metres from the start to the first curtain at the earliest, from the last one to the tree, and to any other danger. */
+const FIRST_CURTAIN = 420;
+const LAST_CURTAIN = 260;
+const CURTAIN_ROOM = 40;
+/** Heights of the good line at a curtain. */
+const UNDER = 12.4;
+const OVER = 19.4;
+
 /** Hazards that touch no ground. */
 const FLOATING: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'thunder', 'geese', 'plane']);
 
@@ -137,6 +145,7 @@ export class Course {
   private readonly chunks = new Map<number, Chunk>();
   private complete = false;
   private contents: Contents | null = null;
+  private hung: { s: number; high: boolean }[] | null = null;
   /** Where the last arch of a part stands, for the part behind it. */
   private readonly lastArch = new Map<number, number>();
 
@@ -225,7 +234,10 @@ export class Course {
     const t = smoothstep(from.s, Math.max(from.s + 1, to.s), s);
     const wave = Math.sin(s * 0.021 + this.seed) * 2.4 + Math.sin(s * 0.047) * 1.2;
     const lift = after && after.y > 9 ? 2 : 0;
-    return { x: from.x + (to.x - from.x) * t, y: clamp(14 + wave + lift, MIN_Y + 0.5, MAX_Y - 1) };
+    let y = clamp(14 + wave + lift, MIN_Y + 0.5, MAX_Y - 1);
+    // Early enough over or under a curtain that everybody sees which way it goes.
+    for (const { s: at, high } of this.curtains) if (Math.abs(at - s) < 50) y += ((high ? UNDER : OVER) - y) * smoothstep(50, 16, Math.abs(at - s));
+    return { x: from.x + (to.x - from.x) * t, y };
   }
 
   chunk(index: number): Chunk {
@@ -258,6 +270,24 @@ export class Course {
     return Math.sign(previous) * clamp(Math.abs(previous) + this.random.range(-3, 3), 5.5, 12.5);
   }
 
+  /** Curtains of lanterns, high and low in turn, in the longest gaps between two throws. */
+  get curtains(): readonly { s: number; high: boolean }[] {
+    if (this.hung) return this.hung;
+    const { night, openFrom } = this;
+    const count = night.curtains ?? 0;
+    const throws = count ? this.targetsUpTo(openFrom).map(({ s }) => s - throwLead(night, s)) : [];
+    const from = FIRST_CURTAIN;
+    const part = (openFrom - LAST_CURTAIN - from) / count;
+    const hung: { s: number; high: boolean }[] = [];
+    for (let i = 0; i < count; i++) {
+      const places = throws.slice(1).map((next, n) => ({ s: Math.round((next + throws[n]!) / 2 / ROW) * ROW, room: next - throws[n]! }));
+      const free = places.filter(({ s }) => s > from + part * i + 40 && s < from + part * (i + 1) - 40 && !(night.magpieAt && s > night.magpieAt - 60 && s < night.magpieAt + 360));
+      const best = free.sort((a, b) => b.room - a.room || a.s - b.s)[0];
+      if (best) hung.push({ s: best.s, high: hung.length % 2 === 0 });
+    }
+    return (this.hung = hung);
+  }
+
   private build(index: number): Chunk {
     const { night, seed } = this;
     const start = index * CHUNK;
@@ -268,6 +298,7 @@ export class Course {
     chunk.houses.push(...targets);
     this.addHazards(chunk, start, end);
     this.addHouses(chunk, start, Random.for(seed, 211, index));
+    this.addCurtains(chunk, start, end);
     this.addStars(chunk, start, end);
     this.addWreath(chunk, start);
     this.addDare(chunk, start, end);
@@ -286,6 +317,15 @@ export class Course {
       chunk.houses = chunk.houses.filter((house) => house.s < openFrom - 40);
     }
     return chunk;
+  }
+
+  /** Nothing else is in the way there: one question at a time. */
+  private addCurtains(chunk: Chunk, start: number, end: number): void {
+    if (!this.curtains.length) return;
+    chunk.hazards = chunk.hazards.filter(({ s }) => this.curtains.every((curtain) => Math.abs(curtain.s - s) > CURTAIN_ROOM));
+    this.curtains.forEach(({ s, high }, i) => {
+      if (s >= start && s < end) chunk.hazards.push({ id: chunk.index * 100 + 90 + i, kind: high ? 'lanternsHigh' : 'lanternsLow', x: 0, y: high ? CURTAIN.high : CURTAIN.low, s, phase: 0 });
+    });
   }
 
   private addHouses(chunk: Chunk, start: number, random: Random): void {

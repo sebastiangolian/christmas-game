@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Random } from '../../core/random';
-import { ARCH, GEYSER } from '../../game/hazards';
+import { ARCH, GEYSER, CURTAIN } from '../../game/hazards';
 import { Builder, type Model } from '../builder';
 import { fir, snowman, star } from './props';
 import { swirl } from './sweets';
@@ -313,7 +313,35 @@ const plane = (b: Builder): void => {
   }
 };
 
-const MODELS = { rocket, launcher, sight, trail, jack, spring, box, plane, thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
+/** Rows of paper lanterns between two poles. Large arrows of light point to the open half. */
+const lanterns = (b: Builder, high: boolean): void => {
+  const wide = 16.8;
+  const { high: from, low: to, top } = CURTAIN;
+  const edge = high ? from + 0.5 : to - 0.5;
+  const step = high ? 2.3 : -2.3;
+  for (const side of [-1, 1]) {
+    b.tube(0.16, 0.24, top, { paint: ['#4a2b20', '#7a4a32'], at: [side * wide, top / 2, 0] }, 8);
+    b.ball(0.42, { paint: '#ffd76b', at: [side * wide, top + 0.2, 0], glow: 1.4 }, 8);
+  }
+  for (let row = 0; row < 4; row++) {
+    const y = edge + row * step;
+    b.pipe([[-wide, y + 0.75, 0], [0, y + 0.55, 0], [wide, y + 0.75, 0]], 0.05, { paint: '#3a2230' }, 8);
+    const count = row ? 11 : 15;
+    for (let i = 0; i < count; i++) {
+      const x = (((i + (row % 2 ? 0.5 : 0)) / (count - (row % 2 ? 0 : 1))) * 2 - 1) * (wide - 1.4);
+      // The arrows need room in the second row.
+      if (row === 1 && [-8, 0, 8].some((at) => Math.abs(x - at) < 1.7)) continue;
+      const paint = row ? (['#e2304a', '#ff8a3c', '#f2b632'] as const)[(i + row) % 3]! : '#ffd34d';
+      b.ball(row ? 0.5 : 0.58, { paint, at: [x, y, 0], scale: [1, 0.86, 1], glow: row ? 0.7 : 1.1 }, 8);
+      b.tube(0.2, 0.2, 0.16, { paint: '#3a2230', at: [x, y + 0.5, 0] }, 6);
+    }
+  }
+  for (const x of [-8, 0, 8]) for (const side of [-1, 1]) {
+    b.box(1.9, 0.5, 0.3, { paint: '#fff3c4', at: [x + side * 0.62, edge + step * (high ? 0.95 : 0.8), 0], turn: [0, 0, side * (high ? 0.75 : -0.75)], glow: 1.7 });
+  }
+};
+
+const MODELS = { lanternsHigh: (b: Builder) => lanterns(b, true), lanternsLow: (b: Builder) => lanterns(b, false), rocket, launcher, sight, trail, jack, spring, box, plane, thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
 
 export type HazardModel = keyof typeof MODELS;
 

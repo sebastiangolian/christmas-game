@@ -46,8 +46,8 @@ export const dailyFlight = (day: string): { night: Night; twist: Twist } => {
   const base = day.endsWith('-12-31') ? NIGHTS.find(({ land }) => land === 'newyear')! : lands[(n * 3) % lands.length]!;
   const twist = TWISTS[n % TWISTS.length]!;
   const { ending: _, edition: __, ...calm } = base;
-  const rhythm = day < RHYTHM_FROM ? undefined : rhythmFor(n, base.land);
-  const night = { ...calm, rhythm, id: 'daily', name: "Today's flight", hint: twist.text, seed: random.int(1, 1e6), length: 1800 };
+  const isNew = day >= RHYTHM_FROM;
+  const night = { ...calm, rhythm: isNew ? rhythmFor(n, base.land) : undefined, curtains: isNew ? base.curtains : undefined, id: 'daily', name: "Today's flight", hint: twist.text, seed: random.int(1, 1e6), length: 1800 };
   return { night: { ...night, ...twist.change(night) }, twist };
 };
 

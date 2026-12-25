@@ -27,6 +27,8 @@ const AVOID: Record<HazardKind | 'snowball', string> = {
   lollipop: 'Lollipops hit you most. Go around them early.',
   geyser: 'Geysers hit you most. Fly past beside them, or while they are low.',
   jack: 'The boxes hit you most. Fly past beside them, or while they are closed.',
+  lanternsHigh: 'Lanterns hit you most. The yellow stars show whether the way is over or under them.',
+  lanternsLow: 'Lanterns hit you most. The yellow stars show whether the way is over or under them.',
   rocket: 'Rockets hit you most. Stay beside them until the sparks are gone.',
 };
 

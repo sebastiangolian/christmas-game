@@ -4,7 +4,14 @@ import type { Hazard } from './course';
 /** Part of a hazard that can be hit: a ball, or a round post from the ground up. */
 export type Shape =
   | { type: 'ball'; x: number; y: number; s: number; r: number }
-  | { type: 'post'; x: number; s: number; height: number; bottom: number; top: number };
+  | { type: 'post'; x: number; s: number; height: number; bottom: number; top: number }
+  /** From one edge of the way to the other, between two heights. */
+  | { type: 'curtain'; s: number; low: number; high: number; r: number };
+
+/** Curtains of lanterns: where the edge of a high one and of a low one is. The way through is on the other side of it. */
+export const CURTAIN = { high: 16.6, low: 15.4, top: 27, r: 0.35 };
+
+export const isCurtain = ({ kind }: Pick<Hazard, 'kind'>): boolean => kind === 'lanternsHigh' || kind === 'lanternsLow';
 
 /** A geyser of hot chocolate: seconds from one burst to the next, and how high it gets. */
 export const GEYSER = { period: 3.6, height: 22 };
@@ -143,6 +150,10 @@ export const hazardShapes = (hazard: Hazard, time: number): Shape[] => {
       ];
     case 'geese':
       return geeseAt(hazard, time).birds.map((bird) => ({ type: 'ball', ...bird, r: 0.95 }));
+    case 'lanternsHigh':
+      return [{ type: 'curtain', s, low: CURTAIN.high, high: CURTAIN.top, r: CURTAIN.r }];
+    case 'lanternsLow':
+      return [{ type: 'curtain', s, low: 0, high: CURTAIN.low, r: CURTAIN.r }];
     case 'snowman':
       return []; // Too low to hit. Its snowballs are the danger.
   }
@@ -151,6 +162,7 @@ export const hazardShapes = (hazard: Hazard, time: number): Shape[] => {
 /** Distance from a point to the surface of a shape; negative inside. */
 export const distanceTo = (shape: Shape, x: number, y: number, s: number): number => {
   if (shape.type === 'ball') return Math.hypot(x - shape.x, y - shape.y, s - shape.s) - shape.r;
+  if (shape.type === 'curtain') return Math.hypot(Math.max(shape.low - y, 0, y - shape.high), s - shape.s) - shape.r;
   const flat = Math.hypot(x - shape.x, s - shape.s);
   if (y > shape.height) return Math.hypot(flat, y - shape.height) - shape.top;
   return flat - (shape.bottom + (shape.top - shape.bottom) * (y / shape.height));

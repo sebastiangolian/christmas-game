@@ -33,7 +33,7 @@ export interface Standing {
 
 /** Courses for one evening, from easy to hard. Nobody has flown them before, not even the owner of the game. */
 /** A course over a land for one evening. */
-const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, even = false): Night => ({ ...night, rhythm: even ? undefined : rhythmFor(seed, night.land), id: 'party', seed, length: 1800 });
+const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, even = false): Night => ({ ...night, rhythm: even ? undefined : rhythmFor(seed, night.land), curtains: even ? undefined : night.curtains, id: 'party', seed, length: 1800 });
 
 export const partyNights = (open: readonly Night[], count: number, seed: number): Night[] => {
   const random = Random.for(seed, 61);
@@ -129,7 +129,7 @@ export class Party {
 
   toSaved(): SavedParty {
     return {
-      players: this.players.map((player) => ({ ...player })), courses: this.nights.map(({ land, seed, rhythm }) => (rhythm ? [land, seed, 1] : [land, seed])), points: [...this.points],
+      players: this.players.map((player) => ({ ...player })), courses: this.nights.map(({ land, seed, rhythm, curtains }) => (rhythm || curtains ? [land, seed, 1] : [land, seed])), points: [...this.points],
       leader: this.leader && { player: this.leader.player, trace: this.leader.trace.toString() },
     };
   }

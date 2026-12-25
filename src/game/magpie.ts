@@ -1,5 +1,6 @@
 import { clamp, lerp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
+import { isCurtain } from './hazards';
 import type { HazardKind } from './nights';
 import { CHUNK, HALF_WIDTH, MAX_Y, MIN_Y, type Course, type Star } from './course';
 
@@ -117,6 +118,7 @@ const isOpenWay = (course: Course, from: Omit<Loot, 'id'>, to: Omit<Loot, 'id'>)
   for (let index = Math.max(0, Math.floor((from.s - 6) / CHUNK)); index <= Math.floor((to.s + 8) / CHUNK); index++) {
     for (const { kind, x, s } of course.chunk(index).hazards) {
       if (s < from.s - 6 || s > to.s + 8 || kind === 'snowman') continue;
+      if (isCurtain({ kind })) return false;
       const room = WIDE_ROOM[kind] ?? ROOM;
       if (kind === 'arch' ? left < x - ARCH_ROOM || right > x + ARCH_ROOM : x > left - room && x < right + room) return false;
     }

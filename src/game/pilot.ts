@@ -13,6 +13,8 @@ const avoid = (flight: Flight, goal: { x: number; y: number }): { x: number; y: 
     for (const hazard of flight.course.chunk(Math.floor(flight.s / 80) + index).hazards) {
       if (hazard.s < flight.s - 3 || hazard.s > lookAhead) continue;
       for (const shape of hazardShapes(hazard, flight.time + 0.4)) {
+        // The good line has the height for it.
+        if (shape.type === 'curtain') continue;
         const room = distanceTo(shape, x, goal.y, hazard.s);
         if (room < 2.4) x += (x >= shape.x ? 1 : -1) * (2.4 - room);
       }
