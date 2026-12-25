@@ -451,3 +451,30 @@ test('says its name while a slow connection brings the game', async ({ page }) =
   await expect(page.getByText('Santa is packing')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Starlight Sleigh' })).toHaveCount(1);
 });
+
+for (const [width, height] of [[1280, 720], [390, 844], [844, 390]] as const) {
+  test(`a wish that comes true covers nothing at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, SAVED);
+    const boxes = await page.evaluate(() => {
+      // The parts of the game that no player can reach from outside.
+      const game = window.sleigh as unknown as { start(id: string): void; skip(s: number): void; pause(): void; flight: { magnet: number; comet: number }; hud: { wish(wish: { from: string }, team: string): void; react(event: object, project: () => null): void } };
+      game.start('pines');
+      game.skip(3);
+      Object.assign(game.flight, { magnet: 6, comet: 4 });
+      game.hud.wish({ from: 'Zosia, 5' }, 'Polar bears');
+      game.hud.react({ type: 'wreath', streak: 3, points: 150 }, () => null);
+      return new Promise<{ top: number; bottom: number; left: number; right: number }[]>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          for (const item of document.querySelectorAll('.float')) for (const animation of item.getAnimations()) animation.currentTime = 700;
+          done([...document.querySelectorAll('.powers span, .float')].map((item) => item.getBoundingClientRect().toJSON()));
+        })),
+      );
+    });
+    expect(boxes.length).toBeGreaterThanOrEqual(5);
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
+      const apart = a.bottom <= b.top + 2 || b.bottom <= a.top + 2 || a.right <= b.left || b.right <= a.left;
+      expect(apart, JSON.stringify([a, b])).toBe(true);
+    }
+  });
+}
