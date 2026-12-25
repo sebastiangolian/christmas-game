@@ -228,13 +228,20 @@ export const ENDLESS: Night = {
   length: Infinity,
   speed: [23, 44],
   gap: [66, 52],
-  hazardGap: [110, 34],
+  hazardGap: [90, 34],
   daring: 2.4,
   // Every land brings its own; see `madeOf`.
   hazards: { cloud: 1 },
   houses: { cottage: 1 },
   magpieAt: 1500,
   wind: 1,
+};
+
+/** Endless Night begins in another land every time, so its first minute is not always the same. */
+export const endlessNight = (seed: number): Night => {
+  const lands = ENDLESS.lands!;
+  const first = seed % lands.length;
+  return { ...ENDLESS, seed, lands: [...lands.slice(first), ...lands.slice(0, first)] };
 };
 
 /** The same night for people who know it: faster, closer to everything dangerous, and more of it. */
@@ -250,8 +257,11 @@ const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
 const ENDLESS_RAMP = 7000;
 
 /** 0 at the start of a night, 1 at its hardest. */
-export const difficulty = (night: Night, s: number): number =>
-  Math.min(1, Math.max(0, s / (Number.isFinite(night.length) ? night.length : ENDLESS_RAMP)));
+export const difficulty = (night: Night, s: number): number => {
+  if (Number.isFinite(night.length)) return Math.min(1, Math.max(0, s / night.length));
+  // Soon interesting, and then slowly harder: nobody wants to fly for minutes before it begins.
+  return 1 - (1 - Math.min(1, Math.max(0, s / ENDLESS_RAMP))) ** 2;
+};
 
 export const ramp = ([start, end]: Ramp, t: number): number => start + (end - start) * t;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, ROW, type Chunk } from '../src/game/course';
 import { HOUSES } from '../src/game/houses';
-import { ENDLESS, LAND_LENGTH, landAt, madeOf, NIGHTS } from '../src/game/nights';
+import { ENDLESS, endlessNight, LAND_LENGTH, landAt, madeOf, NIGHTS } from '../src/game/nights';
 import { groundHeight } from '../src/render/scenery';
 
 const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -92,4 +92,17 @@ it('every land of Endless Night has its own houses and obstacles', () => {
     for (const house of chunk.houses) expect(Object.keys(houses), `${house.s}`).toContain(house.kind);
     for (const hazard of chunk.hazards) expect(Object.keys(hazards), `${hazard.s}`).toContain(hazard.kind);
   }
+});
+
+it('Endless Night begins in every one of its lands and visits all of them', () => {
+  const starts = new Set<string>();
+  for (let seed = 0; seed < 7; seed++) {
+    const night = endlessNight(seed);
+    starts.add(landAt(night, 100).land);
+    expect(new Set(night.lands)).toEqual(new Set(ENDLESS.lands));
+    // Something to do from the beginning, and nothing dangerous in the first moments.
+    const chunks = chunksOf(new Course(night, seed + 20), 800);
+    expect(chunks.flatMap(({ hazards }) => hazards).length).toBeGreaterThan(5);
+  }
+  expect(starts.size).toBe(7);
 });
