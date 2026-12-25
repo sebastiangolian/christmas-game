@@ -53,6 +53,29 @@ test('a challenge has no accessibility problems and fits on the smallest phone',
   expect(await page.evaluate(() => [...document.querySelectorAll('.menus *')].filter((item) => item.getBoundingClientRect().right > window.innerWidth).length)).toBe(0);
 });
 
+test('playing together has no accessibility problems and fits on the smallest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  const outside = () => page.evaluate(() => [...document.querySelectorAll('.menus *')].filter((item) => item.getBoundingClientRect().right > window.innerWidth).map((item) => item.outerHTML.slice(0, 80)));
+  await page.getByRole('button', { name: 'Play together' }).click();
+  for (let i = 3; i <= 6; i++) await page.getByRole('button', { name: 'Add a player' }).click();
+  for (let i = 1; i <= 6; i++) await page.getByRole('textbox', { name: `Name of player ${i}` }).fill('W'.repeat(14));
+  expect(await problems(page)).toEqual([]);
+  expect(await outside()).toEqual([]);
+  await page.getByRole('button', { name: 'Begin' }).click();
+  expect(await problems(page)).toEqual([]);
+  for (let i = 0; i < 6; i++) {
+    await page.getByRole('button', { name: 'is ready' }).click();
+    await page.evaluate((auto) => {
+      window.sleigh.auto = auto;
+      for (let n = 0; n < 200 && window.sleigh.state !== 'turn'; n++) window.sleigh.skip(1);
+    }, i % 2 > 0);
+    expect(await outside()).toEqual([]);
+  }
+  await expect(page.getByRole('button', { name: 'Once more' })).toBeVisible();
+  expect(await problems(page)).toEqual([]);
+});
+
 test('every panel fits on the smallest phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await open(page, SAVED);

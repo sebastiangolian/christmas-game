@@ -1,6 +1,7 @@
 import { ENDLESS, NIGHTS, type Night } from '../game/nights';
 import { RATING_STEPS, type Result } from '../game/rating';
 import { dailyFlight, streakOn } from '../game/daily';
+import { FEWEST_PLAYERS, MOST_PLAYERS, PLAYER_NAME, type Party, type Player } from '../game/party';
 import { SLEIGHS } from '../game/sleighs';
 import { TEAMS } from '../game/teams';
 import { NAME_LENGTH } from '../game/challenge';
@@ -17,7 +18,7 @@ const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects' | 'gentle';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'give-up' | 'end-party' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -89,15 +90,22 @@ const PATIENCE = 3000;
 /** The panels over the scene. One is open at a time. */
 export class Menus {
   readonly element = document.createElement('div');
+  /** What the players of an evening have typed and chosen so far. */
+  private gathering: { players: Player[]; courses: number } = { players: [], courses: 1 };
   private quiet: { since: number; last: number } | null = null;
 
   constructor(onAction: (action: Action, id?: string) => void, onName: (name: string) => void) {
     this.element.className = 'menus';
     this.element.addEventListener('click', (event) => {
-      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
-      if (button && !this.quiet) onAction(button.dataset.action as Action, button.dataset.id);
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-arrange]');
+      if (button && !this.quiet && !this.arrange(button)) onAction(button.dataset.action as Action, button.dataset.id);
     });
-    this.element.addEventListener('input', ({ target }) => target instanceof HTMLInputElement && !target.readOnly && onName(target.value));
+    this.element.addEventListener('input', ({ target }) => {
+      if (!(target instanceof HTMLInputElement) || target.readOnly) return;
+      const { player } = target.dataset;
+      if (player === undefined) onName(target.value);
+      else this.gathering.players[Number(player)]!.name = target.value;
+    });
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.pressed(), { capture: true });
   }
 
@@ -261,6 +269,7 @@ export class Menus {
         <h1><span>Starlight</span> <span>Sleigh</span></h1>
         <p class="lead">Fly low, line up the ring and drop every present down its chimney.</p>
         <button type="button" class="main-button" data-action="play" data-focus>${icons.play} Start flying</button>
+        <button type="button" data-action="gather">${icons.people} Play together</button>
         ${switches(settings)}
       </main>`);
   }
@@ -284,15 +293,116 @@ export class Menus {
       </section>`);
   }
 
-  pause(night: Night, settings: Settings, wishes: readonly WishState[]): void {
+  /** Players and courses for an evening together. A name that is missing gets a number. */
+  get evening(): { players: Player[]; courses: number } {
+    const { players, courses } = this.gathering;
+    return { players: players.map(({ name, gentle }) => ({ name: name.trim(), gentle })), courses };
+  }
+
+  /** Who plays? */
+  gather(players: readonly Player[]): void {
+    this.gathering.players = players.length ? players.map((player) => ({ ...player })) : Array.from({ length: FEWEST_PLAYERS }, () => ({ name: '', gentle: false }));
+    this.showGathering();
+  }
+
+  private showGathering(): void {
+    const { players, courses } = this.gathering;
+    const rows = players.map(({ name, gentle }, i) => `
+      <li>
+        <input type="text" maxlength="${PLAYER_NAME}" autocomplete="off" data-player="${i}" value="${escape(name)}" placeholder="Player ${i + 1}" aria-label="Name of player ${i + 1}" />
+        <button type="button" class="toggle" data-arrange="gentle" data-id="${i}" role="switch" aria-checked="${gentle}" aria-label="Gentle flight for player ${i + 1}">${icons.gentle}<i></i></button>
+        <button type="button" class="round" data-arrange="remove" data-id="${i}" aria-label="Remove player ${i + 1}" ${players.length <= FEWEST_PLAYERS ? 'disabled' : ''}>${icons.cross}</button>
+      </li>`);
+    this.open('gather', `
+      <section class="panel gather" aria-labelledby="panel-title">
+        <header>
+          <button type="button" class="round" data-action="title" aria-label="Back to the title">${icons.back}</button>
+          <h2 id="panel-title">Play together</h2>
+        </header>
+        <p>One sleigh for everybody: you fly the same course one after another, each beside the ghost of the leader.</p>
+        <ul class="players">${rows.join('')}</ul>
+        <p class="small">${icons.gentle} Gentle flight for children: five hearts, and Santa throws.</p>
+        <div class="card-choices">
+          <button type="button" data-arrange="add" ${players.length >= MOST_PLAYERS ? 'disabled' : ''}>Add a player</button>
+          <button type="button" data-arrange="courses">${courses === 1 ? 'One course' : `${courses} courses`}</button>
+        </div>
+        <div class="buttons"><button type="button" class="main-button" data-action="party" data-focus>${icons.play} Begin</button></div>
+      </section>`);
+  }
+
+  /** Changes to the list of players stay in this panel. */
+  private arrange(button: HTMLElement): boolean {
+    const { arrange, id } = button.dataset;
+    if (!arrange) return false;
+    const { gathering } = this;
+    const { players } = gathering;
+    const player = players[Number(id)];
+    if (arrange === 'gentle' && player) {
+      player.gentle = !player.gentle;
+      button.setAttribute('aria-checked', String(player.gentle));
+      return true;
+    }
+    if (arrange === 'remove' && players.length > FEWEST_PLAYERS) players.splice(Number(id), 1);
+    if (arrange === 'add' && players.length < MOST_PLAYERS) players.push({ name: '', gentle: false });
+    if (arrange === 'courses') gathering.courses = gathering.courses === 1 ? 3 : 1;
+    this.showGathering();
+    // The list is new; the hand stays where it was.
+    const back = arrange === 'add' ? `[data-player="${players.length - 1}"]` : arrange === 'remove' ? `[data-player="${Math.min(Number(id), players.length - 1)}"]` : `[data-arrange="${arrange}"]`;
+    this.element.querySelector<HTMLElement>(back)?.focus();
+    return true;
+  }
+
+  /** Between two flights of an evening together, and at its end. */
+  turn(party: Party): void {
+    const { players, last, standings, over, winners, nights } = party;
+    const name = (player: number): string => escape(players[player]!.name);
+    const points = (value: number): string => number.format(value);
+    const list = `<ol class="standings" aria-label="Standings">${standings
+      .map(({ player, place, points: sum }) => `<li class="${last?.player === player ? 'is-last' : ''}"><i>${party.flown > player ? `${place}.` : ''}</i><span>${name(player)}</span><b>${party.flown > player ? points(sum) : '–'}</b></li>`)
+      .join('')}</ol>`;
+    if (over) {
+      // The first in the middle, the second on the left.
+      const podium = [1, 0, 2].flatMap((i) => standings[i] ?? []);
+      const both = winners.map(name).join(' and ');
+      this.open('result', `
+        <section class="panel party" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+          <p class="eyebrow">Play together</p>
+          <h2 id="panel-title">${both} ${winners.length > 1 ? 'win' : 'wins'}!</h2>
+          <div class="podium" aria-hidden="true">${podium.map(({ player, place }) => `<div data-place="${place}">${place === 1 ? icons.star : ''}<span>${name(player)}</span><b>${place}</b></div>`).join('')}</div>
+          ${list}
+          <div class="buttons">
+            <button type="button" class="main-button" data-action="party" data-focus>${icons.play} Once more</button>
+            <button type="button" data-action="end-party">Finish</button>
+          </div>
+        </section>`);
+    } else {
+      const next = name(party.turn);
+      const fresh = party.turn === 0;
+      this.open('result', `
+        <section class="panel party" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+          <p class="eyebrow">${nights.length > 1 ? `Course ${party.round + 1} of ${nights.length}: ` : ''}${party.night.name}</p>
+          <h2 id="panel-title">${last ? `${name(last.player)}: ${points(last.points)} points` : `${next} begins`}</h2>
+          ${last ? list : `<p>${party.night.hint}</p>`}
+          <p>${last ? `Now pass it on to <strong>${next}</strong>. ${fresh ? 'A new course begins!' : party.leader ? `${name(party.leader.player)} leads here with ${points(party.leader.trace.total)}.` : ''}` : 'Nobody has flown this course before.'}</p>
+          <div class="buttons">
+            <button type="button" class="main-button" data-action="ready" data-focus>${icons.play} ${next} is ready</button>
+            <button type="button" data-action="end-party">End the game</button>
+          </div>
+        </section>`);
+    }
+    this.waitForQuiet();
+  }
+
+  pause(night: Night, settings: Settings, wishes: readonly WishState[], player?: string): void {
     this.open('pause', `
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <h2 id="panel-title">Paused</h2>
-        ${letters(night.id, wishes) || '<p>The team is catching its breath.</p>'}
+        ${player === undefined ? letters(night.id, wishes) || '<p>The team is catching its breath.</p>' : `<p>${escape(player)} is flying.</p>`}
         <div class="buttons">
           <button type="button" class="main-button" data-action="resume" data-focus>${icons.play} Resume</button>
-          <button type="button" data-action="retry">Start again</button>
-          <button type="button" data-action="map">Leave the flight</button>
+          ${player === undefined
+            ? '<button type="button" data-action="retry">Start again</button><button type="button" data-action="map">Leave the flight</button>'
+            : '<button type="button" data-action="give-up">Land here</button><button type="button" data-action="end-party">End the game</button>'}
         </div>
         ${switches(settings)}
       </section>`);

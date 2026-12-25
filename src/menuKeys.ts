@@ -2,7 +2,7 @@ import { activePad } from './pads';
 
 /** Moves the focus to the nearest button in a direction, for arrow keys and gamepads. */
 export const moveFocus = (root: HTMLElement, dx: number, dy: number): void => {
-  const buttons = [...root.querySelectorAll<HTMLElement>('button, input')];
+  const buttons = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), input')];
   const current = document.activeElement as HTMLElement | null;
   if (!current || !buttons.includes(current)) {
     (root.querySelector<HTMLElement>('[data-focus]') ?? buttons[0])?.focus();
