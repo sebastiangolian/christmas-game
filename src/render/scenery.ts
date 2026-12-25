@@ -91,7 +91,7 @@ export const footOf = (kind: HouseKind): number => HOUSES[kind].width * 0.6;
 
 /** Low things may stand under the flight path, between the rows of houses. */
 const LOW: ReadonlySet<PropKind> = new Set(['snowmanCute', 'gifts', 'candyCane', 'stall', 'fence', 'pine', 'pineLit', 'boat', 'igloo', 'banner', 'crystal', 'birch', 'carousel', 'gumdrop', 'cookie', 'gingerMan', 'donut', 'teddy', 'blocks', 'bauble', 'elves', 'penguins']);
-const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel', 'iceCream', 'workshop', 'northPole']);
+const BIG: ReadonlySet<PropKind> = new Set(['skyscraper', 'peak', 'ship', 'spire', 'chalet', 'lighthouse', 'ferrisWheel', 'windmill', 'carousel', 'iceCream', 'workshop', 'northPole']);
 
 /** Decorations of one part of the valley. They never influence the rules. */
 export const decorate = (night: Night, seed: number, chunk: Chunk): { props: PlacedProp[]; houses: PlacedHouse[] } => {
@@ -143,6 +143,19 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       } else if (kind === 'peak') {
         // Behind the edge of the slope, so the whole foot is in the ground.
         x = side * random.range(80, 98);
+      } else if (kind === 'spire') {
+        x = side * random.range(25, 66);
+        turn = random.range(0, 6);
+        scale *= 0.7 + Math.abs(x) * 0.009;
+      } else if (kind === 'ship') {
+        x = side * random.range(27, 44);
+        // The bow looks to the player, a little to the valley.
+        turn = -Math.PI / 2 + side * random.range(0.2, 0.7);
+        scale = 1;
+      } else if (kind === 'chalet') {
+        x = side * random.range(24, 46);
+        turn = -side * random.range(0.3, 0.7);
+        scale = 1;
       } else if (kind === 'skyscraper') {
         x = side * random.range(42, 74);
         turn = 0;

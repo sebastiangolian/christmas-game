@@ -214,6 +214,51 @@ const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
       b.halo([0, 1.4, 0], tone[0], 6);
     },
   },
+  /** Crystals as high as a church, grown out of the slope. */
+  spire: {
+    variants: 4,
+    make: (b, r) => {
+      const [deep, clear, tip] = r.pick([['#2f63ff', '#8fd4ff', '#e4f7ff'], ['#6a2fff', '#b98dff', '#f0dcff'], ['#ff3fae', '#ff9ad6', '#ffe3f4'], ['#1fb4c8', '#8df0ea', '#e2fffb']] as const);
+      const count = 5;
+      for (let i = 0; i < count; i++) {
+        // One in the middle, the others lean away from it.
+        const angle = (i / (count - 1)) * Math.PI * 2 + r.range(-0.4, 0.4);
+        const tall = i ? r.range(4, 9) : r.range(11, 16);
+        const wide = tall * (i ? 0.13 : 0.11);
+        const lean = i ? r.range(0.25, 0.6) : r.range(-0.12, 0.12);
+        const turn = [0, -angle, -lean] as const;
+        const along = (distance: number): [number, number, number] => [
+          Math.cos(angle) * ((i ? wide * 1.3 : 0) + Math.sin(lean) * distance), Math.cos(lean) * distance, Math.sin(angle) * ((i ? wide * 1.3 : 0) + Math.sin(lean) * distance),
+        ];
+        // The foot goes on under the ground, because the slope is steep.
+        b.add(new THREE.CylinderGeometry(wide, wide * 0.8, tall + 5, 6).toNonIndexed(), { paint: [deep, clear], at: along(tall / 2 - 2.5), turn, glow: 0.45, snow: 0 });
+        b.add(new THREE.CylinderGeometry(0.02, wide, tall * 0.3, 6).toNonIndexed(), { paint: [clear, tip], at: along(tall * 1.15), turn, glow: 0.7, snow: 0.2 });
+      }
+      b.halo([0, 6, 0], deep, 15);
+    },
+  },
+  /** A hut high above the valley, on a wall of stone. */
+  chalet: {
+    variants: 2,
+    make: (b, r) => {
+      const wall = r.pick([['#5a3423', '#8a5636'], ['#4a2c26', '#7a4a34']] as const);
+      b.box(6.6, 6.4, 5.4, { paint: ['#3c4668', '#66749c'], at: [0, -2.9, 0], snow: 0 });
+      b.box(5.8, 3, 4.6, { paint: wall, at: [0, 1.8, 0], snow: 0 });
+      const gable = new THREE.Shape();
+      gable.moveTo(-2.9, 0).lineTo(0, 2.3).lineTo(2.9, 0).lineTo(-2.9, 0);
+      b.add(new THREE.ExtrudeGeometry(gable, { depth: 4.6, bevelEnabled: false }).translate(0, 3.3, -2.3), { paint: wall[1], snow: 0 });
+      for (const side of [-1, 1]) b.box(4.5, 0.36, 6.4, { paint: SNOW, at: [side * 1.78, 4.55, 0], turn: [0, 0, -side * 0.67] });
+      // A balcony with lights over the valley.
+      b.box(6.4, 0.2, 1.3, { paint: WOOD, at: [0, 1.5, 2.9], snow: 0.4 });
+      b.box(6.4, 0.12, 0.12, { paint: WOOD, at: [0, 2.3, 3.5], snow: 0 });
+      for (const x of [-3.1, -1.5, 0, 1.5, 3.1]) b.box(0.12, 0.8, 0.12, { paint: WOOD, at: [x, 1.9, 3.5], snow: 0 });
+      for (const x of [-1.8, 0, 1.8]) b.box(1, 1.1, 0.1, { paint: '#ffc561', at: [x, 2.45, 2.32], glow: 1.4 });
+      b.box(0.9, 0.9, 0.1, { paint: '#ffdb9a', at: [0, 4.2, 2.34], glow: 1.3 });
+      b.box(0.8, 1.9, 0.8, { paint: ['#5b3a38', '#8a5a52'], at: [1.6, 5, -0.9] });
+      b.lights([[-3.6, 3.1, 3.3], [0, 5.9, 3.3], [3.6, 3.1, 3.3]], 15, FAIRY, 0.13);
+      b.halo([0, 2.6, 3], '#ffb84a', 8);
+    },
+  },
   boat: {
     variants: 2,
     make: (b, r) => {
@@ -230,6 +275,40 @@ const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
       b.lights([[0, 7.3, 0.9], [0, 1.9, 3.1]], 9, FAIRY);
       star(b, [0, 7.6, 0.9], 0.45);
       b.halo([0, 2.4, -0.6], '#ffb84a', 5);
+    },
+  },
+  /** A tall ship that waits in the ice for the spring, with lights up to the tops of its masts. */
+  ship: {
+    variants: 3,
+    make: (b, r) => {
+      const hull = r.pick([['#3a1f22', '#8e3a34'], ['#1f2c42', '#3f6fa8'], ['#1f3a30', '#3d8560']] as const);
+      const shape = new THREE.Shape();
+      // Seen from above: a round stern and a sharp bow.
+      shape.moveTo(-7, -1.6).quadraticCurveTo(-8.4, 0, -7, 1.6).lineTo(3, 2.3).quadraticCurveTo(7, 1.6, 9.4, 0).quadraticCurveTo(7, -1.6, 3, -2.3).lineTo(-7, -1.6);
+      const body = new THREE.ExtrudeGeometry(shape, { depth: 5.4, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.3, bevelSegments: 2, curveSegments: b.simple ? 4 : 10 });
+      b.add(body.rotateX(-Math.PI / 2).translate(0, -2.4, 0), { paint: hull, snow: 0.7 });
+      b.block(4, 1.7, 3.6, 0.2, { paint: '#8a5636', at: [-5.2, 4, 0] });
+      for (const side of [-1, 1]) {
+        b.box(16, 0.22, 0.12, { paint: '#ffd977', at: [-0.2, 2.5, side * 2.35], turn: [0, side * -0.02, 0], snow: 0, glow: 0.3 });
+        for (const x of [-6.2, -4.9, -3.6]) b.box(0.7, 0.8, 0.1, { paint: '#ffc561', at: [x, 4.05, side * 1.83], glow: 1.5 });
+        for (const x of [-1.6, 0, 1.6, 3.2]) b.ball(0.24, { paint: '#ffcf80', at: [x, 1.5, side * 2.5], glow: 1.3, snow: 0 }, 6);
+      }
+      b.tube(0.08, 0.16, 5.4, { paint: WOOD, at: [11, 4.2, 0], turn: [0, 0, -1.15], snow: 0 }, 6);
+      const masts = [[-3.4, 11], [0.8, 14], [4.8, 11.5]] as const;
+      for (const [x, top] of masts) {
+        b.tube(0.1, 0.2, top, { paint: WOOD, at: [x, top / 2 + 2, 0], snow: 0 }, 6);
+        for (const [share, wide] of [[0.45, 4.4], [0.78, 3]] as const) {
+          const y = 2 + top * share;
+          // The sails are furled; snow lies on them.
+          b.tube(0.09, 0.09, wide * 1.5, { paint: WOOD, at: [x, y, 0], turn: [Math.PI / 2, 0, 0], snow: 0 }, 5);
+          b.add(new THREE.CapsuleGeometry(0.3, wide * 1.2, 3, 6), { paint: ['#cdbfa8', '#fff6ec'], at: [x + 0.12, y + 0.24, 0], turn: [Math.PI / 2, 0, 0] });
+        }
+        star(b, [x, top + 2.4, 0], 0.55);
+        for (const side of [-1, 1]) b.lights([[x, top + 1.9, 0], [x, 3.2, side * 2.3]], 10, FAIRY, 0.13);
+      }
+      b.lights([[-7.4, 5, 0], [-3.4, 13, 0], [0.8, 16, 0], [4.8, 13.5, 0], [12.6, 5.2, 0]], 34, FAIRY, 0.14, 0);
+      b.halo([-5, 4, 0], '#ffb84a', 10);
+      b.halo([0.8, 16.4, 0], '#ffe27a', 7);
     },
   },
   lighthouse: {
