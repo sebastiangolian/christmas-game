@@ -263,6 +263,7 @@ export class Game {
     // New players have enough to read on their first night.
     this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
+    if (this.rival && !party && !challenge) this.hud.introduceGhost();
     this.input.reset();
     this.enter('flying');
   }
