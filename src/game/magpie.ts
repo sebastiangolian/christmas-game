@@ -1,5 +1,6 @@
 import { clamp, lerp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
+import type { HazardKind } from './nights';
 import { CHUNK, HALF_WIDTH, MAX_Y, MIN_Y, type Course, type Star } from './course';
 
 /** A present that the magpie has dropped. It hangs on a little parachute. */
@@ -7,6 +8,7 @@ export type Loot = Star;
 
 /** The magpie loves everything that shines. She takes presents from the sack and loses them on her way. */
 export interface Theft {
+  visit: number;
   /** Where the sleigh is when she comes, and when she is gone. */
   from: number;
   to: number;
@@ -16,6 +18,7 @@ export interface Theft {
 /** Metres she flies in front of the sleigh: over a second to see where the next present will be. */
 export const AHEAD = 32;
 const LOOT = 6;
+const FEWEST = 3;
 const APART = 44;
 /** The first one falls when everybody has seen her. */
 const LEAD = 95;
@@ -25,37 +28,77 @@ const AGAIN = 3600;
 /** How far from its middle a present is still caught. */
 export const CATCH_REACH = 2.7;
 
-/** Her first visit (0) or a later one. On a night that ends she comes only once, on some never. */
-export const theftFor = (course: Course, visit: number): Theft | null => {
-  const { magpieAt, length } = course.night;
-  if (magpieAt === undefined || (visit > 0 && Number.isFinite(length))) return null;
-  const from = magpieAt + visit * AGAIN;
-  const random = Random.for(course.seed, 607, visit);
+/** One way to spread the presents over the course. */
+const lose = (course: Course, from: number, visit: number, plan: number): Loot[] => {
+  const random = Random.for(course.seed, 607, visit, plan);
   const loot: Loot[] = [];
   let side = random.sign();
   for (let i = 0; i < LOOT; i++) {
     const at = from + LEAD + i * APART;
-    const place = free(course, at, side, random);
+    const place = free(course, at, side, random, loot.at(-1));
     if (!place) continue;
     loot.push({ id: visit * 10 + i, ...place });
     // From one side of the good line to the other, like the bird herself.
     side = -side as 1 | -1;
   }
-  return { from, to: from + LEAD + LOOT * APART, loot };
+  return loot;
+};
+
+/** Her first visit (0) or a later one. On a night that ends she comes only once, on some never. */
+export const theftFor = (course: Course, visit: number): Theft | null => {
+  const { magpieAt, length } = course.night;
+  if (magpieAt === undefined || (visit > 0 && Number.isFinite(length))) return null;
+  const from = magpieAt + visit * AGAIN;
+  // A few plans, and the one with the most presents: between towers there is not always room for all.
+  let loot: Loot[] = [];
+  for (let plan = 0; plan < (loot.length < FEWEST ? 40 : 8) && loot.length < LOOT; plan++) {
+    const next = lose(course, from, visit, plan);
+    if (next.length > loot.length) loot = next;
+  }
+  // Hardly any room for her here: she stays away, on an endless night until the next time.
+  if (loot.length < FEWEST) return theftFor(course, visit + 1);
+  return { visit, from, to: from + LEAD + LOOT * APART, loot };
+};
+
+/** So many metres between two presents are enough to look around first. */
+export const FAR = 66;
+/** Metres that a sleigh has to keep from the middle of an obstacle. */
+const ROOM = 5.2;
+/** Those that fly around need more of it. */
+const WIDE_ROOM: Partial<Record<HazardKind, number>> = { plane: 7.6, geese: 9 };
+const ARCH_ROOM = 4.4;
+
+/** Whoever has caught one present turns to the next at once. Nothing may stand between the two, whatever way they take. */
+const isOpenWay = (course: Course, from: Omit<Loot, 'id'>, to: Omit<Loot, 'id'>): boolean => {
+  const [left, right] = [Math.min(from.x, to.x), Math.max(from.x, to.x)];
+  // Calm steering, not a race from edge to edge.
+  if (right - left > (to.s - from.s - 8) * 0.3) return false;
+  for (let index = Math.max(0, Math.floor((from.s - 6) / CHUNK)); index <= Math.floor((to.s + 8) / CHUNK); index++) {
+    for (const { kind, x, s } of course.chunk(index).hazards) {
+      if (s < from.s - 6 || s > to.s + 8 || kind === 'snowman') continue;
+      const room = WIDE_ROOM[kind] ?? ROOM;
+      if (kind === 'arch' ? left < x - ARCH_ROOM || right > x + ARCH_ROOM : x > left - room && x < right + room) return false;
+    }
+  }
+  return true;
 };
 
 /** A place beside the good line where nothing dangerous is near. */
-const free = (course: Course, at: number, side: number, random: Random): Omit<Loot, 'id'> | null => {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const s = at + random.range(-8, 8);
+const free = (course: Course, at: number, side: number, random: Random, last?: Loot): Omit<Loot, 'id'> | null => {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const s = at + random.range(-8, 8) * (attempt < 20 ? 1 : 1.8);
     const path = course.guide(s);
-    const x = clamp(path.x + side * (attempt % 2 ? -1 : 1) * random.range(2.6, 4), -HALF_WIDTH + 1, HALF_WIDTH - 1);
+    const x = clamp(path.x + side * (attempt % 2 ? -1 : 1) * (attempt < 20 ? random.range(2.6, 4) : random.range(1, 6)), -HALF_WIDTH + 1, HALF_WIDTH - 1);
     const y = clamp(path.y + random.range(-1.5, 2), MIN_Y + 1.5, MAX_Y - 1.5);
     const index = Math.floor(s / CHUNK);
     const near = [index - 1, index, index + 1].filter((n) => n >= 0).map((n) => course.chunk(n));
     const danger = near.some(({ hazards }) => hazards.some((hazard) => Math.abs(hazard.s - s) < 13 && Math.abs(hazard.x - x) < 8));
     const crowded = near.some(({ pickups, wreaths }) => [...pickups, ...wreaths].some((thing) => Math.abs(thing.s - s) < 9));
-    if (!danger && !crowded) return { x, y, s };
+    if (danger || crowded) continue;
+    // The first one, and one after a long break, is seen from the good line.
+    const seen = s - AHEAD - 4;
+    const start = last && s - last.s <= FAR ? last : { ...course.guide(seen), s: seen };
+    if (isOpenWay(course, start, { x, y, s })) return { x, y, s };
   }
   return null;
 };

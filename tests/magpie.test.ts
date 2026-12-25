@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
 import { dailyFlight } from '../src/game/daily';
 import { Flight, type FlightEvent } from '../src/game/flight';
-import { AHEAD, isDropped, magpieAt, theftFor } from '../src/game/magpie';
+import { AHEAD, FAR, isDropped, magpieAt, theftFor } from '../src/game/magpie';
 import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 
@@ -36,7 +36,9 @@ it.each(visited)('$name: every stolen present can be caught without losing a chi
 it('drops presents where the sleigh can fly and nothing else is', () => {
   for (const night of [...visited, ENDLESS]) for (let seed = 1; seed < 60; seed++) {
     const course = new Course(night, seed);
-    const { loot, from, to } = theftFor(course, 0)!;
+    const theft = theftFor(course, 0);
+    if (!theft) continue;
+    const { loot, from, to } = theft;
     expect(loot.length, `${night.id} ${seed}`).toBeGreaterThanOrEqual(3);
     for (const { x, y, s } of loot) {
       expect(Math.abs(x)).toBeLessThan(HALF_WIDTH);
@@ -70,10 +72,44 @@ it('comes again on an endless night, and once on every other', () => {
   expect(theftFor(endless, 1)!.from).toBeGreaterThan(theftFor(endless, 0)!.to + 1000);
   expect(new Set([0, 1, 2].flatMap((visit) => theftFor(endless, visit)!.loot.map(({ id }) => id))).size).toBeGreaterThan(9);
   expect(theftFor(new Course(visited[0]!, 1), 1)).toBeNull();
+  for (const night of visited) expect(theftFor(new Course(night, night.seed), 0)!.loot.length, night.name).toBeGreaterThanOrEqual(5);
   expect(theftFor(new Course(NIGHTS[0]!, 1), 0)).toBeNull();
 });
 
 it('is gone before the tree of every flight', () => {
   const days = Array.from({ length: 60 }, (_, i) => dailyFlight(`2027-0${1 + Math.floor(i / 28)}-${String(1 + (i % 28)).padStart(2, '0')}`).night);
-  for (const night of [...visited, ...days]) if (night.magpieAt !== undefined) expect(theftFor(new Course(night, night.seed), 0)!.to, night.name).toBeLessThan(night.length - 60);
+  for (const night of [...visited, ...days]) if (night.magpieAt !== undefined) expect(theftFor(new Course(night, night.seed), 0)?.to ?? 0, night.name).toBeLessThan(night.length - 60);
+});
+
+it.each([...visited, ENDLESS])('$name: turning straight to the next present never leads into an obstacle', (night) => {
+  let count = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const course = night === ENDLESS || seed > 1 ? seed : night.seed;
+    const flight = new Flight(night, course);
+    if (!flight.theft) continue;
+    flight.s = flight.theft.from - 60;
+    flight.step(autopilot(flight));
+    const { theft } = flight;
+    count += theft!.loot.length;
+    let hits = 0;
+    const straight = (step: () => void) => {
+      const before = flight.hits;
+      step();
+      hits += flight.hits - before;
+    };
+    while (flight.phase === 'flying' && flight.theft === theft) {
+      const next = theft!.loot.find((loot) => loot.s > flight.s - 1 && !flight.caughtLoot.has(loot.id));
+      const first = next === theft!.loot[0] && !isDropped(next!, flight.s);
+      // Snowmen aim at everybody; their snowballs are another story.
+      flight.snowballs.length = 0;
+      // Far away: back to the good line first.
+      const far = next && next.s - flight.s > FAR / 2 && next.s - (theft!.loot[theft!.loot.indexOf(next) - 1]?.s ?? next.s) > FAR;
+      if (next && !first && !far) straight(() => flight.step({ x: 0, y: 0, goal: { x: next.x, y: next.y }, throwing: false }));
+      else flight.step(autopilot(flight));
+      if (!next) break;
+    }
+    expect(hits, `seed ${course}`).toBe(0);
+    expect(flight.caughtLoot.size, `seed ${course}`).toBe(theft!.loot.length);
+  }
+  expect(count / 40).toBeGreaterThan(4);
 });
