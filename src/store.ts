@@ -2,6 +2,7 @@ import { LEVELS, type Level } from './game/flight';
 import { NAME_LENGTH } from './game/challenge';
 import type { DailyRecord } from './game/daily';
 import { FEWEST_PLAYERS, MOST_PLAYERS, Party, PLAYER_NAME, type Player, type SavedParty } from './game/party';
+import { EMPTY, readLogbook, type Logbook } from './game/logbook';
 import { Trace } from './game/trace';
 import type { NightRecord, Progress } from './progress';
 
@@ -32,6 +33,7 @@ export interface Saved {
   /** Longest Endless Night, metres. */
   distance: number;
   daily: DailyRecord | null;
+  logbook: Logbook;
   /** The best flights to fly against, by the id of the night; the daily flight by its day. */
   traces: Record<string, string>;
   /** Who played together last time. */
@@ -53,7 +55,7 @@ const readDaily = (data: unknown): DailyRecord | null => {
   return { day, score, rating: stars, streak };
 };
 
-const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, traces: {}, players: [], courses: 1, party: null, signature: '' });
+const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -64,6 +66,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       team?: unknown;
       distance?: unknown;
       daily?: unknown;
+      logbook?: unknown;
       players?: unknown;
       courses?: unknown;
       party?: unknown;
@@ -85,6 +88,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     if (typeof data?.team === 'string') saved.team = data.team;
     if (typeof data?.distance === 'number' && data.distance > 0) saved.distance = Math.floor(data.distance);
     saved.daily = readDaily(data?.daily);
+    saved.logbook = readLogbook(data?.logbook);
     for (const [id, trace] of Object.entries(data?.traces ?? {})) if (Trace.read(trace)) saved.traces[id] = trace as string;
     if (Array.isArray(data?.players)) {
       const players = (data.players as (Partial<Record<keyof Player, unknown>> | null)[]).slice(0, MOST_PLAYERS).map((player) => ({ name: typeof player?.name === 'string' ? player.name.slice(0, PLAYER_NAME) : '', gentle: player?.gentle === true }));

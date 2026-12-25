@@ -313,6 +313,7 @@ test('a night brings a keepsake for the tree', async ({ page }) => {
   await page.getByRole('button', { name: 'Workshop' }).click();
   await page.getByRole('button', { name: 'Tree' }).click();
   await expect(page.getByText('You have 2 of 10.')).toBeVisible();
+  await expect(page.getByText(/^\d+ presents delivered, 2 km flown$/)).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Little house' })).toContainText('In a golden ring');
   await expect(page.getByRole('listitem').filter({ hasText: 'Still missing' })).toHaveCount(8);
   // The sleigh circles the tree and nothing ends the flight.
@@ -573,7 +574,9 @@ test('a challenge over a locked night is only for fun', async ({ page }) => {
     for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
   });
   await expect(page.getByRole('heading', { name: 'You beat your friend!' })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('starlight-sleigh'))).toBeNull();
+  // Only the logbook knows about it.
+  const { nights, traces, logbook } = await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!));
+  expect([nights, traces, logbook.flights]).toEqual([{}, {}, 1]);
 });
 
 test('a family plays together on one computer', async ({ page }) => {
