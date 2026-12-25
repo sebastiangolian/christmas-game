@@ -21,6 +21,8 @@ export interface Settings {
   picture: Picture;
   /** How hard the flights are. */
   level: Level;
+  /** On gentle flights a second player throws, not Santa. */
+  pair: boolean;
 }
 
 const KEY = 'starlight-sleigh';
@@ -83,7 +85,7 @@ export const readNights = (data: unknown): Progress => {
   return nights;
 };
 
-const fresh = (): Saved => ({ known: { express: false, magpie: false }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
+const fresh = (): Saved => ({ known: { express: false, magpie: false }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -112,6 +114,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     }
     // Before there were three levels, a gentle flight was switched on and off.
     saved.settings.level = LEVELS.find((level) => level === data?.settings?.level) ?? (data?.settings?.gentle === true ? 'gentle' : 'classic');
+    saved.settings.pair = data?.settings?.pair === true;
     const picture = PICTURES.find((name) => name === data?.settings?.picture);
     if (picture) saved.settings.picture = picture;
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;

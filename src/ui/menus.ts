@@ -9,7 +9,7 @@ import type { Device } from '../input';
 import * as inFlight from './panels/flight';
 import type { ResultDetails } from './panels/flight';
 import * as journey from './panels/journey';
-import { LEVEL_TEXTS, LOUDNESS, PICTURE, VOLUMES, type WishState } from './panels/parts';
+import { levelText, LOUDNESS, PICTURE, VOLUMES, type WishState } from './panels/parts';
 import * as begin from './panels/start';
 import * as together from './panels/together';
 import * as shop from './panels/workshop';
@@ -17,7 +17,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'home' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'home' | 'pair' | 'two' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -94,7 +94,12 @@ export class Menus {
   showSettings(settings: Settings): void {
     for (const button of this.element.querySelectorAll<HTMLElement>('[data-action="level"]')) button.setAttribute('aria-pressed', String(button.dataset.id === settings.level));
     const text = this.element.querySelector('[data-level-text]');
-    if (text) text.textContent = LEVEL_TEXTS[settings.level].text;
+    if (text) text.textContent = levelText(settings);
+    const pair = this.element.querySelector<HTMLElement>('[data-action="pair"]');
+    if (pair) {
+      pair.hidden = settings.level !== 'gentle';
+      pair.setAttribute('aria-pressed', String(settings.pair));
+    }
     for (const key of ['music', 'effects'] as const) {
       const button = this.element.querySelector(`[data-action="${key}"]`);
       button?.setAttribute('aria-label', `${LOUDNESS[key]}: ${VOLUMES[settings[key]]}`);

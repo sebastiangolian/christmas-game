@@ -79,7 +79,7 @@ export const map = (saved: Saved, today: string, here: string, focus: string): s
         <button type="button" data-action="workshop" ${focus === 'workshop' ? 'data-focus' : ''}>${icons.sleigh}<span class="label">Workshop</span></button>
         <p class="stars-total">${icons.star}<b>${totalStars(progress)}</b>/${NIGHTS.length * 3}<span class="sr">stars</span></p>
       </header>
-      ${levels(settings.level)}
+      ${levels(settings)}
       <ol class="cards">${cards(saved, today, here, focus)}</ol>
     </section>`;
 };

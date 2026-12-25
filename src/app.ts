@@ -238,7 +238,8 @@ export class Game {
     this.level = challenge?.level ?? (party ? (party.players[party.turn]!.gentle ? 'gentle' : 'classic') : wantedLevel);
     // The first flight without an end begins at home.
     const course = this.level === 'daring' ? daringNight(night) : night === ENDLESS ? this.nextEndless() : night;
-    this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : RULES[this.level]);
+    this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : RULES[this.level]);
+    this.hud.pair = this.pair;
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun.
     this.counts = !party && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
@@ -259,6 +260,11 @@ export class Game {
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
     this.input.reset();
     this.enter('flying');
+  }
+
+  /** Two on one sleigh: the second one throws. */
+  private get pair(): boolean {
+    return this.level === 'gentle' && this.saved.settings.pair && !this.party;
   }
 
   /** This is the flight of a day that was missed. */
@@ -354,9 +360,10 @@ export class Game {
   }
 
   private act(action: Action, id?: string): void {
-    if (action === 'music' || action === 'effects' || action === 'level') {
+    if (action === 'music' || action === 'effects' || action === 'level' || action === 'pair') {
       const { settings } = this.saved;
       if (action === 'level') settings.level = id as Level;
+      else if (action === 'pair') settings.pair = !settings.pair;
       // One step quieter with every press, and from silence back to loud.
       else settings[action] = ((settings[action] + 3) % 4) as Volume;
       this.sound.set(settings.music, settings.effects);
@@ -407,8 +414,9 @@ export class Game {
       this.saved.settings.level = 'daring';
       save(this.saved);
     }
-    if (action === 'gentle' || action === 'child') {
+    if (action === 'gentle' || action === 'child' || action === 'two') {
       this.saved.settings.level = 'gentle';
+      this.saved.settings.pair = action === 'two';
       save(this.saved);
     }
     if (action === 'child') return this.start(NIGHTS[0]);
@@ -429,7 +437,7 @@ export class Game {
     if (action === 'fly' || action === 'dare') this.start(id);
     else if (action === 'next') this.start(nightAfter(this.night));
     // New players go straight to the first night; the map would only be in the way.
-    else if (action === 'play' && !Object.keys(nights).length) this.start(NIGHTS[0]);
+    else if ((action === 'play' || action === 'two') && !Object.keys(nights).length) this.start(NIGHTS[0]);
     else {
       if (this.receive(true)) return;
       if (!this.idle || this.state === 'tree' || this.state === 'home') this.flight = this.demo();

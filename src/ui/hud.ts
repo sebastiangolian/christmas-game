@@ -11,11 +11,11 @@ import type { Wish } from '../game/wishes';
 import { icons } from './icons';
 import { escape } from './text';
 
-const HINTS: Record<Device, { steer: string; throw: string }> = {
-  keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present' },
-  mouse: { steer: 'Steer with the mouse or the arrow keys', throw: 'Click to throw a present' },
-  touch: { steer: 'Drag anywhere to steer', throw: 'Tap to throw' },
-  pad: { steer: 'The left stick steers', throw: 'Press A to throw a present' },
+const HINTS: Record<Device, { steer: string; throw: string; pair: string }> = {
+  keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present', pair: 'One steers with the arrows, the other throws with Space' },
+  mouse: { steer: 'Steer with the mouse or the arrow keys', throw: 'Click to throw a present', pair: 'One steers with the mouse, the other throws with Space' },
+  touch: { steer: 'Drag anywhere to steer', throw: 'Tap to throw', pair: 'One drags to steer, the other taps to throw' },
+  pad: { steer: 'The left stick steers', throw: 'Press A to throw a present', pair: 'One steers with the stick, the other throws with A' },
 };
 
 /** Long enough to read it twice; then the view is free again. */
@@ -55,6 +55,8 @@ export class Hud {
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
   private expressHint = 0;
+  /** Two players on one sleigh. */
+  pair = false;
   /** The player has moved the sleigh to the side on this flight. */
   private steered = false;
 
@@ -308,6 +310,7 @@ export class Hud {
       this.expressHint += dt;
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
+    if (this.pair && flight.s < 100 && flight.phase === 'flying') return HINTS[device].pair;
     // Whoever has finished the first night knows how to throw.
     if (this.knowsHow || flight.delivered > 1 || flight.phase !== 'flying') return '';
     const hints = HINTS[device];

@@ -169,7 +169,7 @@ for (const [name, viewport, insets] of [
         // A scrolled list may stop in the middle of a pixel.
         const near = 0.5;
         // The list of sleighs scrolls by itself: its frame counts, not what is inside.
-        const items = [...menus.querySelectorAll('button, .sleighs')].filter((item) => !item.parentElement!.closest('.sleighs')).map((item) => ({ item, box: () => item.getBoundingClientRect() }));
+        const items = [...menus.querySelectorAll('button:not([hidden]), .sleighs')].filter((item) => !item.parentElement!.closest('.sleighs')).map((item) => ({ item, box: () => item.getBoundingClientRect() }));
         const names = (found: typeof items) => found.map(({ item, box }) => `${item.textContent?.trim()} ${JSON.stringify(box())}`);
         menus.scrollTop = 0;
         const first = names(items.filter(({ box }) => box().left < left - near || box().right > window.innerWidth - right + near || box().top < top - near));
