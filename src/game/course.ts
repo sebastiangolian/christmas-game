@@ -435,11 +435,22 @@ export class Course {
     }
   }
 
+  /** What is dangerous in a part of the course that nobody may have seen yet. */
+  private dangersOf(index: number): Hazard[] {
+    const [start, end] = [index * CHUNK, (index + 1) * CHUNK];
+    const chunk: Chunk = { index, houses: this.targetsUpTo(end + 200).filter(({ s }) => s >= start && s < end), stars: [], pickups: [], hazards: [], wreaths: [], dares: [] };
+    this.addHazards(chunk, start, end);
+    this.addCurtains(chunk, start, end);
+    return chunk.hazards;
+  }
+
   /** A second line of stars for whoever is not afraid. The good line stays as it is. */
   private addDare(chunk: Chunk, start: number, end: number): void {
     // Nobody has to choose on the very first night.
     if (this.night.id === NIGHTS[0].id) return;
     const half = (DARE.count - 1) / 2;
+    // Also those right behind the last star.
+    let dangers: Hazard[] | null = null;
     for (const hazard of chunk.hazards) {
       const reach = half * DARE.apart;
       if (!DARING.has(hazard.kind) || hazard.s - reach < start || hazard.s + reach > end) continue;
@@ -464,9 +475,10 @@ export class Course {
         const bend = [0.6, 0.92, 1][Math.round(half - Math.abs(i - half))]!;
         return { id: chunk.index * 100 + i, x: good.x + (x - good.x) * bend, y: good.y + (line.y - good.y) * bend, s };
       });
-      const isFree = stars.every((star) => chunk.hazards.every((other) => swayRoom(other, star.x, star.y, star.s) >= DARE.room - 0.01));
+      dangers ??= [...chunk.hazards, ...this.dangersOf(chunk.index + 1)];
+      const isFree = stars.every((star) => dangers!.every((other) => swayRoom(other, star.x, star.y, star.s) >= DARE.room - 0.01));
       // On the way there and back nothing else stands on this side.
-      const isAlone = chunk.hazards.every((other) => other === hazard || Math.abs(other.s - hazard.s) > reach + 14 || Math.abs(other.x - x) > 5.5);
+      const isAlone = dangers.every((other) => other === hazard || Math.abs(other.s - hazard.s) > reach + 14 || Math.abs(other.x - x) > 5.5);
       if (!isFree || !isAlone || [...chunk.pickups, ...chunk.wreaths].some((thing) => Math.abs(thing.s - hazard.s) < reach + 4)) continue;
       chunk.dares.push({ id: chunk.index, stars });
       return;

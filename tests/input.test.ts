@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('two on one sleigh', () => {
   it('with the mouse and Space: each hand has one task', () => {
     const { input, key, mouse } = setup();
-    input.pair = true;
+    input.begin(true);
     mouse('move', 300);
     expect(input.read().goal!.x).toBeGreaterThan(4);
     key('down', 'Space');
@@ -52,9 +52,8 @@ describe('two on one sleigh', () => {
   });
 
   it('with the arrows and the mouse: a hand that throws does not steer', () => {
-    vi.useFakeTimers();
     const { input, key, mouse } = setup();
-    input.pair = true;
+    input.begin(true);
     key('down', 'ArrowLeft');
     input.read();
     key('up', 'ArrowLeft');
@@ -62,11 +61,23 @@ describe('two on one sleigh', () => {
     mouse('down', 380);
     expect(input.device).toBe('keys');
     expect(input.read()).toEqual({ x: 0, y: 0, goal: null, throwing: true });
-    // Nobody has used the arrows for a while.
-    vi.advanceTimersByTime(7000);
+    // Also after a long pause that ends with a click.
+    input.reset();
+    mouse('down', 380);
+    mouse('move', 380);
+    expect(input.device).toBe('keys');
+    expect(input.read()).toMatchObject({ goal: null, throwing: true });
+    // On the next flight somebody else may steer, right from the start.
+    input.begin(true);
     mouse('move', 380);
     expect(input.device).toBe('mouse');
-    vi.useRealTimers();
+    expect(input.read().goal!.x).toBeGreaterThan(4);
+    // An arrow pressed by mistake beside the space bar takes the mouse away only until the next throw.
+    key('down', 'ArrowUp');
+    key('up', 'ArrowUp');
+    key('down', 'Space');
+    mouse('move', 10);
+    expect(input.read().goal!.x).toBeLessThan(-4);
   });
 });
 

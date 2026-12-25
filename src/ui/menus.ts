@@ -196,11 +196,17 @@ export class Menus {
     return { players: players.map(({ name, gentle }) => ({ name: name.trim(), gentle })), courses };
   }
 
+  /** The players of the evening that could go on, with what was changed about them here. */
+  get seats(): (Player & { seat?: number })[] {
+    return this.gathering.players.map((player) => ({ ...player, name: player.name.trim() }));
+  }
+
   /** Who plays? */
   gather(players: readonly Player[], courses: number, open: Party | null): void {
     this.gathering.courses = courses;
     this.unfinished = open;
-    this.gathering.players = players.length ? players.map((player) => ({ ...player })) : Array.from({ length: FEWEST_PLAYERS }, () => ({ name: '', gentle: false }));
+    // An evening that could go on is about its own players, whoever stands on the list since.
+    this.gathering.players = open ? open.players.map(({ name, gentle }, seat) => ({ name: name === `Player ${seat + 1}` ? '' : name, gentle, seat })) : players.length ? players.map((player) => ({ ...player })) : Array.from({ length: FEWEST_PLAYERS }, () => ({ name: '', gentle: false }));
     this.showGathering();
   }
 

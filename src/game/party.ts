@@ -1,5 +1,5 @@
 import { Random } from '../core/random';
-import { NIGHTS, rhythmFor, type Night } from './nights';
+import { NIGHTS, RHYTHMS, rhythmFor, type Night } from './nights';
 import { Trace } from './trace';
 
 export const MOST_PLAYERS = 6;
@@ -16,9 +16,8 @@ export interface Player {
 /** An evening that was interrupted, for example because the phone needed the memory. */
 export interface SavedParty {
   players: Player[];
-  /** Land and seed of every course. */
-  /** Evenings that began before courses had a rhythm end without one. */
-  courses: [land: string, seed: number, rhythm?: 1][];
+  /** Land and seed of every course, and by which rules it was made: an evening that began before a change ends over the same houses. */
+  courses: [land: string, seed: number, made?: Made][];
   points: number[];
   leader: { player: number; trace: string } | null;
 }
@@ -31,8 +30,15 @@ export interface Standing {
   points: number;
 }
 
+/** 0: even all the way. 1: with a rhythm, and the gallop was another one. 2: with curtains. */
+type Made = 0 | 1 | 2;
+const FIRST_GALLOP = [0.6, 1.2, 0.6, 1.6];
+
 /** A course over a land for one evening. */
-const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, even = false): Night => ({ ...night, rhythm: even ? undefined : rhythmFor(seed, night.land), curtains: even ? undefined : night.curtains, id: 'party', seed, length: 1800 });
+const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, made: Made = 2): Night => {
+  const rhythm = made ? rhythmFor(seed, night.land) : undefined;
+  return { ...night, rhythm: made === 1 && rhythm === RHYTHMS.gallop ? FIRST_GALLOP : rhythm, curtains: made === 2 ? night.curtains : undefined, id: 'party', seed, length: 1800 };
+};
 
 /** Courses for one evening, from easy to hard. Nobody has flown them before, not even the owner of the game. */
 export const partyNights = (open: readonly Night[], count: number, seed: number): Night[] => {
@@ -55,6 +61,7 @@ export class Party {
   constructor(
     public players: readonly Player[],
     readonly nights: readonly Night[],
+    private readonly made: Made = 2,
   ) {}
 
   /** Flights so far. */
@@ -66,9 +73,12 @@ export class Party {
     return this.stopped || this.flown >= this.players.length * this.nights.length;
   }
 
-  /** Names and gentle flights may change during an evening, the number of players may not: they fly in turns. */
-  rename(players: readonly Player[]): void {
-    this.players = this.players.map((player, i) => players[i] ?? player);
+  /** Names and gentle flights may change during an evening, the number of players may not: they fly in turns. `seat`: which player it is about. */
+  rename(changes: readonly (Player & { seat?: number })[]): void {
+    this.players = this.players.map((player, i) => {
+      const change = changes.find(({ seat }) => seat === i);
+      return change ? { name: change.name || player.name, gentle: change.gentle } : player;
+    });
   }
 
   /** Ends the evening now. */
@@ -138,7 +148,7 @@ export class Party {
 
   toSaved(): SavedParty {
     return {
-      players: this.players.map((player) => ({ ...player })), courses: this.nights.map(({ land, seed, rhythm, curtains }) => (rhythm || curtains ? [land, seed, 1] : [land, seed])), points: [...this.points],
+      players: this.players.map((player) => ({ ...player })), courses: this.nights.map(({ land, seed }) => [land, seed, this.made]), points: [...this.points],
       leader: this.leader && { player: this.leader.player, trace: this.leader.trace.toString() },
     };
   }
@@ -149,13 +159,15 @@ export class Party {
     if (!Array.isArray(players) || !Array.isArray(courses) || !Array.isArray(points)) return null;
     if (players.length < FEWEST_PLAYERS || players.length > MOST_PLAYERS || !courses.length || courses.length > 3) return null;
     if (!points.every((value) => Number.isFinite(value) && value >= 0)) return null;
+    const [, , sign] = Array.isArray(courses[0]) ? (courses[0] as unknown[]) : [];
+    const made = sign === 1 || sign === 2 ? sign : 0;
     const nights = courses.flatMap((course: unknown) => {
-      const [land, seed, rhythm] = Array.isArray(course) ? (course as unknown[]) : [];
+      const [land, seed] = Array.isArray(course) ? (course as unknown[]) : [];
       const night = NIGHTS.find((item) => item.land === land && item.giantAt === undefined);
-      return night && Number.isInteger(seed) ? [partyNight(night, seed as number, !rhythm)] : [];
+      return night && Number.isInteger(seed) ? [partyNight(night, seed as number, made)] : [];
     });
     if (nights.length !== courses.length) return null;
-    const party = new Party(players.map((player: Partial<Player> | null, i) => ({ name: (typeof player?.name === 'string' && player.name.slice(0, PLAYER_NAME)) || `Player ${i + 1}`, gentle: player?.gentle === true })), nights);
+    const party = new Party(players.map((player: Partial<Player> | null, i) => ({ name: (typeof player?.name === 'string' && player.name.slice(0, PLAYER_NAME)) || `Player ${i + 1}`, gentle: player?.gentle === true })), nights, made);
     party.points = [...points];
     if (party.over || !party.flown) return null;
     const { player, trace } = (leader ?? {}) as { player?: unknown; trace?: unknown };

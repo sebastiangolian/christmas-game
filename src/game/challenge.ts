@@ -34,7 +34,7 @@ export const isDay = (text: string): boolean => {
 };
 
 /** An endless flight: its seed, and the metres that somebody has flown. The first ones, without the 2, were even all the way. */
-export const endlessCourse = (seed: number, metres: number): string => `endless2-${seed}-${metres}`;
+export const endlessCourse = ({ seed, changing }: Pick<Night, 'seed' | 'changing'>, metres: number): string => `endless${changing ? '2' : ''}-${seed}-${metres}`;
 
 /** The metres to beat, or null on a night that ends. Nobody flies a thousand kilometres. */
 export const metresOf = (course: string): number | null => {

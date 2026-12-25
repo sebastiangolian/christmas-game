@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Flight } from '../src/game/flight';
 import { RULES } from '../src/game/rules';
-import { NIGHTS } from '../src/game/nights';
+import { NIGHTS, RHYTHMS, rhythmFor } from '../src/game/nights';
 import { Party, partyNights } from '../src/game/party';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
@@ -94,6 +94,17 @@ it('an evening from before courses had a rhythm ends on the same houses', () => 
   expect(seeds.some((seed) => night([['city', seed, 1]]).rhythm)).toBe(true);
 });
 
+it('ends an evening over the houses over which it began', () => {
+  const saved = (made?: number) => ({ players, courses: [['pole', 4, ...(made ? [made] : [])], ['clouds', 4, ...(made ? [made] : [])]], points: [9], leader: null });
+  const [even, first, now] = [undefined, 1, 2].map((made) => Party.read(saved(made))!);
+  const gallop = Array.from({ length: 40 }, (_, seed) => seed).find((seed) => rhythmFor(seed, 'pole') === RHYTHMS.gallop)!;
+  expect(Party.read({ ...saved(1), courses: [['pole', gallop, 1]] })!.night.rhythm).toEqual([0.6, 1.2, 0.6, 1.6]);
+  expect(Party.read({ ...saved(2), courses: [['pole', gallop, 2]] })!.night.rhythm).toEqual(RHYTHMS.gallop);
+  expect([even, first, now].map((party) => party!.nights[1]!.curtains)).toEqual([undefined, undefined, 4]);
+  // And it stays that way when it is saved again.
+  for (const party of [even, first, now]) expect(Party.read(JSON.parse(JSON.stringify(party!.toSaved())))!.nights).toEqual(party!.nights);
+});
+
 it('nobody has won while somebody has not flown yet', () => {
   const party = new Party(players, partyNights(NIGHTS, 1, 5));
   party.land(points(1370));
@@ -110,7 +121,11 @@ it('nobody has won while somebody has not flown yet', () => {
 it('takes over other names and gentle flights in the middle of an evening', () => {
   const party = new Party(players, partyNights(NIGHTS, 1, 5));
   party.land(points(10));
-  party.rename([{ name: 'Mama', gentle: true }]);
+  // Somebody who was taken off the list keeps the own points, and nobody else gets them.
+  party.rename([{ seat: 2, name: 'Zuza', gentle: false }]);
+  expect(party.players).toEqual(players);
+  // A new one on the list has no turn on this evening.
+  party.rename([{ seat: 0, name: 'Mama', gentle: true }, { name: 'Ewa', gentle: false }]);
   expect(party.players).toEqual([{ name: 'Mama', gentle: true }, ...players.slice(1)]);
   expect(Party.read(JSON.parse(JSON.stringify(party.toSaved())))!.players[0]).toEqual({ name: 'Mama', gentle: true });
 });
