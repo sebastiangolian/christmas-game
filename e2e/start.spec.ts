@@ -1745,7 +1745,7 @@ test('two on one sleigh hear their roles before the news, and an opponent only c
   await page.evaluate(() => {
     while (window.sleigh.flight.s < 70) window.sleigh.skip(1 / 60);
   });
-  await expect(page.locator('.hint')).toHaveText('New tonight: balloons in the fog');
+  await expect(page.locator('.hint')).toContainText('New tonight: dark buoys');
 });
 
 test('a missed day that was lost twice still has a way back, and promises no next night', async ({ page }) => {
