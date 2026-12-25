@@ -14,6 +14,7 @@ ring and drop every present down its chimney before dawn.
 | ![New Year's Eve with rockets over the roofs](docs/pictures/newyear.jpg) | ![The podium after an evening together](docs/pictures/together.jpg) |
 | ![A picture taken in a pause, over Frozen Harbour](docs/pictures/picture.jpg) | ![The player's own tree with its keepsakes](docs/pictures/keepsakes.jpg) |
 | ![Under the ice arches of Crystal Peaks](docs/pictures/peaks.jpg) | ![The calendar with a window for every day](docs/pictures/calendar.jpg) |
+| ![Blue stars lead close past a tower](docs/pictures/dares.jpg) | ![The last present lights the star of the big tree](docs/pictures/star.jpg) |
 | ![The map of the journey](docs/pictures/map.jpg) | ![A postcard from the North Pole](docs/pictures/postcard.jpg) |
 
 ## How to play
