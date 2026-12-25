@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Course } from '../src/game/course';
 import { dailyFlight, dayBefore, dayOf, isNewYear, recordDaily, seasonOf, streakOn, TWISTS } from '../src/game/daily';
-import { Flight, RULES } from '../src/game/flight';
+import { Flight } from '../src/game/flight';
+import { RULES } from '../src/game/rules';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
 import { load, save } from '../src/store';

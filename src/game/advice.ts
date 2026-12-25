@@ -1,4 +1,4 @@
-import type { Fault } from './flight';
+import type { Fault } from './events';
 import type { HazardKind } from './nights';
 
 /** What went wrong on a flight, counted while it happened. */

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Hazard } from '../src/game/course';
-import { Flight, RULES } from '../src/game/flight';
+import { Flight } from '../src/game/flight';
+import { RULES } from '../src/game/rules';
 import { distanceTo, geeseAt, GEYSER, geyserHeight, hazardShapes, JACK, jackHeight, planeAt, thunderAt, THUNDER_PERIOD, ROCKET, rocketAt } from '../src/game/hazards';
 import { NIGHTS } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';

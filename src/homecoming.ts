@@ -1,6 +1,7 @@
 import { isFull, monthName, monthOf, openCount, opened, starsOn } from './game/calendar';
 import { longestOf, recordDaily, streakOn } from './game/daily';
-import type { Flight, Level } from './game/flight';
+import type { Flight } from './game/flight';
+import type { Level } from './game/rules';
 import { keepsakeName, newKeepsakes } from './game/keepsakes';
 import { courseId, daringCourse, ENDLESS, type Night } from './game/nights';
 import { rankOf } from './game/ranks';

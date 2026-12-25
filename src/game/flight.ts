@@ -1,12 +1,15 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
-import { CHUNK, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target, type Wreath } from './course';
+import { CHUNK, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type PickupKind, type Target } from './course';
+import type { Aim, Fault, FlightEvent, Present, Snowball } from './events';
 import { Express, EXPRESS_X, WAGONS } from './express';
 import { Crown, CROWN, TREE_AHEAD } from './crown';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night, type HazardKind } from './nights';
-import { CATCH_REACH, TheftPlan, theftFor, type Loot, type Theft } from './magpie';
+import { CATCH_REACH, TheftPlan, theftFor, type Theft } from './magpie';
+import { Row } from './row';
+import { RULES, type Rules } from './rules';
 import { hasTrack } from './track';
 
 /** The longest step. Shorter ones give the same flight. */
@@ -29,8 +32,6 @@ const UNTRIED = 48;
 const SNOWBALL_GRAVITY = 9;
 /** How far from the middle of a wreath the sleigh still flies through. */
 export const WREATH_REACH = 3.1;
-const COMBO_STEP = 3;
-const MAX_MULTIPLIER = 5;
 /** Points for flying past something dangerous within an arm's length, times the multiplier: as much as a present. */
 const CLOSE = 100;
 
@@ -42,27 +43,6 @@ export interface Controls {
   throwing: boolean;
 }
 
-export interface Rules {
-  hearts: number;
-  /** How far from the middle of the chimney a present may land: to the side and along the flight. */
-  reach: { x: number; s: number };
-  /** Presents are thrown for the player when the ring is over a chimney. */
-  autoThrow: boolean;
-  /** A hit right in the middle earns nothing extra: against others, Santa's sure hand would beat every person. */
-  noBonus?: boolean;
-  /** No stars that lead close to something dangerous: a child would fly after them. */
-  noDares?: boolean;
-}
-
-export const LEVELS = ['gentle', 'classic', 'daring'] as const;
-export type Level = (typeof LEVELS)[number];
-
-export const RULES: Record<Level, Rules> = {
-  daring: { hearts: 2, reach: { x: 2.1, s: 4 }, autoThrow: false },
-  gentle: { hearts: 5, reach: { x: 3.4, s: 6 }, autoThrow: true, noDares: true },
-  classic: { hearts: 3, reach: { x: 2.6, s: 4.8 }, autoThrow: false },
-};
-
 /** Points for all presents that the magpie has stolen. */
 const ALL_LOOT = 1000;
 
@@ -71,89 +51,11 @@ const FULL_TRAIN = 1500;
 
 const PERFECT = { x: 1, s: 1.8 };
 
-export interface Present {
-  id: number;
-  x: number;
-  y: number;
-  s: number;
-  age: number;
-  fallTime: number;
-  from: { x: number; y: number; s: number };
-  to: { x: number; y: number; s: number };
-  target: Target | null;
-  perfect: boolean;
-  fault: Fault | null;
-  /** On its way to the heart of the giant. */
-  forGiant: boolean;
-  /** Car of the express it will fall into, and the trip it was thrown on. */
-  wagon: { index: number; trip: number } | null;
-  /** For the star of the tree: whether it will get there. */
-  crown: boolean | null;
-}
-
-export interface Snowball {
-  id: number;
-  x: number;
-  y: number;
-  s: number;
-  vx: number;
-  vy: number;
-  vs: number;
-}
-
 /** When and where a snowball will pass the sleigh, if the sleigh keeps its speed. */
 export const crossing = (ball: Snowball, flight: Pick<Flight, 's' | 'speed'>): { eta: number; x: number; y: number } => {
   const eta = (ball.s - flight.s) / (flight.speed - ball.vs);
   return { eta, x: ball.x + ball.vx * eta, y: ball.y + ball.vy * eta - (SNOWBALL_GRAVITY / 2) * eta * eta };
 };
-
-/** Where a present thrown now would land. */
-export interface Aim {
-  x: number;
-  y: number;
-  s: number;
-  target: Target | null;
-  perfect: boolean;
-  /** The ring stands upright in front of the giant; true when the present would reach his heart. */
-  giant: boolean | null;
-  /** Open car of the express under the ring. */
-  wagon: number | null;
-  /** The ring stands upright in front of the tree; true when the last present would reach the star. */
-  crown: boolean | null;
-}
-
-/** What was wrong with a throw next to a chimney. */
-export type Fault = 'early' | 'late' | 'left' | 'right';
-
-export type FlightEvent =
-  | { type: 'throw'; present: Present }
-  | { type: 'delivered'; target: Target; points: number; perfect: boolean; combo: number }
-  | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
-  | { type: 'express'; points: number }
-  | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null }
-  | { type: 'passed'; target: Target }
-  | { type: 'star'; star: Star; streak: number }
-  | { type: 'pickup'; pickup: Pickup; healed: boolean }
-  | { type: 'hit'; hearts: number; x: number; y: number; s: number }
-  | { type: 'smashed'; hazard: Hazard }
-  | { type: 'wreath'; wreath: Wreath; streak: number; points: number }
-  | { type: 'dared'; star: Star; count: number }
-  | { type: 'dare'; points: number; multiplier: number }
-  | { type: 'magpie' }
-  | { type: 'caught'; loot: Loot; count: number; points: number }
-  /** She is gone. Points only when every present is back. */
-  | { type: 'magpie-gone'; count: number; all: number; points: number }
-  | { type: 'wreath-missed'; wreath: Wreath }
-  | { type: 'close'; points: number }
-  | { type: 'snowball'; ball: Snowball }
-  | { type: 'giant' }
-  | { type: 'heart'; warmth: number; points: number; x: number; y: number; s: number }
-  | { type: 'warm' }
-  /** The last present of the night has reached the star of the tree, or gone past it. */
-  | { type: 'crown'; hit: boolean; points: number; x: number; y: number; s: number }
-  | { type: 'multiplier'; value: number; up: boolean }
-  | { type: 'arrived' }
-  | { type: 'lost' };
 
 export type Phase = 'flying' | 'arrived' | 'lost';
 
@@ -180,10 +82,7 @@ export class Flight {
   readonly closeTo: Partial<Record<HazardKind, number>> = {};
   /** Marked chimneys already behind the sleigh. */
   passed = 0;
-  combo = 0;
-  /** What the multiplier is made of. It outlives a miss, the row does not. */
-  private swing = 0;
-  bestCombo = 0;
+  readonly row = new Row((value, up) => this.events.push({ type: 'multiplier', value, up }));
   /** Wreaths flown through, all in all and in a row. */
   wreaths = 0;
   wreathStreak = 0;
@@ -251,7 +150,7 @@ export class Flight {
   }
 
   get multiplier(): number {
-    return Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.swing / COMBO_STEP));
+    return this.row.multiplier;
   }
 
   /** 0..1 along the night; endless nights stay at 0. */
@@ -549,7 +448,7 @@ export class Flight {
         if (present.wagon) this.loadExpress(present);
         else if (present.target) this.deliver(present.target, present.perfect);
         else {
-          this.miss();
+          this.row.miss();
           if (present.fault) this.mishaps.faults[present.fault] = (this.mishaps.faults[present.fault] ?? 0) + 1;
           this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s, fault: present.fault });
         }
@@ -561,11 +460,11 @@ export class Flight {
     const giant = this.giant!;
     if (giant.warm) return;
     if (!giant.reached(x)) {
-      this.miss();
+      this.row.miss();
       this.events.push({ type: 'wasted', x, y, s, fault: null });
       return;
     }
-    this.succeed();
+    this.row.deliver();
     this.delivered++;
     const points = 200 * this.multiplier;
     this.score += points;
@@ -579,21 +478,21 @@ export class Flight {
   }
 
   private deliver(target: Target, perfect: boolean): void {
-    this.succeed();
+    this.row.deliver();
     this.delivered++;
     if (perfect) this.perfects++;
     if (target.gold) this.golds++;
     this.deliveredIds.add(target.id);
     const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
     this.score += points;
-    this.events.push({ type: 'delivered', target, points, perfect, combo: this.combo });
+    this.events.push({ type: 'delivered', target, points, perfect, combo: this.row.count });
   }
 
   private loadExpress({ wagon, x, y, s }: Present): void {
     const express = this.express!;
     // The train may have started its next trip in the meantime.
     if (wagon!.trip !== express.trip) return;
-    this.succeed();
+    this.row.deliver();
     this.loaded++;
     const full = express.load(wagon!.index);
     const points = 200 * this.multiplier;
@@ -603,31 +502,6 @@ export class Flight {
     this.fullTrains++;
     this.score += FULL_TRAIN;
     this.events.push({ type: 'express', points: FULL_TRAIN });
-  }
-
-  /** One more in the row. */
-  private succeed(): void {
-    this.combo++;
-    this.bestCombo = Math.max(this.bestCombo, this.combo);
-    this.swingUp();
-  }
-
-  private swingUp(): void {
-    const before = this.multiplier;
-    this.swing++;
-    if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier, up: true });
-  }
-
-  /** A present that went astray ends the row and costs one step of the multiplier. */
-  private miss(): void {
-    this.combo = 0;
-    this.fall(Math.max(0, this.multiplier - 2) * COMBO_STEP);
-  }
-
-  private fall(to: number): void {
-    const before = this.multiplier;
-    this.swing = to;
-    if (this.multiplier < before) this.events.push({ type: 'multiplier', value: this.multiplier, up: false });
   }
 
   /** Beside the train nobody can throw at the chimneys too: those that go by meanwhile cost nothing. */
@@ -642,7 +516,7 @@ export class Flight {
       this.nextTarget++;
       this.passed++;
       if (!this.promised.has(target.id)) {
-        if (!this.atExpress) this.miss();
+        if (!this.atExpress) this.row.miss();
         this.events.push({ type: 'passed', target });
         // A throw after the chimney before it was meant for this one, however early it came.
         const since = house.s - (houses[this.nextTarget - 2]?.s ?? 0);
@@ -673,11 +547,7 @@ export class Flight {
         this.events.push({ type: 'dared', star, count: taken.size });
         if (taken.size < stars.length) continue;
         this.dares++;
-        // A whole step at once.
-        while (this.swing < (MAX_MULTIPLIER - 1) * COMBO_STEP) {
-          this.swingUp();
-          if (this.swing % COMBO_STEP === 0) break;
-        }
+        this.row.jump();
         const points = DARE.points * this.multiplier;
         this.score += points;
         this.events.push({ type: 'dare', points, multiplier: this.multiplier });
@@ -819,7 +689,7 @@ export class Flight {
     const distance = this.closest.get(id)!;
     this.closest.delete(id);
     if (distance < 1.1 && this.safe === 0) {
-      this.swingUp();
+      this.row.lift();
       const points = CLOSE * this.multiplier;
       this.score += points;
       this.closeCalls++;
@@ -851,9 +721,7 @@ export class Flight {
     this.mishaps.hits[by] = (this.mishaps.hits[by] ?? 0) + 1;
     this.hearts--;
     this.safe = SAFE_TIME;
-    // A hit costs all of it.
-    this.combo = 0;
-    this.fall(0);
+    this.row.hit();
     this.events.push({ type: 'hit', hearts: this.hearts, x: at.x, y: at.y, s: at.s });
     if (this.hearts <= 0) {
       this.phase = 'lost';

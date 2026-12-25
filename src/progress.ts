@@ -1,4 +1,4 @@
-import type { Level } from './game/flight';
+import type { Level } from './game/rules';
 import { ENDLESS, NIGHTS, type Night } from './game/nights';
 import { sleighById, SLEIGHS, type SleighLook } from './game/sleighs';
 import { RATING_STEPS, type Result } from './game/rating';

@@ -6,7 +6,8 @@ import { endlessCourse, isDay, metresOf, nightOf, verdict, writeChallenge, type 
 import { dayName, monthOf, openCount } from './game/calendar';
 import { dailyFlight, dayOf, isNewYear } from './game/daily';
 import { HALF_WIDTH, type Target } from './game/course';
-import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
+import { Flight, STEP, type Controls } from './game/flight';
+import { RULES, type Level } from './game/rules';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
 import { courseId, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
@@ -727,7 +728,7 @@ export class Game {
         fresh: wishes.includes(i) && !before[night.id]?.wishes?.includes(i),
         progress: wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
       })),
-      wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
+      wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.row.best, perfects: flight.perfects, lost: flight.phase === 'lost',
       advice: result.rating === 3 || race ? null : adviceFor(flight.mishaps, flight.phase === 'lost', flight.rules.autoThrow),
       newBest, news, distance, record: this.record, race, level: this.level, postcard: flight.phase === 'arrived' || distance !== null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
       late: this.late,

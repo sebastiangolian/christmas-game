@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { endlessCourse, isDamaged, metresOf, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
 import { Course } from '../src/game/course';
-import { LEVELS } from '../src/game/flight';
+import { LEVELS } from '../src/game/rules';
 import { courseId, daringNight, endlessNight, NIGHTS } from '../src/game/nights';
 import { TEAMS } from '../src/game/teams';
 import { Trace } from '../src/game/trace';

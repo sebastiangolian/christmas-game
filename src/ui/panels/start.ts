@@ -1,5 +1,5 @@
 import { dailyFlight, seasonOf, streakOn } from '../../game/daily';
-import type { Level } from '../../game/flight';
+import type { Level } from '../../game/rules';
 import type { Luggage } from '../../journey';
 import { totalCrowns, totalStars, totalWishes } from '../../progress';
 import type { Night } from '../../game/nights';

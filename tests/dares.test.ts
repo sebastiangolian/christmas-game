@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { CHUNK, Course, DARE, DARING } from '../src/game/course';
-import { Flight, RULES, type Controls } from '../src/game/flight';
+import { Flight, type Controls } from '../src/game/flight';
+import { RULES } from '../src/game/rules';
 import { daringNight, endlessNight, NIGHTS } from '../src/game/nights';
 import { distanceTo, hazardShapes } from '../src/game/hazards';
 import { autopilot } from '../src/game/pilot';

@@ -1,4 +1,4 @@
-import type { FlightEvent } from '../game/flight';
+import type { FlightEvent } from '../game/events';
 import type { Volume } from '../store';
 import { Carol } from './carol';
 import { frequency, type Song } from './songs';

@@ -1,0 +1,80 @@
+import type { Hazard, Pickup, Star, Target, Wreath } from './course';
+import type { Loot } from './magpie';
+
+export interface Present {
+  id: number;
+  x: number;
+  y: number;
+  s: number;
+  age: number;
+  fallTime: number;
+  from: { x: number; y: number; s: number };
+  to: { x: number; y: number; s: number };
+  target: Target | null;
+  perfect: boolean;
+  fault: Fault | null;
+  /** On its way to the heart of the giant. */
+  forGiant: boolean;
+  /** Car of the express it will fall into, and the trip it was thrown on. */
+  wagon: { index: number; trip: number } | null;
+  /** For the star of the tree: whether it will get there. */
+  crown: boolean | null;
+}
+
+export interface Snowball {
+  id: number;
+  x: number;
+  y: number;
+  s: number;
+  vx: number;
+  vy: number;
+  vs: number;
+}
+
+/** Where a present thrown now would land. */
+export interface Aim {
+  x: number;
+  y: number;
+  s: number;
+  target: Target | null;
+  perfect: boolean;
+  /** The ring stands upright in front of the giant; true when the present would reach his heart. */
+  giant: boolean | null;
+  /** Open car of the express under the ring. */
+  wagon: number | null;
+  /** The ring stands upright in front of the tree; true when the last present would reach the star. */
+  crown: boolean | null;
+}
+
+/** What was wrong with a throw next to a chimney. */
+export type Fault = 'early' | 'late' | 'left' | 'right';
+
+export type FlightEvent =
+  | { type: 'throw'; present: Present }
+  | { type: 'delivered'; target: Target; points: number; perfect: boolean; combo: number }
+  | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
+  | { type: 'express'; points: number }
+  | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null }
+  | { type: 'passed'; target: Target }
+  | { type: 'star'; star: Star; streak: number }
+  | { type: 'pickup'; pickup: Pickup; healed: boolean }
+  | { type: 'hit'; hearts: number; x: number; y: number; s: number }
+  | { type: 'smashed'; hazard: Hazard }
+  | { type: 'wreath'; wreath: Wreath; streak: number; points: number }
+  | { type: 'dared'; star: Star; count: number }
+  | { type: 'dare'; points: number; multiplier: number }
+  | { type: 'magpie' }
+  | { type: 'caught'; loot: Loot; count: number; points: number }
+  /** She is gone. Points only when every present is back. */
+  | { type: 'magpie-gone'; count: number; all: number; points: number }
+  | { type: 'wreath-missed'; wreath: Wreath }
+  | { type: 'close'; points: number }
+  | { type: 'snowball'; ball: Snowball }
+  | { type: 'giant' }
+  | { type: 'heart'; warmth: number; points: number; x: number; y: number; s: number }
+  | { type: 'warm' }
+  /** The last present of the night has reached the star of the tree, or gone past it. */
+  | { type: 'crown'; hit: boolean; points: number; x: number; y: number; s: number }
+  | { type: 'multiplier'; value: number; up: boolean }
+  | { type: 'arrived' }
+  | { type: 'lost' };

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
-import type { Flight, FlightEvent } from '../game/flight';
+import type { FlightEvent } from '../game/events';
+import type { Flight } from '../game/flight';
 import { Actors, partyColors } from './actors';
 import { firework } from './fireworks';
 import { GIANT_PLACE, Finale } from './finale';

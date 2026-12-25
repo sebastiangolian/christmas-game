@@ -1,5 +1,5 @@
 import { NAME_LENGTH } from '../../game/challenge';
-import type { Level } from '../../game/flight';
+import type { Level } from '../../game/rules';
 import type { Night } from '../../game/nights';
 import { RATING_STEPS, type Result } from '../../game/rating';
 import type { Settings } from '../../store';

@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
 import { dailyFlight } from '../src/game/daily';
-import { Flight, RULES, type FlightEvent } from '../src/game/flight';
+import type { FlightEvent } from '../src/game/events';
+import { Flight } from '../src/game/flight';
+import { RULES } from '../src/game/rules';
 import { AHEAD, TheftPlan, FAR, isDropped, magpieAt, theftFor } from '../src/game/magpie';
 import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { CROWN } from '../src/game/crown';
-import { Flight, RULES, type Controls, type FlightEvent } from '../src/game/flight';
+import type { FlightEvent } from '../src/game/events';
+import { Flight, type Controls } from '../src/game/flight';
+import { RULES } from '../src/game/rules';
 import { daringNight, endlessNight, NIGHTS } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
@@ -43,7 +45,7 @@ it('a miss, or no throw at all, costs nothing', () => {
     expect(flight.crown!.state).toBe('missed');
     expect(crownOf(events)?.points ?? 0).toBe(0);
     expect(rate(flight)).toEqual({ ...rate(plain), score: flight.score });
-    expect(flight.combo).toBe(plain.combo);
+    expect(flight.row.count).toBe(plain.row.count);
     expect(events.some(({ type }) => type === 'wasted')).toBe(false);
     expect(plain.score - flight.score).toBeGreaterThan(hit.points * 0.9);
   }
@@ -57,7 +59,7 @@ it('there is one present for the star, however often somebody throws', () => {
   const again = new Flight(night, night.seed);
   for (const event of fly(again, then(() => ({ throwing: true })))) if (event.type === 'throw' && event.present.crown !== null) after++;
   expect(after).toBe(1);
-  expect(flight.combo).toBe(flight.delivered);
+  expect(flight.row.count).toBe(flight.delivered);
 });
 
 it('small children reach the star, and others most of the time', () => {

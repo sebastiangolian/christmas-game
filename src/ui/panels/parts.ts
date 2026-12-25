@@ -1,4 +1,4 @@
-import { LEVELS, type Level } from '../../game/flight';
+import { LEVELS, type Level } from '../../game/rules';
 import { wishesOf, type Measure } from '../../game/wishes';
 import type { Settings, Volume } from '../../store';
 import { icons, type IconName } from '../icons';
