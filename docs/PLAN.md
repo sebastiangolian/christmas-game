@@ -44,14 +44,14 @@ they will do before they do it. Later nights place them closer to the good line.
 | Night | Land | Look | New idea |
 |---|---|---|---|
 | 1 | Snowy Hollow | Deep blue, big moon | Steering, throwing |
-| 2 | Whispering Pines | Green aurora, forest | Trees as obstacles, snowmen |
+| 2 | Whispering Pines | Green aurora, forest | Trees as obstacles, snowmen who like presents |
 | 3 | Frozen Harbour | Teal fog, a lake that mirrors the aurora, lighthouse | Balloons, low visibility |
 | 4 | Crystal Peaks | Violet, ice arches | Narrow passages, wind |
 | 5 | Lantern City | Warm towers, neon | Dense targets at different heights |
 | 6 | The Great Blizzard | Storm, then dawn | Finale: warm the heart of the lonely Snow Giant |
 | 7 | Candy Canyon | Pink dawn, slopes of cake | Geysers that come and go |
-| 8 | Cloud Kingdom | Islands above clouds at sunrise | Lightning with a warning, flocks that cross the way |
-| 9 | The North Pole | Red carpet, strong aurora | Toys: a jack-in-the-box, planes. The giant waits at Santa's home |
+| 8 | Cloud Kingdom | Islands above clouds at sunrise | Lightning with a warning, flocks that cross the way, islands that drift |
+| 9 | The North Pole | Red carpet, strong aurora | Toys: a jack-in-the-box, planes, houses for three presents. The giant waits at Santa's home |
 | 10 | New Year's Eve | Purple town, paper lanterns, fireworks | Rockets that start under the way. The last ten chimneys are the last ten seconds of the year: they cross the street from side to side, and every present strikes one |
 
 Nights 7 to 9 are the way home after the storm. They look warm and bright, because six nights in a row were blue.
@@ -74,6 +74,11 @@ turn. They are the reason to steer up and down: before, players used the height 
 leads through, nothing else dangerous is within 40 metres, no throw is due there, and gentle flights go straight through.
 Four banks of dark cloud do the same in Cloud Kingdom.
 
+A third of the islands there drift from side to side (`drifting`). Where an island is depends on the way of the sleigh and
+not on the time, so everybody meets the same, and when a present is due it is always on the good line. At the North Pole
+some houses catch three presents (`feasts`), and in every land a snowman can be given one. All of this is for points and
+letters: a star never depends on it.
+
 From night 3 on, except in Lantern City with its curtains, one to four dangers stand in the middle of the way (`blockers`):
 in front of the next chimney, where the gap between two throws is long enough to wait beside them. The good line leads
 around them and nothing else is within 34 metres. Before, a simulated player who never turned aside for anything had three
@@ -88,7 +93,7 @@ chase for points in between the chimneys. No star depends on it.
 | What | How it works |
 |---|---|
 | Letters | Three wishes per night, each a different way to fly it. 30 in all; they open teams of huskies, unicorns and polar bears. Every kind has a sign; during the flight the signs count along, and one that cannot come true any more is crossed out |
-| Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A bonus that never costs a star |
+| Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A full train counts with the multiplier. Chimneys that go by meanwhile cost no multiplier |
 | Daring flight | Two hearts, faster, closer to everything dangerous, each night with a second course. Curtains, banks of cloud and the last ten seconds are there too. Three stars earn a crown, crowns open two sleighs. The best score is kept apart, because the course is another one |
 | Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row. New Year's Eve on 31 December |
 | The end | The last star, letter or crown leads home: the own tree lights up, the logbook is read out, and one button leads to what is still open. After that the map stands on the night with the fewest letters left |
@@ -170,6 +175,7 @@ Each step was one pull request that left the game working.
 27. Up and down: curtains of lanterns and banks of cloud. An evening that can always go on, a star for a small child who finds the way, larger words for whoever asks the browser for them
 28. A second critique of the game itself: the last ten seconds of the year, a clear way to the star, and three opponents for every night
 29. For people who play for points: opponents that can be seen, counted and followed, dangers in the middle of the way, a race against the dawn, and words for what a hit has cost
+30. Something new to do on the nights that had nothing of their own: snowmen who like presents, islands that drift, elves who want three
 
 ## Done means
 
