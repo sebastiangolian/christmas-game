@@ -1,7 +1,7 @@
 import { LEVELS, type Level } from '../../game/flight';
-import { wishesOf } from '../../game/wishes';
+import { wishesOf, type Measure } from '../../game/wishes';
 import type { Settings, Volume } from '../../store';
-import { icons } from '../icons';
+import { icons, type IconName } from '../icons';
 import { canFill, isFull } from '../screen';
 
 export const number = new Intl.NumberFormat('en-US');
@@ -34,12 +34,21 @@ export const rating = (stars: number, label = `${stars} of 3 stars`): string => 
     ${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : ''}" style="--n:${n}">${icons.star}</span>`).join('')}
   </span>`;
 
+const WISH_ICONS: Record<Measure, IconName> = {
+  row: 'flame', perfects: 'bullseye', stars: 'star', golds: 'chimney', trains: 'train', wreaths: 'wreath', close: 'near', thunder: 'near', rockets: 'near', saved: 'gift', whole: 'heart', unhurt: 'heart',
+};
+
+/** The sign of what a wish asks for: in the letters, during the flight and in the pause. */
+export const wishIcon = (measure: Measure): string => `<i class="wish-icon wish-${measure}">${icons[WISH_ICONS[measure]]}</i>`;
+
 /** What the letters of a night say about this flight or the best so far. */
 export interface WishState {
   /** Granted on an earlier flight or on this one. */
   done: boolean;
   /** Came true just now. */
   fresh?: boolean;
+  /** Cannot come true on this flight any more. */
+  lost?: boolean;
   /** How far this flight has got. */
   progress?: string;
 }
@@ -49,9 +58,9 @@ export const letters = (nightId: string, states: readonly WishState[]): string =
   // A flight that is only for fun has no letters.
   if (!wishes.length || !states.length) return '';
   return `<ul class="letters" aria-label="Wishes">${wishes
-    .map(({ from, text }, i) => {
-      const { done, fresh, progress } = states[i]!;
-      return `<li class="${done ? 'is-done' : ''}${fresh ? ' is-fresh' : ''}">${done ? icons.check : icons.letter}<span><b>${from}</b>${text}</span><span class="${done ? 'sr' : 'letters-count'}">${done ? 'Granted' : (progress ?? '')}</span></li>`;
+    .map(({ from, text, measure }, i) => {
+      const { done, fresh, lost, progress } = states[i]!;
+      return `<li class="${done ? 'is-done' : ''}${fresh ? ' is-fresh' : ''}${lost ? ' is-lost' : ''}">${done ? icons.check : wishIcon(measure)}<span><b>${from}</b>${text}</span><span class="${done ? 'sr' : 'letters-count'}">${done ? 'Granted' : lost ? '<small>Not on this flight</small>' : (progress ?? '')}</span></li>`;
     })
     .join('')}</ul>`;
 };

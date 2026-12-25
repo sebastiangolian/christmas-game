@@ -3,7 +3,7 @@ import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type
 import { Express, EXPRESS_X } from './express';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
-import { difficulty, ramp, type Night } from './nights';
+import { difficulty, ramp, type Night, type HazardKind } from './nights';
 import { CATCH_REACH, TheftPlan, theftFor, type Loot, type Theft } from './magpie';
 import { hasTrack } from './track';
 
@@ -160,6 +160,8 @@ export class Flight {
   /** Golden chimneys reached. */
   golds = 0;
   closeCalls = 0;
+  /** The same for every kind of danger. */
+  readonly closeTo: Partial<Record<HazardKind, number>> = {};
   /** Marked chimneys already behind the sleigh. */
   passed = 0;
   combo = 0;
@@ -644,7 +646,7 @@ export class Flight {
         const ahead = hazard.s - this.s;
         if (hazard.kind === 'snowman') this.maybeThrowSnowball(hazard, ahead);
         if (Math.abs(ahead) > 6) {
-          if (ahead < -6 && this.closest.has(hazard.id)) this.rewardClose(hazard.id);
+          if (ahead < -6 && this.closest.has(hazard.id)) this.rewardClose(hazard);
           continue;
         }
         const distance = Math.min(...hazardShapes(hazard, this.time).map((shape) => distanceTo(shape, this.x, this.y, this.s))) - BODY;
@@ -663,12 +665,13 @@ export class Flight {
     }
   }
 
-  private rewardClose(id: number): void {
+  private rewardClose({ id, kind }: Hazard): void {
     const distance = this.closest.get(id)!;
     this.closest.delete(id);
     if (distance < 1.1 && this.safe === 0) {
       this.score += 25;
       this.closeCalls++;
+      this.closeTo[kind] = (this.closeTo[kind] ?? 0) + 1;
       this.events.push({ type: 'close', points: 25 });
     }
   }

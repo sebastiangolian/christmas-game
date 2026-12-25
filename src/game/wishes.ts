@@ -1,4 +1,7 @@
 import type { Flight } from './flight';
+import type { HazardKind } from './nights';
+
+const closeTo = (kind: HazardKind) => (flight: Flight): number => flight.closeTo[kind] ?? 0;
 
 /** What a wish asks for. The values come from one flight that reaches the tree. */
 const MEASURES = {
@@ -10,14 +13,23 @@ const MEASURES = {
   trains: (flight: Flight) => flight.fullTrains,
   wreaths: (flight: Flight) => flight.bestWreaths,
   close: (flight: Flight) => flight.closeCalls,
-  /** Hits that are still allowed; the only one that can be lost on the way. */
+  /** Stolen presents taken back from the magpie. */
+  saved: (flight: Flight) => flight.caughtLoot.size,
+  /** Close calls with what only this land has. */
+  thunder: closeTo('thunder'),
+  rockets: closeTo('rocket'),
+  /** Arrives with every heart. Cocoa can put it right again. */
+  whole: (flight: Flight) => (flight.hearts >= flight.rules.hearts ? 1 : 0),
+  /** Hits that are still allowed. */
   unhurt: (flight: Flight) => (flight.hits === 0 ? 1 : 0),
 } satisfies Record<string, (flight: Flight) => number>;
+
+export type Measure = keyof typeof MEASURES;
 
 export interface Wish {
   from: string;
   text: string;
-  measure: keyof typeof MEASURES;
+  measure: Measure;
   goal: number;
 }
 
@@ -45,7 +57,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
   ],
   city: [
     { from: 'Amira, 7', text: 'Fly very close to 3 obstacles.', measure: 'close', goal: 3 },
-    { from: 'Leo, 6', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
+    { from: 'Leo, 6', text: 'Save 5 presents from the magpie.', measure: 'saved', goal: 5 },
     { from: 'Yuki, 8', text: 'Fill the express twice.', measure: 'trains', goal: 2 },
   ],
   blizzard: [
@@ -59,14 +71,14 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
     { from: 'Ella, 9', text: 'Hit 25 chimneys right in the middle.', measure: 'perfects', goal: 25 },
   ],
   clouds: [
-    { from: 'Kai, 7', text: 'Come home without a hit.', measure: 'unhurt', goal: 1 },
-    { from: 'Sara, 8', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
+    { from: 'Kai, 7', text: 'Come home with every heart.', measure: 'whole', goal: 1 },
+    { from: 'Sara, 8', text: 'Fly very close to 2 thunderclouds.', measure: 'thunder', goal: 2 },
     { from: 'Igor, 6', text: 'Collect 220 stars.', measure: 'stars', goal: 220 },
   ],
   newyear: [
     { from: 'Iga, 9', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
     { from: 'Grandpa Joe', text: 'Reach all 9 golden chimneys.', measure: 'golds', goal: 9 },
-    { from: 'The Snow Giant', text: 'Fly between the rockets without a hit.', measure: 'unhurt', goal: 1 },
+    { from: 'The Snow Giant', text: 'Fly very close to 2 rockets.', measure: 'rockets', goal: 2 },
   ],
   pole: [
     { from: 'Elf Pim', text: 'Fill the express twice. We work all year for this!', measure: 'trains', goal: 2 },
@@ -83,7 +95,26 @@ export const wishesOf = (nightId: string): readonly Wish[] => WISHES[nightId] ??
 export const progressOf = (wish: Wish, flight: Flight): number => Math.min(wish.goal, MEASURES[wish.measure](flight));
 
 /** Reached for good, even while the flight goes on. */
-export const isSure = (wish: Wish, flight: Flight): boolean => wish.measure !== 'unhurt' && progressOf(wish, flight) === wish.goal;
+export const isSure = (wish: Wish, flight: Flight): boolean => !AT_HOME.has(wish.measure) && progressOf(wish, flight) === wish.goal;
+
+/** Only the landing decides about these. */
+const AT_HOME: ReadonlySet<Measure> = new Set<Measure>(['unhurt', 'whole']);
+
+/** Cannot come true on this flight any more. Says so only when nothing that is still ahead could change it. */
+export const isLost = (wish: Wish, flight: Flight): boolean => {
+  const { measure, goal } = wish;
+  if (progressOf(wish, flight) >= goal) return false;
+  if (measure === 'unhurt') return true;
+  // Presents in the air may still arrive, and the train takes some too.
+  const ahead = flight.presentCount - flight.passed + flight.presents.length;
+  if (measure === 'row') return flight.combo + ahead + (flight.express ? 6 : 0) < goal;
+  if (measure === 'perfects') return flight.perfects + ahead < goal;
+  if (measure === 'golds') {
+    const golden = flight.course.targetsUpTo(Infinity).filter(({ target }) => target!.gold && !flight.deliveredIds.has(target!.id));
+    return flight.golds + golden.filter(({ target }) => target!.s > flight.s || flight.presents.some((present) => present.target === target)).length < goal;
+  }
+  return false;
+};
 
 /** Numbers of the wishes a flight has granted so far. Coming home without a hit takes coming home. */
 export const granted = (nightId: string, flight: Flight): number[] =>

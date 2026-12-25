@@ -63,7 +63,7 @@ chase for points in between the chimneys. No star depends on it.
 
 | What | How it works |
 |---|---|
-| Letters | Three wishes per night, each a different way to fly it. 30 in all; they open teams of huskies, unicorns and polar bears |
+| Letters | Three wishes per night, each a different way to fly it. 30 in all; they open teams of huskies, unicorns and polar bears. Every kind has a sign; during the flight the signs count along, and one that cannot come true any more is crossed out |
 | Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A bonus that never costs a star |
 | Daring flight | Two hearts, faster, closer to everything dangerous, each night with a second course. Three stars earn a crown, crowns open two sleighs. The best score is kept apart, because the course is another one |
 | Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row. New Year's Eve on 31 December |

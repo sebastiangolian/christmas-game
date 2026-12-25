@@ -88,6 +88,15 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .warmth i { width: clamp(0.75rem, 1.6vw, 1.5rem); height: 0.8rem; border-radius: 3px; background: rgb(8 16 48 / 0.6); border: 1px solid #7fc4ff; transition: background 0.3s; }
 .warmth i.on { background: linear-gradient(#ff8fa0, #ff3352); border-color: #ffc1cb; }
 .is-giant .hud-middle { visibility: hidden; }
+.goals { grid-column: 3; grid-row: 2; justify-self: end; align-self: start; display: flex; gap: 0.45rem; margin-top: 0.7rem; }
+.goals span { display: flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.6rem; border-radius: 99px; background: var(--glass); border: 1px solid var(--edge); font-size: 0.95rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.goals svg { width: 1.15rem; height: 1.15rem; }
+.goals .is-done { border-color: var(--pine); color: var(--pine); }
+.goals .is-lost { opacity: 0.55; }
+.wish-icon { display: grid; position: relative; color: var(--gold); }
+.wish-unhurt, .wish-whole { color: #ff4d66; }
+/* Crossed out, not only paler. */
+.is-lost .wish-icon::after { content: ''; position: absolute; left: -10%; right: -10%; top: 50%; height: 2px; margin-top: -1px; background: #fff; border-radius: 2px; rotate: -45deg; box-shadow: 0 0 0 1px rgb(16 14 52 / 0.7); }
 .powers { position: absolute; left: 50%; top: 4.6rem; translate: -50%; display: flex; gap: 0.6rem; }
 .powers span { display: flex; align-items: center; gap: 0.4rem; background: var(--glass); border: 1px solid var(--edge); border-radius: 99px; padding: 0.35rem 0.9rem; white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums; }
 .hint { position: absolute; left: 50%; bottom: max(8%, 2rem); translate: -50%; width: max-content; max-width: min(92vw, 34rem); text-align: center; font-size: 1.15rem; font-weight: 600; padding: 0.6rem 1.3rem; border-radius: 99px; background: var(--glass); border: 1px solid var(--edge); }
@@ -99,7 +108,7 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .post > span { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.6rem; align-items: center; line-height: 1.25; }
 .post > .plain { display: block; }
 .post svg { width: 1.5rem; height: 1.5rem; }
-.post i { font-style: normal; color: var(--dim); margin-right: 0.5em; }
+.post i:not(.wish-icon) { font-style: normal; color: var(--dim); margin-right: 0.5em; }
 .hint b { color: var(--pine); }
 .throw { display: none; position: absolute; right: max(1.2rem, env(safe-area-inset-right)); bottom: max(1.4rem, env(safe-area-inset-bottom)); width: 5.4rem; height: 5.4rem; padding: 0; background: var(--glass); touch-action: none; }
 .throw svg { width: 2.7rem; height: 2.7rem; }
@@ -286,6 +295,8 @@ button:disabled { opacity: 0.35; cursor: default; }
 .letters li { display: grid; grid-template-columns: 1.6rem 1fr auto; align-items: center; gap: 0.7rem; background: rgb(255 255 255 / 0.07); border-radius: 0.8rem; padding: 0.4rem 0.8rem; line-height: 1.25; }
 .letters svg { width: 1.6rem; height: 1.6rem; }
 .letters b { margin-right: 0.5em; color: var(--dim); font-weight: 600; }
+.letters .is-lost { opacity: 0.65; }
+.letters-count small { font-weight: 500; white-space: nowrap; }
 .letters-count { font-variant-numeric: tabular-nums; font-weight: 700; }
 .letters .is-done svg { color: var(--pine); }
 .letters .is-fresh { background: rgb(88 224 124 / 0.2); animation: pop 0.5s 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
@@ -405,6 +416,8 @@ img.swatch { filter: none; }
   .hud { grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; align-content: start; }
   .hud-middle { grid-column: 1 / -1; grid-row: 2; }
   .combo { grid-row: 3; }
+  .goals { grid-row: 3; grid-column: 2; margin-top: 0.4rem; gap: 0.3rem; }
+  .goals span { padding: 0.1rem 0.45rem; font-size: 0.85rem; }
   .powers { top: calc(9.5rem + var(--notch)); left: auto; right: max(0.8rem, env(safe-area-inset-right)); translate: none; flex-direction: column; align-items: end; }
   .giant { top: calc(4.9rem + var(--notch)); }
   .panel { padding: 1.3rem 1rem; }

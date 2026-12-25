@@ -1,4 +1,6 @@
 import { WAGONS } from '../game/express';
+import { isLost, isSure, progressOf } from '../game/wishes';
+import { wishIcon } from './panels/parts';
 import { HEART_SIZE } from '../game/giant';
 import type { Fault, Flight, FlightEvent } from '../game/flight';
 import { MARK, type Rival } from '../game/trace';
@@ -16,6 +18,8 @@ const HINTS: Record<Device, { steer: string; throw: string }> = {
 
 /** Long enough to read it twice; then the view is free again. */
 const HINT_TIME = 4;
+/** Seconds for the letters at the beginning. */
+const READING = 5;
 
 /** Says what to do better next time. */
 const FAULTS: Record<Fault, string> = { early: 'Too early', late: 'Too late', left: 'Too far left', right: 'Too far right' };
@@ -36,6 +40,8 @@ export class Hud {
   /** The mark at which the points were compared last. */
   private compared = -1;
   private readonly post: HTMLElement;
+  /** The letters that this flight can still answer. */
+  private wishes: readonly Wish[] = [];
   private score = 0;
   /** The longest endless flight, until this one is longer. */
   private record = 0;
@@ -69,6 +75,7 @@ export class Hud {
         <button type="button" class="round" data-pause aria-label="Pause">${icons.pause}</button>
       </div>
       <div class="combo" data-slot="combo"></div>
+      <div class="goals" data-slot="goals"></div>
       <div class="giant" data-slot="giant"></div>
       <div class="powers" data-slot="powers"></div>
       <div class="post" data-post></div>
@@ -94,6 +101,7 @@ export class Hud {
     this.record = record;
     this.knowsHow = knowsHow;
     this.shown.clear();
+    this.wishes = wishes;
     this.compared = -1;
     this.countdown = 11;
     this.set('lead', '');
@@ -101,7 +109,7 @@ export class Hud {
     this.score = 0;
     this.floats.splice(0).forEach((item) => item.remove());
     this.element.classList.remove('is-hurt');
-    this.post.innerHTML = wishes.length ? `<b>${wishes.length > 1 ? 'Letters for this night' : 'A letter for this night'}</b>${wishes.map(({ from, text }) => `<span>${icons.letter}<span><i>${from}</i>${text}</span></span>`).join('')}` : '';
+    this.post.innerHTML = wishes.length ? `<b>${wishes.length > 1 ? 'Letters for this night' : 'A letter for this night'}</b>${wishes.map(({ from, text, measure }) => `<span>${wishIcon(measure)}<span><i>${from}</i>${text}</span></span>`).join('')}` : '';
   }
 
   /** What is special about this flight; shown like the letters. */
@@ -171,7 +179,10 @@ export class Hud {
       flight.magnet > 0 ? `<span>${icons.magnet}Magnet ${Math.ceil(flight.magnet)}</span>` : '',
     ];
     this.set('powers', powers.join(''));
-    this.post.classList.toggle('is-read', flight.s > 88);
+    // Three letters take a while to read. The first chimney comes after five seconds.
+    const read = flight.time > READING;
+    this.post.classList.toggle('is-read', read);
+    this.set('goals', read && flight.phase === 'flying' ? this.wishes.map((wish) => this.goal(wish, flight)).join('') : '');
     this.set('hint', this.hint(flight, device, dt));
     this.element.dataset.device = device;
     this.element.classList.toggle('is-gentle', flight.rules.autoThrow);
@@ -254,6 +265,14 @@ export class Hud {
       this.element.classList.add('is-hurt');
       this.say(`Hit. ${event.hearts} hearts left.`);
     }
+  }
+
+  /** One wish in short: its sign and how far this flight has come. */
+  private goal(wish: Wish, flight: Flight): string {
+    if (isSure(wish, flight)) return `<span class="is-done" role="img" aria-label="${wish.text} Granted.">${wishIcon(wish.measure)}${icons.check}</span>`;
+    const lost = isLost(wish, flight);
+    const progress = wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '';
+    return `<span class="${lost ? 'is-lost' : ''}" role="img" aria-label="${wish.text} ${lost ? 'Not on this flight.' : progress}">${wishIcon(wish.measure)}${progress}</span>`;
   }
 
   private hint(flight: Flight, device: Device, dt: number): string {
