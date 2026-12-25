@@ -40,7 +40,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - The second flight over a night is a race: the ghost of your best one flies along, and the score says who is ahead.
 - Every night with a star hangs a **keepsake** on your tree. It stands at the end of every flight, and in the workshop.
 - **Take a picture** in a pause: look around the sleigh, come closer, and save what you see.
-- **Send to a friend** on the result makes a postcard of the tree, or a **challenge**: a link that holds your flight, so a friend can race your sleigh. No account and no server.
+- **Send to a friend** on the result makes a postcard of the tree, or a **challenge**: a link that holds your flight, so a friend can race your sleigh. Over Endless Night the one who flies further wins. No account and no server.
 - **Take your journey to another device** in the Tree tab of the workshop makes a link to yourself. Open it on the phone or the computer, and the best of both journeys stays.
 - **Play together** on the title: two to six people take turns with one sleigh, small children on a gentle flight, and meet on the podium.
 - **Two on one sleigh**, under Play together or beside Gentle on the map: one steers, the other throws, with five hearts. On one keyboard, with a mouse and a keyboard, with two gamepads, or with four hands on a tablet.

@@ -1,6 +1,6 @@
 import { dailyFlight } from './daily';
 import type { Level } from './flight';
-import { NIGHTS, type Night } from './nights';
+import { endlessNight, NIGHTS, type Night } from './nights';
 import { seal, unseal } from './seal';
 import { teamById, type Team } from './teams';
 import { Trace } from './trace';
@@ -10,7 +10,7 @@ export const NAME_LENGTH = 28;
 
 /** A flight that somebody has sent to a friend. The link holds all of it, so no server has to know about it. */
 export interface Challenge {
-  /** Id of the night, or the day of a daily flight. */
+  /** Id of the night, the day of a daily flight, or what `endlessCourse` writes. */
   course: string;
   /** Both fly by the same rules. */
   level: Level;
@@ -33,8 +33,20 @@ export const isDay = (text: string): boolean => {
   return Number.isFinite(time) && text >= FIRST_DAY && new Date(time).toISOString().startsWith(text);
 };
 
+/** An endless flight: its seed, and the metres that somebody has flown. */
+export const endlessCourse = (seed: number, metres: number): string => `endless-${seed}-${metres}`;
+
+/** The metres to beat, or null on a night that ends. Nobody flies a thousand kilometres. */
+export const metresOf = (course: string): number | null => {
+  const [, metres] = /^endless-\d{1,6}-([1-9]\d{0,5})$/.exec(course) ?? [];
+  return metres === undefined ? null : Number(metres);
+};
+
 /** The night of a course, or nothing when there is no such course. */
-export const nightOf = (course: string): Night | null => (isDay(course) ? dailyFlight(course).night : (NIGHTS.find(({ id }) => id === course) ?? null));
+export const nightOf = (course: string): Night | null => {
+  if (metresOf(course) !== null) return endlessNight(Number(course.split('-')[1]));
+  return isDay(course) ? dailyFlight(course).night : (NIGHTS.find(({ id }) => id === course) ?? null);
+};
 
 /** The part of the address behind the `#`. Browsers do not send it to the server. */
 export const writeChallenge = ({ course, level, team, name, trace }: Challenge): string =>
@@ -65,9 +77,9 @@ export const readChallenge = (hash: string): Challenge | null => {
 const number = new Intl.NumberFormat('en-US');
 
 /** Who won, in the words of the player who has just landed. */
-export const verdict = (score: number, name: string, theirs: number): { headline: string; message: string; won: boolean } => ({
+export const verdict = (score: number, name: string, theirs: number, unit: 'points' | 'metres' = 'points'): { headline: string; message: string; won: boolean } => ({
   headline: score > theirs ? `You beat ${name}!` : score === theirs ? 'A draw!' : `${name[0]!.toUpperCase()}${name.slice(1)} stays ahead`,
-  message: score === theirs ? `Both of you have ${number.format(score)} points.` : `${number.format(score)} points against ${number.format(theirs)}.`,
+  message: score === theirs ? `Both of you have ${number.format(score)} ${unit}.` : `${number.format(score)} ${unit} against ${number.format(theirs)}.`,
   won: score > theirs,
 });
 

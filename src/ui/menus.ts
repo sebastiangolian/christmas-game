@@ -178,7 +178,7 @@ export class Menus {
   }
 
   /** A friend has sent a flight. */
-  challenge(night: Night, rival: { name: string; score: number; level: Level }): void {
+  challenge(night: Night, rival: { name: string; score: number; metres: number | null; level: Level }): void {
     this.open('challenge', begin.challenge(night, rival));
   }
 
@@ -279,8 +279,8 @@ export class Menus {
     this.focusFirst();
   }
 
-  postcard(canShare: boolean, from: string, rival: string | null = null): void {
-    this.open('postcard', inFlight.postcard(canShare, from, rival));
+  postcard(canShare: boolean, from: string, rival: string | null, picture: boolean): void {
+    this.open('postcard', inFlight.postcard(canShare, from, rival, picture));
   }
 
   /** A link to copy by hand when the browser does not let the game do it. */

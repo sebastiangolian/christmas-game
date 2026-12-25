@@ -92,6 +92,8 @@ export interface Rival {
   /** As it stands behind a number: "350 ahead of ...". */
   name: string;
   trace: Trace;
+  /** On an endless flight only this counts. */
+  metres?: number;
   /** The animals that pull the other sleigh. */
   team: Team;
 }

@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest';
-import { isDamaged, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
+import { endlessCourse, isDamaged, metresOf, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
 import { LEVELS } from '../src/game/flight';
-import { NIGHTS } from '../src/game/nights';
+import { endlessNight, NIGHTS } from '../src/game/nights';
 import { TEAMS } from '../src/game/teams';
 import { Trace } from '../src/game/trace';
 
 const trace = new Trace([{ x: 0, y: 16, score: 0 }, { x: 3, y: 12, score: 150 }, { x: 0, y: 16, score: 900 }]);
 const challenge = (more: Partial<Challenge> = {}): Challenge => ({ course: 'hollow', level: 'classic', team: TEAMS[0], name: 'Maja', trace, ...more });
 
-it.each([...NIGHTS.map(({ id }) => id), '2026-12-25'])('sends a flight over %s in a link', (course) => {
+it.each([...NIGHTS.map(({ id }) => id), '2026-12-25', endlessCourse(123456, 5320)])('sends a flight over %s in a link', (course) => {
   expect(nightOf(course)).toBeTruthy();
   for (const level of LEVELS) {
     const again = readChallenge(`#${writeChallenge(challenge({ course, level, team: TEAMS[2] }))}`)!;
@@ -40,6 +40,15 @@ it('notices a link that was cut off or changed', () => {
   expect(isDamaged(link.slice(0, 40))).toBe(true);
   expect(isDamaged(link)).toBe(false);
   expect(isDamaged('')).toBe(false);
+});
+
+it('sends the same endless course, and the metres', () => {
+  const course = endlessCourse(987654, 12_345);
+  expect(metresOf(course)).toBe(12_345);
+  expect(nightOf(course)).toEqual(endlessNight(987654));
+  for (const id of ['hollow', '2026-12-25']) expect(metresOf(id)).toBeNull();
+  for (const odd of ['endless', 'endless-1', 'endless-1-0', 'endless-1-1e9', 'endless-x-5', 'endless-1234567-5', 'endless-1-1234567', 'endless--1-5']) expect(nightOf(odd), odd).toBeNull();
+  expect(verdict(5000, 'Maja', 4000, 'metres')).toMatchObject({ message: '5,000 metres against 4,000.', won: true });
 });
 
 it('names the winner', () => {

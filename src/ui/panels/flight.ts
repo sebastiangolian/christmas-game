@@ -88,7 +88,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const next = RATING_STEPS[result.rating as 0 | 1 | 2];
   const endless = details.distance !== null;
   const { race } = details;
-  const headline = race && !details.lost
+  const headline = race && (!details.lost || endless)
     ? escape(race.headline)
     : endless
     ? `${number.format(details.distance!)} metres`
@@ -142,24 +142,25 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
     </section>`;
 };
 
-export const postcard = (canShare: boolean, from: string, rival: string | null = null): string => {
+/** `picture`: there is a lit tree to send. An endless flight has only the challenge. */
+export const postcard = (canShare: boolean, from: string, rival: string | null, picture: boolean): string => {
   const main = 'class="main-button" data-focus';
-  const challenge = `<button type="button" ${rival ? main : ''} data-action="challenge">${icons.sleigh} Send a challenge</button>`;
+  const challenge = `<button type="button" ${rival || !picture ? main : ''} data-action="challenge">${rival || !picture ? icons.star : icons.sleigh} Send a challenge</button>`;
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
       <header>
         <button type="button" class="round" data-action="result" aria-label="Back to the result">${icons.back}</button>
         <h2 id="panel-title">${rival ? `Send it back to ${escape(rival)}` : 'Send to a friend'}</h2>
       </header>
-      <img class="card-picture" alt="Your postcard: the lit tree of this night with a greeting" />
+      ${picture ? '<img class="card-picture" alt="Your postcard: the lit tree of this night with a greeting" />' : '<p>Who flies further on the same course?</p>'}
       <div class="card-choices">
-        <button type="button" data-action="greeting">Another greeting</button>
+        ${picture ? '<button type="button" data-action="greeting">Another greeting</button>' : ''}
         <label>From <input type="text" maxlength="${NAME_LENGTH}" autocomplete="off" value="${escape(from)}" placeholder="Your name" /></label>
       </div>
       <div class="buttons">
         ${rival ? challenge : ''}
-        ${canShare ? `<button type="button" ${rival ? '' : main} data-action="share">Send the postcard</button>` : ''}
-        <button type="button" ${canShare || rival ? '' : main} data-action="save">Save the postcard</button>
+        ${canShare && picture ? `<button type="button" ${rival ? '' : main} data-action="share">Send the postcard</button>` : ''}
+        ${picture ? `<button type="button" ${canShare || rival ? '' : main} data-action="save">Save the postcard</button>` : ''}
         ${rival ? '' : challenge}
       </div>
       <p class="link" aria-live="polite">A challenge is a link. Your friend flies the same course beside your sleigh.</p>
