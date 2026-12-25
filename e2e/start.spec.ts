@@ -183,6 +183,18 @@ for (const quality of ['minimal', 'medium']) {
     expect(await programs()).toBe(before);
     await page.evaluate(() => window.sleigh.skip(38));
     expect(await programs()).toBe(before);
+    // The next flight has the ghost of this one, which comes into view when the ways part.
+    await page.evaluate(() => {
+      for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+      window.sleigh.start('blizzard');
+    });
+    const withGhost = await programs();
+    await page.evaluate(() => {
+      window.sleigh.auto = false;
+      window.sleigh.skip(8);
+    });
+    await page.waitForTimeout(300);
+    expect(await programs()).toBe(withGhost);
   });
 }
 
@@ -413,4 +425,21 @@ test('the result names everything that a night has opened', async ({ page }) => 
   await fly('harbour');
   await expect(page.getByText('New in the workshop: Gingerbread and Candy Cane.')).toBeVisible();
   await expect(page.getByText('Endless Night is open now.')).toBeHidden();
+});
+
+test('the second flight over a night is a race against the best one', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  const fly = () =>
+    page.evaluate(() => {
+      window.sleigh.auto = true;
+      window.sleigh.start('hollow');
+      window.sleigh.skip(20);
+    });
+  await fly();
+  await expect(page.locator('.lead-by')).toBeEmpty();
+  await page.evaluate(() => {
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await fly();
+  await expect(page.locator('.lead-by')).toContainText('your best');
 });

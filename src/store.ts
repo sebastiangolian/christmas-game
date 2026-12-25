@@ -1,4 +1,5 @@
 import type { DailyRecord } from './game/daily';
+import { Trace } from './game/trace';
 import type { NightRecord, Progress } from './progress';
 
 /** What the game remembers between visits. Works without storage too, for example in a private window. */
@@ -28,6 +29,8 @@ export interface Saved {
   /** Longest Endless Night, metres. */
   distance: number;
   daily: DailyRecord | null;
+  /** The best flights to fly against, by the id of the night; the daily flight by its day. */
+  traces: Record<string, string>;
   /** Name on the postcards. It never leaves the browser by itself. */
   signature: string;
 }
@@ -41,7 +44,7 @@ const readDaily = (data: unknown): DailyRecord | null => {
   return { day, score, rating: stars, streak };
 };
 
-const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, signature: '' });
+const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', gentle: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, traces: {}, signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -52,6 +55,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       team?: unknown;
       distance?: unknown;
       daily?: unknown;
+      traces?: Record<string, unknown> | null;
       signature?: unknown;
       nights?: Record<string, Partial<Record<keyof NightRecord, unknown>> | null>;
     } | null;
@@ -68,6 +72,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     if (typeof data?.team === 'string') saved.team = data.team;
     if (typeof data?.distance === 'number' && data.distance > 0) saved.distance = Math.floor(data.distance);
     saved.daily = readDaily(data?.daily);
+    for (const [id, trace] of Object.entries(data?.traces ?? {})) if (Trace.read(trace)) saved.traces[id] = trace as string;
     if (typeof data?.signature === 'string') saved.signature = data.signature.slice(0, 28);
     for (const [id, night] of Object.entries(data?.nights ?? {})) {
       const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;

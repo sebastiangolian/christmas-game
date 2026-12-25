@@ -1,6 +1,7 @@
 import { WAGONS } from '../game/express';
 import { HEART_SIZE } from '../game/giant';
 import type { Fault, Flight, FlightEvent } from '../game/flight';
+import { MARK, type Rival } from '../game/trace';
 import type { Device } from '../input';
 import type { Wish } from '../game/wishes';
 import { icons } from './icons';
@@ -28,6 +29,8 @@ export class Hud {
   private readonly spoken: HTMLElement;
   private readonly words: string[] = [];
   private knowsHow = false;
+  /** The mark at which the points were compared last. */
+  private compared = -1;
   private readonly post: HTMLElement;
   private score = 0;
   /** Has thrown a present into the train before. */
@@ -46,6 +49,7 @@ export class Hud {
       <div class="hud-left">
         <div class="hearts" data-slot="hearts" role="img"></div>
         <div class="score"><span class="sr">Score</span><b data-slot="score">0</b></div>
+        <div class="lead-by" data-slot="lead"></div>
       </div>
       <div class="hud-middle">
         <div class="route" aria-hidden="true"><i data-slot="route"></i><span class="route-sleigh" data-slot="sleigh">${icons.sleigh}</span><span class="route-tree">${icons.tree}</span></div>
@@ -80,6 +84,8 @@ export class Hud {
   reset(wishes: readonly Wish[] = [], knowsHow = false): void {
     this.knowsHow = knowsHow;
     this.shown.clear();
+    this.compared = -1;
+    this.set('lead', '');
     this.expressHint = 0;
     this.score = 0;
     this.floats.splice(0).forEach((item) => item.remove());
@@ -113,13 +119,14 @@ export class Hud {
     this.words.push(text.replace(/\.$/, ''));
   }
 
-  update(flight: Flight, device: Device, dt: number): void {
+  update(flight: Flight, device: Device, dt: number, rival: Rival | null = null): void {
     this.set('hearts', Array.from({ length: Math.max(flight.rules.hearts, flight.hearts) }, (_, i) => `<span class="${i < flight.hearts ? 'full' : 'empty'}">${icons.heart}</span>`).join(''), (slot) =>
       slot.setAttribute('aria-label', `${flight.hearts} of ${flight.rules.hearts} hearts`),
     );
     const gap = flight.score - this.score;
     this.score = Math.abs(gap) < 1 ? flight.score : this.score + gap * Math.min(1, dt * 9);
     this.set('score', number.format(Math.round(this.score)));
+    this.compare(flight, rival);
     this.set('stars', String(flight.stars));
     if (Number.isFinite(flight.night.length)) {
       this.set('gifts', `${flight.delivered}<small>/${flight.presentCount}</small>`);
@@ -145,6 +152,17 @@ export class Hud {
     this.set('hint', this.hint(flight, device, dt));
     this.element.dataset.device = device;
     if (this.words.length) this.spoken.textContent = `${this.words.splice(0).join('. ')}.`;
+  }
+
+  /** Who is ahead at this place of the course. Looks only once in a while: a number that jumps all the time tells nothing. */
+  private compare(flight: Flight, rival: Rival | null): void {
+    const mark = Math.floor(flight.s / MARK);
+    if (!rival || mark === this.compared || mark % 2 || flight.phase !== 'flying') return;
+    this.compared = mark;
+    const lead = flight.score - rival.trace.scoreAt(flight.s);
+    if (!flight.score && !lead) return;
+    const [tone, words] = lead > 0 ? ['ahead', `▲ ${number.format(lead)} ahead of`] : lead < 0 ? ['behind', `▼ ${number.format(-lead)} behind`] : ['even', 'Level with'];
+    this.set('lead', `<span class="is-${tone}">${words} ${rival.name}</span>`);
   }
 
   react(event: FlightEvent, project: (x: number, y: number, s: number) => { x: number; y: number } | null): void {

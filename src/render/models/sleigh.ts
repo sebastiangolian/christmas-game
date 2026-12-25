@@ -245,6 +245,8 @@ const ANIMALS: Record<Team['id'], { body: (leads: boolean) => THREE.BufferGeomet
 export const buildTeam = (team: Team['id']) => ({ animal: ANIMALS[team].body(false), leader: ANIMALS[team].body(true), leg: ANIMALS[team].leg() });
 
 /** Places of the team: x and z in front of the sleigh. The last one leads with the red nose. */
+/** Where the legs of an animal begin: two in front, two behind. */
+export const HIPS: readonly (readonly [number, number, number])[] = [[-0.2, -0.25, -0.55], [0.2, -0.25, -0.55], [-0.2, -0.25, 0.6], [0.2, -0.25, 0.6]];
 export const PLACES: readonly (readonly [x: number, z: number])[] = [[-0.75, -3.7], [0.75, -3.7], [-0.75, -5.7], [0.75, -5.7], [0, -7.6]];
 
 export const buildSleigh = (look: SleighLook) => ({ body: body(look), santa: santa(look.coat) });
