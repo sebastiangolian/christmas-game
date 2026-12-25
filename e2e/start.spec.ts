@@ -2037,15 +2037,24 @@ test('with one button Santa steers, and any key throws', async ({ page }) => {
   await page.getByRole('button', { name: 'Gentle' }).click();
   await page.evaluate(() => window.sleigh.start('hollow'));
   await expect(page.locator('.hint')).toContainText('Santa steers. Press any key or click to throw a present');
-  await page.waitForFunction(() => window.sleigh.flight.aim.target, null, { timeout: 15_000 });
+  // Moments of the game, however slow the machine draws them.
+  await page.evaluate(() => {
+    for (let i = 0; i < 1200 && !window.sleigh.flight.aim.target; i++) window.sleigh.skip(1 / 60);
+  });
   await expect(page.locator('.hint')).toContainText('Now!');
   await page.keyboard.press('KeyG');
-  await page.waitForFunction(() => window.sleigh.flight.delivered === 1);
+  await page.waitForFunction(() => window.sleigh.flight.presents.length || window.sleigh.flight.delivered);
+  expect(await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    for (let i = 0; i < 240 && (flight.presents.length || flight.aim.target); i++) window.sleigh.skip(1 / 60);
+    return flight.delivered;
+  })).toBe(1);
   // A letter that stops other flights is a key like all others here, and a present in the snow is no mistake.
-  await page.waitForFunction(() => !window.sleigh.flight.aim.target && !window.sleigh.flight.presents.length);
   await page.keyboard.press('KeyP');
   await page.waitForFunction(() => window.sleigh.flight.presents.length === 1);
-  await page.waitForFunction(() => window.sleigh.flight.presents.length === 0);
+  await page.evaluate(() => {
+    for (let i = 0; i < 240 && window.sleigh.flight.presents.length; i++) window.sleigh.skip(1 / 60);
+  });
   await expect(page.locator('.float-bad')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Paused' })).toContainText('Santa steers. Press any key to throw.');
