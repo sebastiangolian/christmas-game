@@ -15,6 +15,8 @@ const TAP_MOVE = 14;
 /** A throwing finger that slips so far wants to steer, when the steering one has not moved for some milliseconds. */
 const SLIP = 40;
 const HOLD = 400;
+/** Two on one sleigh: so long after an arrow key the mouse belongs to the one who throws. */
+const HANDS = 6000;
 
 interface Finger {
   x: number;
@@ -38,6 +40,10 @@ export type Device = 'keys' | 'mouse' | 'touch' | 'pad';
 export class Input {
   /** What the player used last. */
   device: Device = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  /** Two on one sleigh: whoever throws takes nothing from the one who steers. */
+  pair = false;
+  /** When an arrow key was down last on this flight, for a pair. */
+  private arrows = -Infinity;
   private readonly held = new Set<string>();
   private wantsThrow = false;
   private goal: { x: number; y: number } | null = null;
@@ -58,7 +64,9 @@ export class Input {
     private readonly onTap: (x: number, y: number) => (() => { x: number; y: number } | null) | null = () => null,
   ) {
     // Also before the flight: the first words to a player are about what is in the hands.
-    window.addEventListener('pointerdown', ({ pointerType }) => (this.device = pointerType === 'mouse' ? 'mouse' : 'touch'), { capture: true });
+    window.addEventListener('pointerdown', ({ pointerType }) => {
+      if (!this.playing || !this.pair) this.device = pointerType === 'mouse' ? 'mouse' : 'touch';
+    }, { capture: true });
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', () => this.held.clear());
@@ -67,6 +75,11 @@ export class Input {
     surface.addEventListener('pointerup', this.onUp);
     surface.addEventListener('pointercancel', this.onUp);
     surface.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
+  /** The keys and the mouse belong to the flight. */
+  private get playing(): boolean {
+    return this.surface.dataset.active === 'true';
   }
 
   /** Forgets everything pressed, for the start of a flight. */
@@ -95,6 +108,7 @@ export class Input {
     const y = on('up') - on('down') + pad.y;
     if (x || y) this.goal = this.guide = null;
     if (this.guide) this.goal = this.guide();
+    if ([...this.held].some((code) => KEYS[code] !== 'throw')) this.arrows = performance.now();
     return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), goal: this.goal, throwing };
   }
 
@@ -109,9 +123,10 @@ export class Input {
     }
     const action = KEYS[event.code];
     if (!action) return;
-    this.device = 'keys';
+    // Who throws beside a mouse or a stick does not steer with the keys.
+    if (!this.playing || !this.pair || action !== 'throw') this.device = 'keys';
     // Menus keep the usual meaning of the keys.
-    if (this.surface.dataset.active !== 'true') return;
+    if (!this.playing) return;
     event.preventDefault();
     if (action === 'throw') {
       if (!event.repeat) this.wantsThrow = true;
@@ -128,7 +143,9 @@ export class Input {
 
   private readonly onDown = (event: PointerEvent): void => {
     if (event.pointerType === 'mouse') {
-      this.device = 'mouse';
+      // The mouse steers: the other one throws.
+      if (this.pair && this.device === 'mouse') return;
+      if (!this.pair) this.device = 'mouse';
       this.wantsThrow = true;
       return;
     }
@@ -158,6 +175,7 @@ export class Input {
     const { clientWidth: width, clientHeight: height } = this.surface;
     if (event.pointerType === 'mouse') {
       if (Math.abs(event.movementX) + Math.abs(event.movementY) === 0) return;
+      if (this.pair && performance.now() - this.arrows < HANDS) return;
       this.device = 'mouse';
       const x = (event.clientX / width) * 2 - 1;
       const y = 1 - (event.clientY / height) * 2;

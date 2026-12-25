@@ -18,7 +18,12 @@ const setup = (onTap?: (x: number, y: number) => (() => { x: number; y: number }
     scene[`pointer${type}`]!({ pointerType: 'touch', pointerId, clientX, clientY: 400, timeStamp });
   const key = (type: 'down' | 'up', code: string, more = {}) =>
     page[`key${type}`]!({ code, target: {}, preventDefault: () => undefined, metaKey: false, ctrlKey: false, altKey: false, repeat: false, ...more });
-  return { input, finger, key, onPause };
+  const mouse = (type: 'down' | 'move', clientX = 100) => {
+    const event = { pointerType: 'mouse', clientX, clientY: 400, movementX: 5, movementY: 0 };
+    if (type === 'down') page.pointerdown!(event);
+    scene[`pointer${type}`]!(event);
+  };
+  return { input, finger, key, mouse, onPause };
 };
 
 const pad = (over: { axes?: number[]; button?: number } = {}) => ({
@@ -30,6 +35,39 @@ beforeEach(() => {
   plugIn();
   // Whoever held a gamepad in the last test has gone.
   activePad();
+});
+
+describe('two on one sleigh', () => {
+  it('with the mouse and Space: each hand has one task', () => {
+    const { input, key, mouse } = setup();
+    input.pair = true;
+    mouse('move', 300);
+    expect(input.read().goal!.x).toBeGreaterThan(4);
+    key('down', 'Space');
+    expect(input.device).toBe('mouse');
+    expect(input.read().throwing).toBe(true);
+    // A click out of habit wastes no present.
+    mouse('down', 300);
+    expect(input.read().throwing).toBe(false);
+  });
+
+  it('with the arrows and the mouse: a hand that throws does not steer', () => {
+    vi.useFakeTimers();
+    const { input, key, mouse } = setup();
+    input.pair = true;
+    key('down', 'ArrowLeft');
+    input.read();
+    key('up', 'ArrowLeft');
+    mouse('move', 380);
+    mouse('down', 380);
+    expect(input.device).toBe('keys');
+    expect(input.read()).toEqual({ x: 0, y: 0, goal: null, throwing: true });
+    // Nobody has used the arrows for a while.
+    vi.advanceTimersByTime(7000);
+    mouse('move', 380);
+    expect(input.device).toBe('mouse');
+    vi.useRealTimers();
+  });
 });
 
 describe('fingers', () => {

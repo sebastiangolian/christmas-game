@@ -65,6 +65,9 @@ test('keys steer, throw and pause', async ({ page }) => {
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.sleigh.flight.s)).toBe(s);
   await page.getByRole('button', { name: 'Resume' }).click();
+  // Time to take the controls: three, two, one.
+  await expect(page.locator('.ready')).toHaveText('3');
+  expect(await page.evaluate(() => window.sleigh.flight.s)).toBe(s);
   await expect.poll(() => page.evaluate(() => window.sleigh.flight.s)).toBeGreaterThan(s);
   expect(errors).toEqual([]);
 });
@@ -512,15 +515,32 @@ test('two fly one sleigh: one steers, the other throws', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Play together' }).click();
   await page.getByRole('button', { name: /^Two on one sleigh/ }).click();
-  await expect(page.getByText(/^One steers with the .*, the other throws with Space$/)).toBeVisible();
+  const roles = 'One steers with the mouse, the other throws with Space';
+  await expect(page.getByText(roles, { exact: true })).toBeVisible();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(200);
+  await expect(page.getByText(roles, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => ({ ...window.sleigh.flight.rules, state: window.sleigh.state }))).toMatchObject({ hearts: 5, autoThrow: false, state: 'flying' });
   await page.evaluate(() => {
     window.sleigh.auto = true;
+    window.sleigh.skip(5);
+  });
+  await expect(page.locator('.hint')).toContainText('Space throws a present');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toContainText(roles);
+  await page.evaluate(() => {
+    window.sleigh.resume();
     window.sleigh.skip(120);
   });
-  await expect(page.getByText('Snowy Hollow, gentle flight')).toBeVisible();
+  await expect(page.getByText('Snowy Hollow, two on one sleigh')).toBeVisible();
+  // The next night is for both of them too, but whoever begins at the title again flies as before.
   await page.getByRole('button', { name: 'Journey' }).click();
-  // It stays until somebody chooses otherwise.
+  await expect(page.getByRole('button', { name: 'Two on one sleigh' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Gentle' }).click();
+  await page.getByRole('button', { name: 'Two on one sleigh' }).click();
   const pair = page.getByRole('button', { name: 'Two on one sleigh' });
   await expect(pair).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Five hearts. One of you steers, the other throws.')).toBeVisible();
