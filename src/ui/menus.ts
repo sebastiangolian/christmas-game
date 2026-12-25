@@ -119,8 +119,8 @@ export class Menus {
   }
 
   /** The flights of a month. */
-  calendar(saved: Saved, today: string, month: string): void {
-    this.open('calendar', journey.calendar(saved, today, month));
+  calendar(saved: Saved, today: string, month: string, focus = today): void {
+    this.open('calendar', journey.calendar(saved, today, month, focus));
   }
 
   /** Another month. The hand stays on the arrow while there is one more. */

@@ -442,12 +442,12 @@ test('a day that was missed waits in the calendar', async ({ page }) => {
   await page.getByRole('button', { name: /again/i }).click();
   expect(await page.evaluate(() => window.sleigh.flight.night.name)).toBe('The flight of 20 December');
   await page.evaluate(() => window.sleigh.skip(120));
-  await page.getByRole('button', { name: 'Journey' }).click();
+  // Back to the other windows, where the player came from.
+  await page.getByRole('button', { name: 'Calendar' }).click();
+  await expect(page.getByRole('button', { name: /^20 December: .*, [123] of 3 stars/ })).toBeFocused();
+  await page.keyboard.press('Escape');
   // The days in a row are about today.
   await expect(page.getByText('2 days in a row')).toBeVisible();
-  await page.getByRole('button', { name: /^Calendar/ }).click();
-  await expect(page.getByRole('button', { name: /^20 December: .*, [123] of 3 stars/ })).toBeVisible();
-  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: /^Calendar/ })).toBeFocused();
 });
 

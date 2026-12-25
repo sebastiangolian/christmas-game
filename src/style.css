@@ -278,6 +278,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .calendar h2 { font-size: 2rem; margin: 0; }
 .calendar > p { text-wrap: balance; }
 .month { display: grid; grid-template-columns: auto 1fr auto; align-items: center; margin: 0.6rem 0; }
+.month h3, .stars-total b { font-weight: 750; }
 .month h3 { margin: 0; font-size: 1.15rem; line-height: 1.2; }
 .month small { display: block; color: var(--dim); font-weight: 500; font-size: 0.9rem; }
 .month svg { width: 1.3em; height: 1.3em; }
