@@ -11,6 +11,8 @@ export interface Present {
   from: { x: number; y: number; s: number };
   to: { x: number; y: number; s: number };
   target: Target | null;
+  /** Which one of the presents for its chimney, from 1. */
+  helping: number;
   perfect: boolean;
   fault: Fault | null;
   /** On its way to the heart of the giant. */
@@ -53,6 +55,8 @@ export type FlightEvent =
   | { type: 'throw'; present: Present }
   /** `x`: where the chimney was, it may stand on an island that drifts. */
   | { type: 'delivered'; target: Target; x: number; points: number; perfect: boolean; combo: number }
+  /** One more for a house where many live, the second or the last one. */
+  | { type: 'feast'; target: Target; x: number; count: number; isFull: boolean; points: number }
   | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
   | { type: 'express'; points: number }
   | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null }

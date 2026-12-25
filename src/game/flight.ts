@@ -1,6 +1,6 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
-import { CHUNK, COUNTDOWN, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, xOf, type Hazard, type PickupKind, type Target } from './course';
+import { CHUNK, COUNTDOWN, Course, DARE, FEAST, HALF_WIDTH, MAX_Y, MIN_Y, xOf, type Hazard, type PickupKind, type Target } from './course';
 import { Dawn, DAWN } from './dawn';
 import type { Aim, Fault, FlightEvent, Present, Snowball } from './events';
 import { Express, EXPRESS_X, WAGONS } from './express';
@@ -137,8 +137,14 @@ export class Flight {
   private starStreak = 0;
   private lastStarAt = -10;
   private nextTarget = 0;
-  /** Chimneys with a present on the way. */
-  private readonly promised = new Set<number>();
+  /** Presents on the way to a chimney, or in it. */
+  private readonly promised = new Map<number, number>();
+  /** The house where many live that is catching presents right now, and up to where. */
+  private feast: { id: number; until: number } | null = null;
+  /** Until then a throw into nothing is no mistake: the fourth of three presents, or one that comes a moment too late. */
+  private sated = 0;
+  /** Houses that have caught every present they have room for. */
+  feasts = 0;
   private readonly closest = new Map<number, number>();
   private readonly thrown = new Set<number>();
 
@@ -176,6 +182,16 @@ export class Flight {
   /** A present is on its way there, or it has one. */
   isServed({ id }: Target): boolean {
     return this.promised.has(id) || this.deliveredIds.has(id);
+  }
+
+  /** So many presents a house still has room for. */
+  roomFor({ id, feast }: Target): number {
+    return (feast ? FEAST.presents : 1) - (this.promised.get(id) ?? 0);
+  }
+
+  /** Has caught the first of its presents and is waiting for the others. */
+  isFeasting({ id }: Target): boolean {
+    return this.feast?.id === id && this.s < this.feast.until;
   }
 
   /** Stolen presents that can still be caught. While nobody knows whether the magpie comes again there is no end to them. */
@@ -258,7 +274,7 @@ export class Flight {
     const houses = this.course.targetsUpTo(this.s + 250);
     for (let i = this.nextTarget; i < houses.length; i++) {
       const target = houses[i]!.target!;
-      if (!this.promised.has(target.id) && target.s > this.s + 6) return target;
+      if ((!this.promised.has(target.id) || (this.isFeasting(target) && this.roomFor(target) > 0)) && target.s > this.s + 6) return target;
     }
     return null;
   }
@@ -301,13 +317,15 @@ export class Flight {
     const ds = target ? Math.abs(target.s - s) : Infinity;
     // A comet is a gift: it throws by itself and is generous about the line.
     const reach = this.comet > 0 ? { x: this.rules.reach.x * 2, s: this.rules.reach.s * 2 } : this.rules.reach;
-    const inside = (dx / reach.x) ** 2 + (ds / reach.s) ** 2 <= 1;
+    const isMore = target !== null && this.isFeasting(target);
+    // They reach out for the second and the third one.
+    const inside = isMore ? dx <= reach.x * 3 : (dx / reach.x) ** 2 + (ds / reach.s) ** 2 <= 1;
     this.aim = {
       x: this.x,
       y,
       s,
       target: inside ? target : null,
-      perfect: inside && dx <= PERFECT.x && ds <= PERFECT.s,
+      perfect: !isMore && inside && dx <= PERFECT.x && ds <= PERFECT.s,
       giant: null,
       wagon: null,
       crown: null,
@@ -342,9 +360,10 @@ export class Flight {
     }
     // One present is left, and it is for the star.
     if (this.crown && this.isDelivered && aim.wagon === null) return;
+    if (!aim.target && aim.wagon === null && this.time < this.sated) return;
     const forGiant = aim.giant !== null;
     if (forGiant && !this.giant!.ready) return;
-    this.reload = forGiant ? GIANT_RELOAD : RELOAD;
+    this.reload = forGiant ? GIANT_RELOAD : aim.target?.feast ? FEAST.reload : RELOAD;
     const fallTime = forGiant ? GIANT_FLIGHT : (aim.s - this.s) / (this.speed + THROW_SPEED);
     const present: Present = {
       id: this.nextId++,
@@ -360,13 +379,19 @@ export class Flight {
         // Next to a high chimney the sleigh may be lower than the ring; a present still falls down.
         : { x: aim.x, y: forGiant || aim.wagon !== null ? aim.y : Math.min(aim.y, this.y - 1.1), s: aim.s },
       target: aim.target,
+      helping: aim.target ? (this.promised.get(aim.target.id) ?? 0) + 1 : 0,
       perfect: aim.perfect,
       fault: this.faultOf(aim),
       forGiant,
       wagon: aim.wagon === null ? null : { index: aim.wagon, trip: this.express!.trip },
       crown: null,
     };
-    if (aim.target) this.promised.add(aim.target.id);
+    if (aim.target) {
+      const { id, feast } = aim.target;
+      this.promised.set(id, present.helping);
+      if (feast && present.helping === 1) this.feast = { id, until: this.s + FEAST.reach };
+      if (feast) this.sated = this.time + 0.9;
+    }
     if (aim.wagon !== null) this.express!.promised.add(aim.wagon);
     this.presents.push(present);
     this.events.push({ type: 'throw', present });
@@ -386,6 +411,7 @@ export class Flight {
       from,
       to: { x: hit ? this.crown!.x(this.time) : x, y, s },
       target: null,
+      helping: 0,
       perfect: false,
       fault: null,
       forGiant: false,
@@ -461,6 +487,7 @@ export class Flight {
       if (present.target || present.wagon ? t >= 1 : present.y <= 0.3) {
         this.presents.splice(i, 1);
         if (present.wagon) this.loadExpress(present);
+        else if (present.target && present.helping > 1) this.serve(present.target, present.helping);
         else if (present.target) this.deliver(present.target, present.perfect);
         else {
           this.row.miss();
@@ -503,6 +530,15 @@ export class Flight {
     if (this.dawn) this.shift(this.dawn.worthOf(this.s, perfect, target.gold));
     this.events.push({ type: 'delivered', target, x: xOf(target, this.s), points, perfect, combo: this.row.count });
     this.strike(target, true);
+  }
+
+  /** The second and the third one are for fun and for points: no star and no row depends on them. */
+  private serve(target: Target, count: number): void {
+    const isFull = count === FEAST.presents;
+    if (isFull) this.feasts++;
+    const points = (isFull ? 200 : 100) * this.multiplier;
+    this.score += points;
+    this.events.push({ type: 'feast', target, x: xOf(target, this.s), count, isFull, points });
   }
 
   /** Seconds that push the dawn away, or bring it closer. */

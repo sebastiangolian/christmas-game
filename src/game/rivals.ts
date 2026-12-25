@@ -19,7 +19,7 @@ export interface Opponent {
   sure: boolean;
   /** Metres above the good line, so the pale sleigh is not hidden behind the own one. */
   lift: number;
-  /** Takes the trails of blue stars. */
+  /** Takes the trails of blue stars, and gives three presents where many live. */
   brave: boolean;
 }
 
@@ -42,7 +42,7 @@ const LADDER: Record<string, readonly (readonly [leaves: number, sure: boolean, 
   blizzard: [[6, true, 16250], [7, true, 21700], [11, true, 29930]],
   candy: [[7, false, 21500], [9, true, 34200], [9, true, 45630]],
   clouds: [[8, false, 19340], [11, true, 33890], [7, true, 44850]],
-  pole: [[9, false, 22950], [7, true, 32350], [7, true, 43830]],
+  pole: [[9, false, 22950], [7, true, 32350], [7, true, 54630]],
   newyear: [[7, false, 22800], [8, true, 37150], [14, true, 53060]],
 };
 
@@ -89,7 +89,8 @@ export const flightOf = (night: Night, { name, leaves, sure, lift, brave }: Oppo
     const trail = brave ? alongTrail(flight) : null;
     const controls: Controls = trail ? { ...safe, goal: trail } : lifted(flight, safe, lift);
     const { target } = flight.aim;
-    flight.step(target && target.id % leaves === leaves - 1 ? { ...controls, throwing: false } : controls, STEP);
+    const isEnough = target && (target.id % leaves === leaves - 1 || (!brave && flight.isServed(target)));
+    flight.step(isEnough ? { ...controls, throwing: false } : controls, STEP);
     flight.drainEvents();
     trace.follow(flight);
   }
