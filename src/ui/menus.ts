@@ -291,8 +291,8 @@ export class Menus {
   }
 
   /** A race of two is over. */
-  duel(duel: Duel): void {
-    this.open('result', together.duel(duel));
+  duel(duel: Duel, wins: readonly [number, number]): void {
+    this.open('result', together.duel(duel, wins));
     this.waitForQuiet();
   }
 

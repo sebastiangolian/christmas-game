@@ -316,6 +316,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .duel-middle .route { width: calc(100% - 1.8rem); }
 .duel-middle p { width: max-content; max-width: 46vw; text-align: center; text-wrap: balance; font-weight: 650; background: var(--glass); border: 1px solid var(--edge); border-radius: 1.2rem; padding: 0.35rem 0.9rem; }
 .duel p:empty { display: none; }
+.duel-middle p b { color: var(--gold); }
 .racer { display: grid; justify-items: start; gap: 0.1rem; }
 .racer[data-player='1'] { justify-items: end; text-align: right; }
 .racer-name { display: flex; align-items: center; gap: 0.5rem; max-width: 100%; font-weight: 700; font-size: 1.1rem; background: var(--glass); border: 1px solid var(--edge); border-radius: 99px; padding: 0.15rem 0.8rem; }
