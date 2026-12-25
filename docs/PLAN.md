@@ -161,6 +161,7 @@ Each step was one pull request that left the game working.
 25. Two on one sleigh, an ending, and one clear thing to do after it
 26. A reason to leave the good line: a miss forgives, close calls and the express pay, trails of blue stars dare, and the last present is for the star of the tree, and chimneys come in volleys
 27. Up and down: curtains of lanterns and banks of cloud. An evening that can always go on, a star for a small child who finds the way, larger words for whoever asks the browser for them
+28. A second critique of the game itself: the last ten seconds of the year, a clear way to the star, and three opponents for every night
 
 ## Done means
 
