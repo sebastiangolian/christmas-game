@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Game } from '../src/app';
 import { sealed } from '../src/game/challenge';
+import { writeJourney } from '../src/journey';
 
 declare global {
   interface Window {
@@ -368,7 +369,7 @@ test('a night brings a keepsake for the tree', async ({ page }) => {
   await page.getByRole('button', { name: 'Journey' }).click();
   await page.getByRole('button', { name: 'Workshop' }).click();
   await page.getByRole('button', { name: 'Tree' }).click();
-  await expect(page.getByText('You have 2 of 10.')).toBeVisible();
+  await expect(page.getByText('You have 2 of 10 keepsakes.')).toBeVisible();
   await expect(page.getByText(/^In your logbook: \d+ presents, 2 km$/)).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Little house' })).toContainText('In a golden ring');
   await expect(page.getByRole('listitem').filter({ hasText: 'Still missing' })).toHaveCount(8);
@@ -875,4 +876,41 @@ test('a daring flight has its own course and earns a crown', async ({ page }) =>
   // Today's flight is the same for everybody.
   await page.getByRole('button', { name: /Today/ }).click();
   await expect(page.getByRole('img', { name: '3 of 3 hearts' })).toBeVisible();
+});
+
+test('a journey moves to another device and joins the one that is there', async ({ page, browser }) => {
+  const nights = { hollow: { rating: 2, score: 9000, wishes: [0] }, pines: { rating: 1, score: 4000 } };
+  await page.addInitScript((saved) => localStorage.setItem('starlight-sleigh', JSON.stringify(saved)), { nights, distance: 4200 });
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /workshop/i }).click();
+  await page.getByRole('button', { name: 'Tree' }).click();
+  await page.getByRole('button', { name: 'Take your journey to another device' }).click();
+  const link = (await page.getByRole('textbox', { name: 'Link to your journey' }).inputValue()).replace('/#', '/?test&quality=minimal#');
+
+  const other = await (await browser.newContext()).newPage();
+  await other.goto('/?test&quality=minimal');
+  await other.evaluate(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":5000,"wishes":[1]}},"signature":"Ola"}'));
+  await other.goto('about:blank');
+  await other.goto(link);
+  await expect(other.getByRole('dialog', { name: 'Bring this journey here?' })).toContainText(/Together\s+4 stars/);
+  // Nothing happens to the journey here before the player says yes.
+  expect(await other.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights.pines)).toBeUndefined();
+  await other.getByRole('button', { name: 'Bring it here' }).click();
+  await expect(other.getByRole('button', { name: /Frozen Harbour/ })).toBeEnabled();
+  expect(other.url()).not.toContain('#');
+  expect(await other.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!))).toMatchObject({
+    nights: { hollow: { rating: 3, score: 9000, wishes: [0, 1] }, pines: { rating: 1, score: 4000 } }, distance: 4200, signature: 'Ola',
+  });
+});
+
+test('a journey that is not wanted stays out, and a damaged one says so', async ({ page }) => {
+  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } })}`);
+  await expect(page.getByRole('dialog', { name: 'Bring this journey here?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+  expect(page.url()).not.toContain('#');
+  expect(await page.evaluate(() => localStorage.getItem('starlight-sleigh') ?? '')).not.toContain('"rating":3');
+  await page.evaluate(() => (location.hash = '#journey=abc.x'));
+  await expect(page.getByRole('alert')).toContainText('This journey is damaged');
 });

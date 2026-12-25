@@ -70,6 +70,25 @@ export const record = (progress: Progress, night: Night, result: Result, daring 
   };
 };
 
+/** The best of two journeys of the same player, night by night. */
+export const bestOf = (a: Progress, b: Progress): Progress => {
+  const best: Progress = {};
+  for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const [one, two] = [a[id], b[id]].map((night): NightRecord => night ?? { rating: 0, score: 0 }) as [NightRecord, NightRecord];
+    const daring = Math.max(one.daring ?? 0, two.daring ?? 0);
+    const wishes = [...new Set([...(one.wishes ?? []), ...(two.wishes ?? [])])].sort();
+    best[id] = {
+      rating: Math.max(one.rating, two.rating) as NightRecord['rating'],
+      score: Math.max(one.score, two.score),
+      ...(daring ? { daring } : {}),
+      ...(one.wreaths || two.wreaths ? { wreaths: true } : {}),
+      ...(one.crown || two.crown ? { crown: true } : {}),
+      ...(wishes.length ? { wishes } : {}),
+    };
+  }
+  return best;
+};
+
 /** Stars of the journey that open Endless Night. */
 export const ENDLESS_STARS = 4;
 

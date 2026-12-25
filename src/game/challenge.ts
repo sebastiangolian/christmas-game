@@ -1,6 +1,7 @@
 import { dailyFlight } from './daily';
 import type { Level } from './flight';
 import { NIGHTS, type Night } from './nights';
+import { seal, unseal } from './seal';
 import { teamById, type Team } from './teams';
 import { Trace } from './trace';
 
@@ -35,30 +36,22 @@ const isDay = (text: string): boolean => {
 /** The night of a course, or nothing when there is no such course. */
 export const nightOf = (course: string): Night | null => (isDay(course) ? dailyFlight(course).night : (NIGHTS.find(({ id }) => id === course) ?? null));
 
-/** Messengers cut long links and people edit them. This tells a whole one from a damaged one; it is no secret. */
-const checksum = (text: string): string => {
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
-  return (hash >>> 0).toString(36);
-};
-
 /** The part of the address behind the `#`. Browsers do not send it to the server. */
 export const writeChallenge = ({ course, level, team, name, trace }: Challenge): string =>
   sealed([VERSION, course, LEVEL_SIGNS.indexOf(level), team.id, trace.toString(), encodeURIComponent(tidy(name)).replace(/\./g, '%2E')].join('.'));
 
-export const sealed = (text: string): string => `${KEY}${text}.${checksum(text)}`;
+export const sealed = (text: string): string => seal(KEY, text);
 
 /** Names come from strangers: one line, without invisible signs, and short. */
 const tidy = (name: string): string => [...name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('');
 
 export const readChallenge = (hash: string): Challenge | null => {
-  const text = hash.replace(/^#/, '');
-  if (!text.startsWith(KEY)) return null;
-  const [whole = '', given] = text.slice(KEY.length).split(/\.(?=[^.]*$)/);
+  const link = unseal(KEY, hash);
+  if (!link) return null;
   // The first links, sent on Christmas morning, had no checksum.
-  const first = whole.startsWith('1.') && given === 'go';
-  if (!first && checksum(whole) !== given) return null;
-  const [version, course = '', sign, team = '', marks, name = ''] = whole.split('.');
+  const first = link.text.startsWith('1.') && link.given === 'go';
+  if (!first && !link.whole) return null;
+  const [version, course = '', sign, team = '', marks, name = ''] = link.text.split('.');
   const trace = Trace.read(marks);
   const level = LEVEL_SIGNS[Number(sign)];
   if ((version !== VERSION && !first) || !level || !trace || !trace.total || !nightOf(course)) return null;

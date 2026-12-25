@@ -1,4 +1,6 @@
 import type { Level } from '../../game/flight';
+import type { Luggage } from '../../journey';
+import { totalCrowns, totalStars, totalWishes } from '../../progress';
 import type { Night } from '../../game/nights';
 import type { Settings } from '../../store';
 import { icons } from '../icons';
@@ -31,6 +33,30 @@ export const challenge = (night: Night, { name, score, level }: { name: string; 
       ${level === 'gentle' ? '<p>A gentle flight: five hearts, and Santa throws the presents by himself.</p>' : level === 'daring' ? '<p>A daring flight: two hearts, and faster than any other.</p>' : ''}
       <div class="buttons">
         <button type="button" class="main-button" data-action="accept" data-focus>${icons.play} Take off</button>
+        <button type="button" data-action="title">Not now</button>
+      </div>
+    </section>`;
+};
+
+const reached = ({ nights }: Luggage): string => `
+  <span>${icons.star}<b>${totalStars(nights)}</b><span class="sr"> stars</span></span>
+  <span>${icons.crown}<b>${totalCrowns(nights)}</b><span class="sr"> crowns</span></span>
+  <span>${icons.letter}<b>${totalWishes(nights)}</b><span class="sr"> wishes</span></span>`;
+
+/** The player has sent the own journey from another device. */
+export const arrival = (there: Luggage, here: Luggage, after: Luggage): string => {
+  const fresh = !Object.keys(here.nights).length;
+  return `
+    <section class="panel arrival" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <p class="eyebrow">Starlight Sleigh</p>
+      <h2 id="panel-title">Bring this journey here?</h2>
+      <dl>
+        <dt>In the link</dt><dd>${reached(there)}</dd>
+        ${fresh ? '' : `<dt>On this device</dt><dd>${reached(here)}</dd><dt>Together</dt><dd>${reached(after)}</dd>`}
+      </dl>
+      <p>${fresh ? 'Your stars, sleighs and keepsakes come with you.' : 'The best of both stays, night by night. Nothing gets lost.'}</p>
+      <div class="buttons">
+        <button type="button" class="main-button" data-action="unpack" data-focus>${icons.check} Bring it here</button>
         <button type="button" data-action="title">Not now</button>
       </div>
     </section>`;
