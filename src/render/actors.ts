@@ -50,19 +50,25 @@ const pickupShape = (kind: PickupKind): THREE.BufferGeometry => {
 /** Column of light over a marked chimney. Rises from the chimney, brighter at the bottom. */
 const beamMaterial = (): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({
-    uniforms: { uBend: shared.bend, uTime: shared.time, uColor: { value: new THREE.Color() }, uPower: { value: 1 } },
+    uniforms: { uBend: shared.bend, uTime: shared.time, uColor: { value: new THREE.Color() }, uPower: { value: 1 }, uCover: { value: 0 } },
     vertexShader: `varying vec2 vUv;\n${BEND_GLSL}\nvoid main() { vUv = uv; gl_Position = projectionMatrix * bendView(modelViewMatrix * vec4(position, 1.0)); }`,
     fragmentShader: /* glsl */ `
       varying vec2 vUv;
-      uniform float uTime, uPower;
+      uniform float uTime, uPower, uCover;
       uniform vec3 uColor;
       void main() {
-        float rise = 0.88 + 0.12 * sin(vUv.y * 22.0 - uTime * 5.0);
-        float light = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.7) * rise * uPower;
-        gl_FragColor = vec4(uColor * light, 1.0);
+        // Rings of white light climb up: whoever does not see red or green still sees them against the snow.
+        float ring = smoothstep(0.55, 0.95, sin(vUv.y * 24.0 - uTime * 5.0));
+        float light = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.5) * (0.85 + 0.5 * ring) * uPower;
+        // Light on a ground that is bright already shows nothing. There the column hides a part of the ground.
+        gl_FragColor = vec4(mix(uColor, vec3(1.0), ring * 0.55) * light, min(light * uCover, 1.0));
       }`,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -197,6 +203,8 @@ export class Actors {
   private readonly snowballs: Pool<THREE.Group>;
   private readonly warnings: Pool<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>;
   private readonly wreaths: Pool<THREE.Mesh>;
+  /** The ground is as bright as the lights over the chimneys. */
+  private bright = false;
   private readonly beams: Pool<Beam>;
   private readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly dummy = new THREE.Object3D();
@@ -280,6 +288,7 @@ export class Actors {
     const pools = [...this.hazards.values(), this.puddles, this.boxes, this.springs, this.bolts, this.wings, this.launchers, this.sights, this.trails, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
     this.wish.set(LANDS[landAt(flight.night, flight.s).land].beam);
+    this.bright = BRIGHT.has(landAt(flight.night, flight.s).land);
     let count = 0;
     // The snowy square with the tree lies behind the finish. Nothing of the course belongs there.
     const inside = ({ s }: { s: number }): boolean => s <= flight.finish;
@@ -345,7 +354,7 @@ export class Actors {
     }
     if (plain) [this.beams, this.warnings].forEach((pool) => pool.begin());
     pools.forEach((pool) => pool.end());
-    this.placeAim(flight.aim, dt, showAim && !plain && flight.phase === 'flying', BRIGHT.has(landAt(flight.night, flight.s).land));
+    this.placeAim(flight.aim, dt, showAim && !plain && flight.phase === 'flying');
   }
 
   dispose(): void {
@@ -482,6 +491,7 @@ export class Actors {
     beam.scale.set(width, 1, width);
     beam.children[0]!.scale.y = tall;
     (material.uniforms.uColor!.value as THREE.Color).copy(good ? GREEN : color);
+    material.uniforms.uCover!.value = this.bright ? 0.85 : 0;
     material.uniforms.uPower!.value = (good ? 1.5 : target.gold ? 1.05 : 0.95) * Math.min(1, (230 - ahead) / 60) * smoothstep(-6, 3, ahead);
     gift.visible = coming === null;
     gift.position.y = 3.1 + Math.sin(time * 3 + target.id) * 0.3;
@@ -491,7 +501,7 @@ export class Actors {
     gift.scale.setScalar((target.gold ? 1.5 : 1.15) * (good ? 1.2 : 1));
   }
 
-  private placeAim(aim: Aim, dt: number, visible: boolean, bright: boolean): void {
+  private placeAim(aim: Aim, dt: number, visible: boolean): void {
     this.ring.visible = visible;
     if (!visible) return;
     this.lock += ((aim.target || aim.giant || aim.wagon !== null ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
@@ -502,7 +512,7 @@ export class Actors {
     const { uniforms } = this.ring.material;
     uniforms.uLock!.value = this.lock;
     // On clouds and cream in the sun nobody sees white: there the ring is dark and its edge is white.
-    const [ring, edge] = bright ? [INK, WHITE] : [WHITE, INK];
+    const [ring, edge] = this.bright ? [INK, WHITE] : [WHITE, INK];
     (uniforms.uColor!.value as THREE.Color).lerpColors(ring, GREEN, this.lock);
     (uniforms.uEdge!.value as THREE.Color).lerpColors(edge, INK, this.lock);
   }
