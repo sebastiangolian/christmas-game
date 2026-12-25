@@ -9,6 +9,8 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'throw'> = {
 };
 
 const TAP_TIME = 220;
+/** Beside another finger that rests, a tap may be slower: it is no pause in a drag. */
+const SLOW_TAP = 600;
 const TAP_MOVE = 14;
 /** A throwing finger that slips so far wants to steer, when the steering one has not moved for some milliseconds. */
 const SLIP = 40;
@@ -204,7 +206,7 @@ export class Input {
     if (!finger) return;
     this.fingers.delete(event.pointerId);
     if (this.drag?.id === event.pointerId) this.drag = null;
-    if (event.type === 'pointercancel' || finger.done || event.timeStamp - finger.at >= TAP_TIME || finger.way >= TAP_MOVE) return;
+    if (event.type === 'pointercancel' || finger.done || event.timeStamp - finger.at >= (this.fingers.size ? SLOW_TAP : TAP_TIME) || finger.way >= TAP_MOVE) return;
     this.guide = this.onTap(event.clientX, event.clientY);
     if (!this.guide) this.wantsThrow = true;
   };

@@ -1,4 +1,5 @@
 import { around, dayName, daysOf, monthName, monthOf, startOf, starsOn } from '../../game/calendar';
+import { FIRST_DAY } from '../../game/challenge';
 import { dailyFlight, longestOf, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/flight';
@@ -92,7 +93,7 @@ export const calendar = ({ windows, daily }: Saved, today: string, month: string
   const items = days.map((day, i) => {
     const date = `<b>${i + 1}</b>`;
     const place = i ? '' : ` style="grid-column-start:${startOf(month) + 1}"`;
-    if (day > today) return `<li${place}><div class="window is-later">${date}<span class="sr">Not yet</span></div></li>`;
+    if (day > today || day < FIRST_DAY) return `<li${place}><div class="window is-later">${date}<span class="sr">No flight</span></div></li>`;
     const stars = starsOn(windows, day);
     const { night, twist } = dailyFlight(day);
     const state = stars === null ? 'still closed' : `${stars} of 3 stars`;

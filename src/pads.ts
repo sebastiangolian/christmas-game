@@ -1,13 +1,27 @@
 let last = -1;
 
-/** Those with a button pressed at least once: somebody holds them. */
+/** Somebody holds them: a button was pressed, or a stick has left its rest. */
 const held = new Set<number>();
+/** Seen with the stick at rest. A device that only reports as a gamepad often stands at its end for good. */
+const rested = new Set<number>();
 
 const isPressed = (pad: Gamepad | null | undefined): boolean => !!pad?.connected && pad.buttons.some((button) => button.pressed);
 
-/** All connected gamepads, by their number. */
-export const allPads = (): [number, Gamepad][] =>
-  [...(navigator.getGamepads?.() ?? [])].flatMap((pad, i) => (pad?.connected ? [[i, pad] as [number, Gamepad]] : []));
+/** All connected gamepads, by their number. Looks at who holds one, so it has to be asked in every frame. */
+export const allPads = (): [number, Gamepad][] => {
+  const pads = navigator.getGamepads?.() ?? [];
+  return [...pads, ...Array<null>(Math.max(0, 4 - pads.length)).fill(null)].flatMap((pad, i): [number, Gamepad][] => {
+    if (!pad?.connected) {
+      held.delete(i);
+      rested.delete(i);
+      return [];
+    }
+    const push = Math.max(...pad.axes.slice(0, 2).map(Math.abs));
+    if (push < 0.3) rested.add(i);
+    if (isPressed(pad) || (push > 0.5 && rested.has(i))) held.add(i);
+    return [[i, pad]];
+  });
+};
 
 /**
  * The gamepads of everybody who plays: one steers, another throws.
@@ -15,7 +29,6 @@ export const allPads = (): [number, Gamepad][] =>
  */
 export const heldPads = (): Gamepad[] => {
   const pads = allPads();
-  for (const [i, pad] of pads) if (isPressed(pad)) held.add(i);
   const players = pads.filter(([i]) => held.has(i)).map(([, pad]) => pad);
   const likeliest = players.length ? undefined : activePad();
   return likeliest ? [likeliest] : players;
@@ -26,6 +39,8 @@ export const heldPads = (): Gamepad[] => {
  * so the one where a button was pressed last counts, not the first of the list.
  */
 export const activePad = (): Gamepad | undefined => {
+  // Also in the menus somebody is watched who has only a stick in the hand.
+  allPads();
   const pads = navigator.getGamepads?.() ?? [];
   if (!isPressed(pads[last])) {
     const other = pads.findIndex(isPressed);

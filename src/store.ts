@@ -5,7 +5,7 @@ import { dayBefore, type DailyRecord } from './game/daily';
 import { FEWEST_PLAYERS, MOST_PLAYERS, Party, PLAYER_NAME, type Player, type SavedParty } from './game/party';
 import { EMPTY, readLogbook, type Logbook } from './game/logbook';
 import { Trace } from './game/trace';
-import type { NightRecord, Progress } from './progress';
+import { TRIUMPHS, type NightRecord, type Progress, type Triumph } from './progress';
 
 /** What the game remembers between visits. Works without storage too, for example in a private window. */
 export const PICTURES = ['auto', 'low', 'medium', 'high'] as const;
@@ -56,6 +56,8 @@ export interface Saved {
   courses: number;
   /** An evening together that is not over. */
   party: SavedParty | null;
+  /** What the ending has told already. */
+  told: Triumph[];
   /** Name on the postcards. It never leaves the browser by itself. */
   signature: string;
 }
@@ -85,7 +87,7 @@ export const readNights = (data: unknown): Progress => {
   return nights;
 };
 
-const fresh = (): Saved => ({ known: { express: false, magpie: false }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
+const fresh = (): Saved => ({ known: { express: false, magpie: false }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, told: [], signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -104,6 +106,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       party?: unknown;
       traces?: Record<string, unknown> | null;
       signature?: unknown;
+      told?: unknown;
       nights?: unknown;
     } | null;
     for (const key of ['music', 'effects'] as const) {
@@ -131,6 +134,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     }
     saved.courses = ([1, 2, 3] as const).find((count) => count === data?.courses) ?? 1;
     saved.party = Party.read(data?.party)?.toSaved() ?? null;
+    if (Array.isArray(data?.told)) saved.told = TRIUMPHS.filter((key) => (data.told as unknown[]).includes(key));
     if (typeof data?.signature === 'string') saved.signature = data.signature.slice(0, NAME_LENGTH);
     saved.nights = readNights(data?.nights);
     separate(saved);
@@ -141,7 +145,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
 };
 
 /** Before there was a calendar, only the last day and the days in a row were kept. */
-const firstWindows = (daily: DailyRecord | null): Windows => {
+export const firstWindows = (daily: DailyRecord | null): Windows => {
   let windows: Windows = {};
   if (!daily) return windows;
   let { day } = daily;

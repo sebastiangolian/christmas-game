@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HALF_WIDTH } from '../src/game/course';
 import { Input } from '../src/input';
 import { PadMenu } from '../src/menuKeys';
+import { activePad } from '../src/pads';
 
 type Handler = (event: unknown) => void;
 
@@ -25,7 +26,11 @@ const pad = (over: { axes?: number[]; button?: number } = {}) => ({
 });
 const plugIn = (...pads: unknown[]) => vi.stubGlobal('navigator', { getGamepads: () => pads });
 
-beforeEach(() => plugIn());
+beforeEach(() => {
+  plugIn();
+  // Whoever held a gamepad in the last test has gone.
+  activePad();
+});
 
 describe('fingers', () => {
   it('hand the steering over to the one that stays', () => {
@@ -76,6 +81,19 @@ describe('fingers', () => {
     const { x } = input.read().goal!;
     finger('move', 2, 380, 1900);
     expect(input.read().goal!.x).toBe(x);
+  });
+
+  it('throw with a slow tap beside a finger that rests', () => {
+    const { input, finger } = setup();
+    finger('down', 1, 200, 0);
+    finger('down', 2, 300, 1000);
+    finger('up', 2, 300, 1300);
+    expect(input.read().throwing).toBe(true);
+    // Alone such a press is no tap.
+    finger('up', 1, 200, 2000);
+    finger('down', 1, 200, 3000);
+    finger('up', 1, 200, 3300);
+    expect(input.read().throwing).toBe(false);
   });
 
   it('send the sleigh somewhere with a tap where Santa throws', () => {
@@ -130,7 +148,10 @@ describe('keys', () => {
 describe('gamepads', () => {
   it('listens to the one that is used, not to the first one', () => {
     const { input } = setup();
-    plugIn(pad(), null, pad({ axes: [1, 0] }));
+    // The first one is no gamepad at all and always at its end.
+    plugIn(pad({ axes: [-1, 0] }), null, pad());
+    input.read();
+    plugIn(pad({ axes: [-1, 0] }), null, pad({ axes: [1, 0] }));
     expect(input.read().x).toBe(1);
     plugIn(pad({ axes: [-1, 0] }), null, pad({ button: 0 }));
     expect(input.read().throwing).toBe(true);
@@ -156,6 +177,17 @@ describe('gamepads', () => {
     expect(input.read().throwing).toBe(true);
     plugIn(pad({ axes: [-1, 0] }), pad());
     expect(input.read()).toMatchObject({ x: -1, throwing: false });
+  });
+
+  it('knows somebody who has only moved the stick, whoever has begun the flight', () => {
+    const { input } = setup();
+    plugIn(pad(), pad({ button: 0 }));
+    input.read();
+    input.reset();
+    plugIn(pad({ axes: [-1, 0] }), pad());
+    expect(input.read().x).toBe(-1);
+    plugIn(pad({ axes: [-1, 0] }), pad({ button: 0 }));
+    expect(input.read()).toMatchObject({ x: -1, throwing: true });
   });
 
   it('lets anybody pause while another one steers', () => {

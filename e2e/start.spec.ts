@@ -429,7 +429,9 @@ test('a day that was missed waits in the calendar', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'The month after' })).toBeDisabled();
   await page.getByRole('button', { name: 'The month before' }).click();
   await expect(page.getByRole('heading', { name: 'December 2026 1 of 31 open' })).toBeVisible();
-  // There were no flights before.
+  // There were no flights before. The way back stays under the hand.
+  await expect(page.getByRole('button', { name: 'The month after' })).toBeFocused();
+  await expect(page.locator('[data-spoken]')).toHaveText('December 2026 1 of 31 open');
   await expect(page.getByRole('button', { name: 'The month before' })).toBeDisabled();
   await page.getByRole('button', { name: /^20 December: / }).click();
   await expect(page.getByText(/^20 December: /)).toBeVisible();
@@ -466,6 +468,10 @@ test('the last star leads home, and from there to what is still open', async ({ 
   const home = page.getByRole('dialog', { name: 'Every star is yours!' });
   await expect(home).toContainText('Stars: 30/30');
   await expect(home).toContainText(/Letters: \d+\/30/);
+  await expect(home.getByRole('button', { name: 'Letters from Lantern City' })).toBeFocused();
+  // Another tab does not begin the party again.
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'starlight-sleigh', newValue: '{}' })));
+  await expect(home).toBeVisible();
   await page.keyboard.press('Escape');
   const card = page.getByRole('button', { name: /Lantern City/ });
   await expect(card).toBeFocused();
@@ -477,6 +483,23 @@ test('the last star leads home, and from there to what is still open', async ({ 
   });
   await expect(page.getByRole('button', { name: 'Fly again' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Home to your tree' })).toBeHidden();
+});
+
+test('letters are flown for on a usual flight, also after the last crown', async ({ page }) => {
+  const ids = ['hollow', 'pines', 'harbour', 'peaks', 'city', 'blizzard', 'candy', 'clouds', 'pole', 'newyear'];
+  const nights = Object.fromEntries(ids.map((id) => [id, { rating: 3, score: 5, crown: true, wishes: [0] }]));
+  await page.addInitScript((saved) => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', JSON.stringify(saved)), { nights, told: ['stars'], settings: { level: 'daring' } });
+  await open(page);
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    window.sleigh.skip(120);
+  });
+  await page.getByRole('button', { name: 'Home to your tree' }).click();
+  await expect(page.getByRole('dialog', { name: 'Ten crowns!' })).toBeVisible();
+  await page.getByRole('button', { name: /^Letters from/ }).click();
+  await expect(page.locator('[data-post]')).toContainText('Letters for this night');
+  expect(await page.evaluate(() => window.sleigh.flight.rules.hearts)).toBe(3);
 });
 
 test('two fly one sleigh: one steers, the other throws', async ({ page }) => {
