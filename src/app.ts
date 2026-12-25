@@ -97,6 +97,8 @@ export class Game {
   private level: Level = 'classic';
   /** How to fly until the player comes back to the title: an offer that was taken once does not change the player's own choice. */
   private visit: Partial<Pick<Settings, 'level' | 'pair' | 'single'>> = {};
+  /** A child has taken over. The game knows the grown-up, but this one has never steered. */
+  private newcomer = false;
   /** Seconds until a flight goes on after a pause. Until then everything stands still. */
   private hold = 0;
   /** Whether this flight is a part of the journey: it can earn stars, wishes and days in a row. */
@@ -282,7 +284,7 @@ export class Game {
     const opponent = this.counts && !challenge && this.level === 'classic' && night !== ENDLESS && known ? firstAbove(opponentsOver(night), night.id !== 'daily' ? this.saved.nights[night.id]!.classic : daily?.day === day ? daily.classic : 0) : null;
     this.rival = party
       ? party.leader && { name: party.players[party.leader.player]!.name, trace: party.leader.trace, team }
-      : challenge ? { ...challenge, name: challenge.name || 'your friend', metres: metresOf(challenge.course) ?? undefined } : opponent ? { name: opponent.name, trace: flightOf(night, opponent), team: opponent.team } : best && { name: 'your best', trace: best, team };
+      : challenge ? { ...challenge, name: challenge.name || 'your friend', metres: metresOf(challenge.course) ?? undefined } : opponent ? { name: opponent.name, trace: flightOf(night, opponent), team: opponent.team } : this.level === 'gentle' ? null : best && { name: 'your best', trace: best, team };
     if (!party && !isPresent) this.flown = night.id;
     this.fresh = [];
     this.stage.keepsakes = keepsakes(this.saved.nights);
@@ -293,8 +295,9 @@ export class Game {
     this.hud.hints.known = this.saved.known;
     this.hud.hints.isFirst = NIGHTS.includes(night) && !this.saved.nights[night.id]?.rating;
     // New players have enough to read on their first night.
+    const knowsHow = (this.saved.nights.hollow?.rating ?? 0) > 0 && !(this.newcomer && this.level === 'gentle');
     // Whoever cannot steer has no need to read what the children ask for.
-    this.hud.reset(this.lettersHere && !this.single && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0, this.racing);
+    this.hud.reset(this.lettersHere && !this.single && knowsHow ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], knowsHow, night === ENDLESS ? this.record : 0, this.racing);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
     if (isPresent && this.gift) this.hud.announce(this.gift.name ? `A present from ${escape(this.gift.name)}` : 'A present for you', escape(this.gift.words || 'Merry Christmas!'));
     if (opponent) this.hud.hints.introduceOpponent(opponent);
@@ -538,15 +541,16 @@ export class Game {
     if (action === 'dare') this.visit = { level: 'daring' };
     if (action === 'usual' && this.settings.level === 'daring') this.visit = { level: 'classic' };
     if (action === 'two') this.visit = { level: 'gentle', pair: true, single: false };
+    // The grown-up who hands over the phone finds everything as it was afterwards.
+    if (action === 'child') [this.visit, this.newcomer] = [{ level: 'gentle', pair: false, single: false }, true];
     // The present stays the same, only Santa helps with it.
     if (action === 'gentle' && this.gift) this.gift = { ...this.gift, gentle: true };
-    else if (action === 'gentle' || action === 'child') {
+    else if (action === 'gentle') {
       this.visit = {};
       Object.assign(this.saved.settings, { level: 'gentle', pair: false, single: false });
       save(this.saved);
     }
     if (action === 'retry' && this.duel) return this.race(this.duel.night, this.duel.racers);
-    if (action === 'child') return this.start(NIGHTS[0]);
     if (action === 'retry' || action === 'gentle') return this.start();
     if (action === 'accept') return this.start(nightOf(this.challenge!.course)!);
     if (action === 'unwrap') return this.start(giftNight(this.gift!.course)!);
@@ -580,7 +584,7 @@ export class Game {
     if (action === 'fly' || action === 'dare' || action === 'usual') this.start(id);
     else if (action === 'next') this.start(nightAfter(this.night));
     // New players go straight to the first night; the map would only be in the way.
-    else if ((action === 'play' || action === 'two') && !Object.keys(nights).length) this.start(NIGHTS[0]);
+    else if ((action === 'play' || action === 'two' || action === 'child') && !Object.keys(nights).length) this.start(NIGHTS[0]);
     else {
       if (this.receive(true)) return;
       if (!this.idle || PLACES[this.state].tree) this.flight = this.demo();
@@ -802,7 +806,7 @@ export class Game {
     hud.element.hidden = this.duel !== null || this.idle || state === 'camera' || state === 'result' || state === 'turn';
     document.body.dataset.state = state;
     if (state === 'title') {
-      this.visit = {};
+      [this.visit, this.newcomer] = [{}, false];
       menus.title(this.saved, dayOf(new Date()));
       const { damage } = this.inbox;
       if (damage) {
@@ -874,6 +878,7 @@ export class Game {
     const result = rate(flight);
     this.trace.close(flight);
     this.landed = flight;
+    if (flight.delivered > 2) this.newcomer = false;
     this.log();
     if (this.duel) {
       this.sides.finish();
