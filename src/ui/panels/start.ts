@@ -1,4 +1,5 @@
 import { dailyFlight, seasonOf, streakOn } from '../../game/daily';
+import { Party } from '../../game/party';
 import type { Level } from '../../game/rules';
 import type { Luggage } from '../../journey';
 import { totalCrowns, totalStars, totalWishes } from '../../progress';
@@ -18,6 +19,8 @@ const todays = ({ daily }: Saved, today: string): string => {
 
 export const title = (saved: Saved, today: string): string => {
   const { settings, nights } = saved;
+  // An evening that was left in the middle, also by closing the page.
+  const evening = Party.read(saved.party);
   return `
     <main class="title">
       <p class="eyebrow">${seasonOf(today)}</p>
@@ -27,7 +30,7 @@ export const title = (saved: Saved, today: string): string => {
       <div class="others">
         ${Object.keys(nights).length ? '' : `<button type="button" data-action="child">${icons.gentle} Fly with a small child</button>`}
         ${totalStars(nights) ? todays(saved, today) : ''}
-        <button type="button" data-action="gather">${icons.people} Play together</button>
+        <button type="button" data-action="gather">${icons.people} ${evening ? `Go on together: ${escape(evening.players[evening.turn]!.name)}'s turn` : 'Play together'}</button>
       </div>
       ${switches(settings)}
     </main>`;

@@ -3,6 +3,9 @@ import { icons } from '../icons';
 import { escape } from '../text';
 import { number } from './parts';
 
+/** One flight with the change of players. */
+const FLIGHT_MINUTES = 1.6;
+
 /** Who plays? `unfinished`: an evening that can go on. */
 export const gather = (players: readonly Player[], courses: number, unfinished: Party | null): string => {
   const rows = players.map(({ name, gentle }, i) => `
@@ -20,12 +23,14 @@ export const gather = (players: readonly Player[], courses: number, unfinished: 
       <button type="button" class="two" data-action="two">${icons.sleigh}<span>Two on one sleigh<small>One steers, the other throws. Five hearts, on the journey.</small></span></button>
       <h3>Or one after another</h3>
       <p>You take turns on the same course, each beside the ghost of the leader.</p>
-      ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
+      ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(players[unfinished.turn]?.name.trim() || unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
+      ${unfinished && players.length !== unfinished.players.length ? `<p class="small">That game goes on with its ${unfinished.players.length} players.</p>` : ''}
       <ul class="players">${rows.join('')}</ul>
       <p class="small">${icons.gentle} Gentle flight for children: five hearts, and Santa throws.</p>
       <div class="card-choices">
         <button type="button" data-arrange="add" ${players.length >= MOST_PLAYERS ? 'disabled' : ''}>Add a player</button>
         <button type="button" data-arrange="courses">Courses to fly: <b>${courses}</b></button>
+        <span class="small">About ${Math.ceil(players.length * courses * FLIGHT_MINUTES)} minutes</span>
       </div>
       <div class="buttons"><button type="button" ${unfinished ? '' : 'class="main-button" data-focus'} data-action="party">${unfinished ? 'Begin a new game' : `${icons.play} Begin`}</button></div>
     </section>`;
@@ -37,21 +42,24 @@ export const turn = (party: Party): string => {
   const name = (player: number): string => escape(players[player]!.name);
   const points = (value: number): string => number.format(value);
   const list = `<ol class="standings" aria-label="Standings">${standings
-    .map(({ player, place, points: sum }) => `<li class="${last?.player === player ? 'is-last' : ''}"><i>${party.hasFlown(player) ? `${place}.` : ''}</i><span>${name(player)}</span><b>${party.hasFlown(player) ? points(sum) : '–'}</b></li>`)
+    .map(({ player, place, points: sum }) => `<li class="${last?.player === player ? 'is-last' : ''}"><i>${party.hasFlown(player) && (party.isFair || !over) ? `${place}.` : ''}</i><span>${name(player)}</span><b>${party.hasFlown(player) ? points(sum) : '–'}</b></li>`)
     .join('')}</ol>`;
   if (over) {
     // The first in the middle, the second on the left.
     const podium = [1, 0, 2].flatMap((i) => standings[i] ?? []);
     const both = winners.map(name).join(' and ');
+    // The evening is still there until somebody leaves the podium.
+    const goOn = party.flown < players.length * nights.length;
     return `
       <section class="panel party" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <p class="eyebrow">Play together</p>
-        <h2 id="panel-title">${both} ${winners.length > 1 ? 'win' : 'wins'}!</h2>
-        <div class="podium" aria-hidden="true">${podium.map(({ player, place }) => `<div data-place="${place}">${place === 1 ? icons.star : ''}<span>${name(player)}</span><b>${place}</b></div>`).join('')}</div>
+        <h2 id="panel-title">${winners.length ? `${both} ${winners.length > 1 ? 'win' : 'wins'}!` : 'Nobody has won yet'}</h2>
+        ${winners.length ? '' : '<p>Not everybody has flown this course.</p>'}
+        ${winners.length ? `<div class="podium" aria-hidden="true">${podium.map(({ player, place }) => `<div data-place="${place}">${place === 1 ? icons.star : ''}<span>${name(player)}</span><b>${place}</b></div>`).join('')}</div>` : ''}
         ${list}
         ${party.cut ? '<p>The last course does not count, because not everybody has flown it.</p>' : ''}
         <div class="buttons">
-          <button type="button" class="main-button" data-action="party" data-focus>${icons.play} Once more</button>
+          ${goOn ? `<button type="button" class="main-button" data-action="continue" data-focus>${icons.play} Go on after all</button>` : `<button type="button" class="main-button" data-action="party" data-focus>${icons.play} Once more</button>`}
           <button type="button" data-action="end-party">Finish</button>
         </div>
       </section>`;
@@ -68,7 +76,7 @@ export const turn = (party: Party): string => {
       <p>${last ? `Now pass it on to <strong>${next}</strong>. ${fresh ? `The next course is ${party.night.name}.` : party.leader ? `${name(party.leader.player)} leads here with ${points(party.leader.trace.total)}.` : ''}` : 'Nobody has flown this course before.'}</p>
       <div class="buttons">
         <button type="button" class="main-button" data-action="ready" data-focus>${icons.play} ${next} is ready</button>
-        <button type="button" data-action="end-party">End the game</button>
+        ${last ? '<button type="button" data-action="end-party">End the game</button>' : '<button type="button" data-action="gather">Change the players</button>'}
       </div>
     </section>`;
 };

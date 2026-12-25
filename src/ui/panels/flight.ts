@@ -54,7 +54,7 @@ export const pause = (night: Night, settings: Settings, wishes: readonly WishSta
         <button type="button" class="main-button" data-action="resume" data-focus>${icons.play} Resume</button>
         ${player === undefined
           ? '<button type="button" data-action="retry">Start again</button><button type="button" data-action="map">Leave the flight</button>'
-          : '<button type="button" data-action="give-up">Land here</button><button type="button" data-action="end-party">End the game</button>'}
+          : '<button type="button" data-action="give-up">Land here</button><button type="button" data-action="leave-turn">Leave the flight</button>'}
         <button type="button" data-action="camera">${icons.camera} Take a picture</button>
       </div>
       ${switches(settings)}

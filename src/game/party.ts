@@ -31,10 +31,10 @@ export interface Standing {
   points: number;
 }
 
-/** Courses for one evening, from easy to hard. Nobody has flown them before, not even the owner of the game. */
 /** A course over a land for one evening. */
 const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, even = false): Night => ({ ...night, rhythm: even ? undefined : rhythmFor(seed, night.land), curtains: even ? undefined : night.curtains, id: 'party', seed, length: 1800 });
 
+/** Courses for one evening, from easy to hard. Nobody has flown them before, not even the owner of the game. */
 export const partyNights = (open: readonly Night[], count: number, seed: number): Night[] => {
   const random = Random.for(seed, 61);
   // The meeting with the giant belongs to the journey. Without a journey there are still three lands to visit.
@@ -53,7 +53,7 @@ export class Party {
   leader: { player: number; trace: Trace } | null = null;
 
   constructor(
-    readonly players: readonly Player[],
+    public players: readonly Player[],
     readonly nights: readonly Night[],
   ) {}
 
@@ -66,7 +66,12 @@ export class Party {
     return this.stopped || this.flown >= this.players.length * this.nights.length;
   }
 
-  /** Ends the evening now. Whoever has flown stands on the podium. */
+  /** Names and gentle flights may change during an evening, the number of players may not: they fly in turns. */
+  rename(players: readonly Player[]): void {
+    this.players = this.players.map((player, i) => players[i] ?? player);
+  }
+
+  /** Ends the evening now. */
   stop(): void {
     this.stopped = true;
   }
@@ -103,6 +108,11 @@ export class Party {
     return this.stopped && whole ? whole : this.flown;
   }
 
+  /** Everybody has flown one course at least. Before that nobody can have won. */
+  get isFair(): boolean {
+    return this.flown >= this.players.length;
+  }
+
   /** The last course was stopped before everybody had flown it, so it does not count. */
   get cut(): boolean {
     return this.counted < this.flown;
@@ -117,14 +127,13 @@ export class Party {
     const counted = this.points.slice(0, this.counted);
     const totals = this.players.map((_, player) => ({ player, points: counted.reduce((sum, points, i) => sum + (i % this.players.length === player ? points : 0), 0) }));
     return totals
-      .filter(({ player }) => !this.over || this.hasFlown(player))
       .map(({ player, points }) => ({ player, points, place: 1 + totals.filter((other) => other.points > points).length }))
       .sort((a, b) => a.place - b.place || a.player - b.player);
   }
 
   /** Everybody on the first place. */
   get winners(): number[] {
-    return this.standings.filter(({ place }) => place === 1).map(({ player }) => player);
+    return !this.isFair ? [] : this.standings.filter(({ place }) => place === 1).map(({ player }) => player);
   }
 
   toSaved(): SavedParty {
