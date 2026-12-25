@@ -394,3 +394,20 @@ test('a long name beside the score never moves the button for a pause', async ({
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   expect((await page.locator('.lead-by').boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height - 2);
 });
+
+test('a list that goes on below its edge says so', async ({ page }) => {
+  // Also a large window at a zoom of 200%.
+  await page.setViewportSize({ width: 640, height: 360 });
+  await open(page, SAVED);
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.getByRole('button', { name: /workshop/i }).click();
+  const list = page.locator('.sleighs');
+  await expect(list).toHaveClass(/has-more/);
+  // Three rows at least, and the next one half hidden.
+  expect(await list.evaluate((element) => element.clientHeight)).toBeGreaterThan(150);
+  await page.getByRole('button', { name: /Heart of the Forest/ }).scrollIntoViewIfNeeded();
+  await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(list).not.toHaveClass(/has-more/);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(list).not.toHaveClass(/has-more/);
+});

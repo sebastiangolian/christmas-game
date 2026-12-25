@@ -45,6 +45,9 @@ export class Menus {
     });
     // The head of the map gets a ground of its own as soon as cards go below it.
     this.element.addEventListener('scroll', () => this.markHead());
+    // A list inside a panel tells that it goes on. Its scrolling does not bubble.
+    this.element.addEventListener('scroll', () => this.markMore(), { capture: true });
+    window.addEventListener('resize', () => this.markMore());
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.pressed(), { capture: true });
   }
 
@@ -283,7 +286,13 @@ export class Menus {
     const first = name === 'result' ? null : this.focusFirst();
     // On a phone the next night may be further down the list.
     if (name === 'map') first?.scrollIntoView({ block: 'nearest' });
+    this.markMore();
     this.markHead();
+  }
+
+  private markMore(): void {
+    const list = this.element.querySelector('.sleighs');
+    list?.classList.toggle('has-more', list.scrollHeight - list.clientHeight - list.scrollTop > 8);
   }
 
   private markHead(): void {
