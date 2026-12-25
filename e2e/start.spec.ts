@@ -195,6 +195,15 @@ for (const quality of ['minimal', 'medium']) {
     });
     await page.waitForTimeout(300);
     expect(await programs()).toBe(withGhost);
+    // The magpie and her parachutes.
+    await page.evaluate(() => {
+      window.sleigh.auto = true;
+      window.sleigh.start('candy');
+    });
+    const withMagpie = await programs();
+    await page.evaluate(() => window.sleigh.skip(38));
+    await page.waitForTimeout(300);
+    expect(await programs()).toBe(withMagpie);
   });
 }
 

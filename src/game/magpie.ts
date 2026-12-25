@@ -1,0 +1,84 @@
+import { clamp, lerp, smoothstep } from '../core/math';
+import { Random } from '../core/random';
+import { CHUNK, HALF_WIDTH, MAX_Y, MIN_Y, type Course, type Star } from './course';
+
+/** A present that the magpie has dropped. It hangs on a little parachute. */
+export type Loot = Star;
+
+/** The magpie loves everything that shines. She takes presents from the sack and loses them on her way. */
+export interface Theft {
+  /** Where the sleigh is when she comes, and when she is gone. */
+  from: number;
+  to: number;
+  loot: readonly Loot[];
+}
+
+/** Metres she flies in front of the sleigh: over a second to see where the next present will be. */
+export const AHEAD = 32;
+const LOOT = 6;
+const APART = 44;
+/** The first one falls when everybody has seen her. */
+const LEAD = 95;
+/** An endless night meets her again after this many metres. */
+const AGAIN = 3600;
+
+/** How far from its middle a present is still caught. */
+export const CATCH_REACH = 2.7;
+
+/** Her first visit (0) or a later one. On a night that ends she comes only once, on some never. */
+export const theftFor = (course: Course, visit: number): Theft | null => {
+  const { magpieAt, length } = course.night;
+  if (magpieAt === undefined || (visit > 0 && Number.isFinite(length))) return null;
+  const from = magpieAt + visit * AGAIN;
+  const random = Random.for(course.seed, 607, visit);
+  const loot: Loot[] = [];
+  let side = random.sign();
+  for (let i = 0; i < LOOT; i++) {
+    const at = from + LEAD + i * APART;
+    const place = free(course, at, side, random);
+    if (!place) continue;
+    loot.push({ id: visit * 10 + i, ...place });
+    // From one side of the good line to the other, like the bird herself.
+    side = -side as 1 | -1;
+  }
+  return { from, to: from + LEAD + LOOT * APART, loot };
+};
+
+/** A place beside the good line where nothing dangerous is near. */
+const free = (course: Course, at: number, side: number, random: Random): Omit<Loot, 'id'> | null => {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const s = at + random.range(-8, 8);
+    const path = course.guide(s);
+    const x = clamp(path.x + side * (attempt % 2 ? -1 : 1) * random.range(2.6, 4), -HALF_WIDTH + 1, HALF_WIDTH - 1);
+    const y = clamp(path.y + random.range(-1.5, 2), MIN_Y + 1.5, MAX_Y - 1.5);
+    const index = Math.floor(s / CHUNK);
+    const near = [index - 1, index, index + 1].filter((n) => n >= 0).map((n) => course.chunk(n));
+    const danger = near.some(({ hazards }) => hazards.some((hazard) => Math.abs(hazard.s - s) < 13 && Math.abs(hazard.x - x) < 8));
+    const crowded = near.some(({ pickups, wreaths }) => [...pickups, ...wreaths].some((thing) => Math.abs(thing.s - s) < 9));
+    if (!danger && !crowded) return { x, y, s };
+  }
+  return null;
+};
+
+/** Where she flies while the sleigh is at `s`; null when she is not there. */
+export const magpieAt = ({ from, to, loot }: Theft, s: number): { x: number; y: number; s: number } | null => {
+  if (s < from || s > to || !loot.length) return null;
+  // She crosses the way from the side and leaves upwards.
+  const coming = smoothstep(from, from + 45, s);
+  const going = smoothstep(to - 45, to, s);
+  const place = s + AHEAD;
+  const next = loot.findIndex((item) => item.s >= place);
+  const after = loot[next < 0 ? loot.length - 1 : next]!;
+  const before = loot[Math.max(0, next < 0 ? loot.length - 1 : next - 1)]!;
+  const t = after === before ? 1 : smoothstep(before.s, after.s, place);
+  const first = loot[0]!;
+  const side = first.x < 0 ? 1 : -1;
+  return {
+    x: lerp(lerp(side * 34, lerp(before.x, after.x, t), coming), after.x + side * 12, going),
+    y: lerp(before.y, after.y, t) + 1.9 + (1 - coming) * 7 + going * 16 + Math.sin(place * 0.16) * 0.5,
+    s: place + (1 - coming) * 14 + going * 20,
+  };
+};
+
+/** She has already lost this one. */
+export const isDropped = (loot: Loot, s: number): boolean => loot.s < s + AHEAD;

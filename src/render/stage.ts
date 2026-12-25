@@ -14,6 +14,7 @@ import { shared } from './materials';
 import { SLEIGHS, type SleighLook } from '../game/sleighs';
 import { TEAMS, type Team } from '../game/teams';
 import { pointScale, Sparks } from './points';
+import { MagpieView } from './magpie';
 import { Post } from './post';
 import { Sky } from './sky';
 import { SleighView } from './sleighView';
@@ -80,6 +81,7 @@ export class Stage {
   private readonly friend = Giant.friend();
   private train: Train | null = null;
   private ghost: Ghost | null = null;
+  private magpie: MagpieView | null = null;
   private landKey = '';
   private landLook: LandLook | null = null;
   /** 0 the weather of the land, 1 a clear morning. */
@@ -178,6 +180,9 @@ export class Stage {
     this.train?.dispose();
     this.train = flight.express ? new Train(flight.night) : null;
     if (this.train) this.scene.add(this.train.group);
+    this.magpie?.dispose();
+    this.magpie = flight.theft ? new MagpieView() : null;
+    if (this.magpie) this.scene.add(this.magpie.group);
     this.ghost?.dispose();
     this.ghost = rival ? new Ghost(rival.trace, rival.team) : null;
     if (this.ghost) this.scene.add(this.ghost.group);
@@ -337,6 +342,12 @@ export class Stage {
     } else if (event.type === 'pickup') {
       const { x, y, s } = event.pickup;
       this.burst(x, y, s, [new THREE.Color('#ffffff'), new THREE.Color('#ff9ad0'), new THREE.Color('#8fe8ff')], 50, 8, 0.5, flight.speed);
+    } else if (event.type === 'caught') {
+      const { x, y, s } = event.loot;
+      this.sleigh.celebrate();
+      this.burst(x, y, s, partyColors(event.loot.id * 19 + 4), 55, 9, 0.6, flight.speed);
+    } else if (event.type === 'magpie-gone' && event.points) {
+      for (let i = 0; i < 4; i++) this.burst(flight.x + (i - 1.5) * 7, 18 + (i % 2) * 4, flight.s + 30, partyColors(i * 23 + 1), 70, 13, 0.9, flight.speed);
     } else if (event.type === 'wreath') {
       const { x, y, s } = event.wreath;
       for (let i = 0; i < 40; i++) {
@@ -397,6 +408,7 @@ export class Stage {
       time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying', flight.comet > 0,
     );
     this.ghost?.update(flight, time, dt);
+    this.magpie?.update(flight, time, dt);
     if (this.train?.update(flight.express!, flight.s, dt, this.sparks)) this.onWhistle();
     this.trailSnowballs(flight, dt);
     this.playFountains(dt);
@@ -418,6 +430,7 @@ export class Stage {
     this.giant?.dispose();
     this.train?.dispose();
     this.ghost?.dispose();
+    this.magpie?.dispose();
     this.post?.dispose();
     this.actors.dispose();
     this.sleigh.dispose();

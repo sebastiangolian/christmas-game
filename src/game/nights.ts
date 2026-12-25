@@ -31,6 +31,8 @@ export interface Night {
   houses: Partial<Record<HouseKind, number>>;
   /** The Snow Giant waits after this many metres. The night ends when his heart is warm. */
   giantAt?: number;
+  /** The magpie comes with stolen presents after this many metres, on an endless night again and again. */
+  magpieAt?: number;
   /** Headline after a night that ends a part of the story. */
   ending?: string;
   /** Share of golden chimneys, chance of a pick-up in 80 metres, and which ones. */
@@ -115,6 +117,7 @@ export const NIGHTS: readonly Night[] = [
     daring: 2.1,
     hazards: { tower: 3, balloon: 3, cloud: 2 },
     houses: { townhouse: 3, highrise: 3, gingerbread: 1 },
+    magpieAt: 1050,
     wind: 1,
   },
   {
@@ -148,6 +151,7 @@ export const NIGHTS: readonly Night[] = [
     daring: 2.1,
     hazards: { geyser: 4, lollipop: 4, cloud: 1 },
     houses: { gingerbread: 3, cupcake: 4 },
+    magpieAt: 900,
     wind: 1.5,
   },
   {
@@ -179,6 +183,7 @@ export const NIGHTS: readonly Night[] = [
     daring: 2.2,
     hazards: { jack: 4, plane: 3, pine: 2, snowman: 1 },
     houses: { elfhouse: 4, giftbox: 3 },
+    magpieAt: 1250,
     wind: 1,
   },
 ];
@@ -198,6 +203,7 @@ export const ENDLESS: Night = {
   // Every land brings its own; see `madeOf`.
   hazards: { cloud: 1 },
   houses: { cottage: 1 },
+  magpieAt: 1500,
   wind: 1,
 };
 

@@ -36,6 +36,8 @@ export class Hud {
   private score = 0;
   /** Has thrown a present into the train before. */
   private knowsExpress = false;
+  /** Has caught a stolen present before. */
+  private knowsMagpie = false;
   /** Seconds the hint about the train has been there on this flight. */
   private expressHint = 0;
 
@@ -190,6 +192,16 @@ export class Hud {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `Full steam! +${number.format(event.points)}`, 'perfect');
     } else if (event.type === 'wreath') {
       this.float({ x: window.innerWidth / 2, y: Math.max(window.innerHeight * 0.3, this.firstLine() + 36) }, `${event.streak > 1 ? `${event.streak} wreaths! ` : ''}+${event.points}`, 'good');
+    } else if (event.type === 'magpie') {
+      this.say('A magpie has stolen presents. Fly through them to get them back.');
+    } else if (event.type === 'caught') {
+      this.knowsMagpie = true;
+      const at = project(event.loot.x, event.loot.y + 3, event.loot.s);
+      this.float(at, `${event.count} saved +${number.format(event.points)}`, 'good');
+      this.say(`${event.count} presents saved.`);
+    } else if (event.type === 'magpie-gone') {
+      if (event.points) this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `All ${event.all} presents saved! +${number.format(event.points)}`, 'perfect');
+      this.say(`The magpie is gone. ${event.count} of ${event.all} presents saved.`);
     } else if (event.type === 'close') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
     } else if (event.type === 'wasted') {
@@ -213,6 +225,8 @@ export class Hud {
     if (giant && !giant.warm && giant.warmth < 2) {
       return giant.ready && flight.rules.autoThrow ? 'Fly in front of his heart' : 'He is only lonely. Throw presents at his heart!';
     }
+    const { theft } = flight;
+    if (theft && !this.knowsMagpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
     const { express } = flight;
     if (express && !this.knowsExpress && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
       this.expressHint += dt;
