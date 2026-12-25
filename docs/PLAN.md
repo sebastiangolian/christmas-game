@@ -24,6 +24,7 @@ lights up depends on how many presents you delivered.
 |---|---|
 | Flight | The sleigh flies forward by itself. The player steers left, right, up and down |
 | Present | Flies forward and falls. In a marked chimney: delivered. Dead centre: "Perfect" bonus |
+| The last present | Behind the last chimney the ring stands up in front of the tree. One golden present for the star that balloons carry to and fro: 100 points for every present delivered, about a tenth of the score. No star depends on it, the tree lights up anyway. The Snow Giant is an ending of his own |
 | Combo | Every 3 deliveries or close calls raise the multiplier, up to x5. A miss ends the row and costs one step, a hit costs all of it. Chimneys that go by while the sleigh is beside the express cost nothing |
 | Hearts | Three. A hit costs one, then the sleigh blinks and is safe for a moment |
 | Comet | Fast, safe, and presents throw themselves |
@@ -145,7 +146,7 @@ Each step was one pull request that left the game working.
 23. More ways to play: two on one sleigh at the same time, a calendar with the flights of all days
 24. A second playtest, with a small child and over three weeks: any finger steers, a tap flies there, today's flight on the title, sleighs for the calendar
 25. Two on one sleigh, an ending, and one clear thing to do after it
-26. A reason to leave the good line: a miss forgives, close calls and the express pay, trails of blue stars dare
+26. A reason to leave the good line: a miss forgives, close calls and the express pay, trails of blue stars dare, and the last present is for the star of the tree
 
 ## Done means
 

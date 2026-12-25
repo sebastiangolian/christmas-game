@@ -395,6 +395,8 @@ export class Course {
     for (const hazard of chunk.hazards) {
       const reach = half * DARE.apart;
       if (!DARING.has(hazard.kind) || hazard.s - reach < start || hazard.s + reach > end) continue;
+      // Behind the last chimney the star of the tree waits.
+      if (hazard.s + reach > this.openFrom - OUTRO) continue;
       // Where a present has to be thrown there is enough to do.
       if (this.targetsUpTo(end + 100).some(({ target }) => Math.abs(target!.s - throwLead(this.night, target!.s) - hazard.s) < reach - 1)) continue;
       const line = this.guide(hazard.s);

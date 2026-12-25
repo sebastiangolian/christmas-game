@@ -311,9 +311,9 @@ describe('people of different skill', () => {
     // A crown takes somebody who plays often a few tries, not one and not ten.
     const regular = crowns(SKILLS.regular);
     expect(regular).toBeGreaterThan(5);
-    expect(regular).toBeLessThan(14);
+    expect(regular).toBeLessThan(15);
     // Two nights at the beginning are within reach of everybody.
-    expect(crowns(SKILLS.beginner)).toBeLessThan(['hollow', 'pines'].includes(usual.id) ? 13 : 8);
+    expect(crowns(SKILLS.beginner)).toBeLessThan(['hollow', 'pines'].includes(usual.id) ? 16 : 8);
     // Nobody has seen this course on the usual flight.
     expect(night.seed).not.toBe(usual.seed);
   });

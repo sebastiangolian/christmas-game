@@ -855,7 +855,7 @@ export class Game {
         this.stage.react(event);
         this.sound.react(event);
         if (event.type === 'hit') this.buzz(true);
-        else if (event.type === 'delivered' || event.type === 'heart' || event.type === 'loaded' || event.type === 'caught') this.buzz(false);
+        else if (event.type === 'delivered' || event.type === 'heart' || event.type === 'loaded' || event.type === 'caught' || (event.type === 'crown' && event.hit)) this.buzz(false);
         this.hud.react(event, (x, y, s) => this.stage.project(x, y, s));
         if (event.type === 'arrived' || event.type === 'lost') {
           this.wait = ENDING[event.type];

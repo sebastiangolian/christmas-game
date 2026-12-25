@@ -211,6 +211,8 @@ export class Actors {
   onRocket: (x: number, y: number, s: number) => void = () => undefined;
   private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
   private readonly presents: Pool<THREE.Mesh>[];
+  /** For the star of the tree. */
+  private readonly lastPresent: Pool<THREE.Mesh>;
   private readonly snowballs: Pool<THREE.Group>;
   private readonly warnings: Pool<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>;
   private readonly wreaths: Pool<THREE.Mesh>;
@@ -248,6 +250,7 @@ export class Actors {
     for (const kind of ['cocoa', 'magnet', 'comet'] as const) {
       this.pickups.set(kind, new Pool(mesh(pickupShape(kind), this.material, false), this.group));
     }
+    this.lastPresent = new Pool(mesh(buildPresent('#ffcf3f', '#e2304a'), this.material), this.group);
     this.presents = PAPERS.map(([paper, ribbon]) => new Pool(mesh(buildPresent(paper, ribbon), this.material), this.group));
     const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow: 0.25 }, 14).build().geometry;
     // A dark outline, because white snow flies over white snow.
@@ -298,7 +301,7 @@ export class Actors {
   update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false, plain = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
-    const pools = [...this.hazards.values(), this.puddles, this.boxes, this.springs, this.bolts, this.wings, this.launchers, this.sights, this.trails, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
+    const pools = [...this.hazards.values(), this.puddles, this.boxes, this.springs, this.bolts, this.wings, this.launchers, this.sights, this.trails, ...this.pickups.values(), ...this.presents, this.lastPresent, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
     this.wish.set(LANDS[landAt(flight.night, flight.s).land].beam);
     this.bright = BRIGHT.has(landAt(flight.night, flight.s).land);
@@ -337,10 +340,10 @@ export class Actors {
     this.dares.count = dares;
     this.dares.instanceMatrix.needsUpdate = true;
     for (const present of flight.presents) {
-      const mesh = this.presents[present.id % this.presents.length]!.take();
+      const mesh = (present.crown === null ? this.presents[present.id % this.presents.length]! : this.lastPresent).take();
       mesh.position.set(present.x, present.y, -present.s);
       mesh.rotation.set(present.age * 5, present.age * 3 + present.id, present.age * 2);
-      mesh.scale.setScalar(1.15);
+      mesh.scale.setScalar(present.crown === null ? 1.15 : 2);
     }
     for (const ball of flight.snowballs) {
       const mesh = this.snowballs.take();
@@ -375,7 +378,9 @@ export class Actors {
     }
     if (plain) [this.beams, this.warnings].forEach((pool) => pool.begin());
     pools.forEach((pool) => pool.end());
-    this.placeAim(flight.aim, dt, showAim && !plain && flight.phase === 'flying');
+    // After the last present there is nothing left to aim at.
+    const isOver = flight.crown !== null && ['thrown', 'hit', 'missed'].includes(flight.crown.state);
+    this.placeAim(flight.aim, dt, showAim && !plain && !isOver && flight.phase === 'flying');
   }
 
   dispose(): void {
@@ -526,11 +531,11 @@ export class Actors {
   private placeAim(aim: Aim, dt: number, visible: boolean): void {
     this.ring.visible = visible;
     if (!visible) return;
-    this.lock += ((aim.target || aim.giant || aim.wagon !== null ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
+    this.lock += ((aim.target || aim.giant || aim.crown || aim.wagon !== null ? 1 : 0) - this.lock) * Math.min(1, dt * 18);
     this.ring.position.set(aim.x, aim.y + 0.35, -aim.s);
-    // In front of the giant the ring stands upright.
-    this.ring.rotation.x = aim.giant === null ? 0 : Math.PI / 2;
-    this.ring.scale.setScalar(1.05 - this.lock * 0.22 + (aim.perfect ? Math.sin(shared.time.value * 20) * 0.05 : 0));
+    // In front of the giant and of the star the ring stands upright.
+    this.ring.rotation.x = aim.giant === null && aim.crown === null ? 0 : Math.PI / 2;
+    this.ring.scale.setScalar((aim.crown === null ? 1 : 1.7) * (1.05 - this.lock * 0.22 + (aim.perfect ? Math.sin(shared.time.value * 20) * 0.05 : 0)));
     const { uniforms } = this.ring.material;
     uniforms.uLock!.value = this.lock;
     // On clouds and cream in the sun nobody sees white: there the ring is dark and its edge is white.

@@ -51,7 +51,7 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false, dares: false };
+  known: Known = { express: false, magpie: false, dares: false, crown: false };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
@@ -270,6 +270,14 @@ export class Hud {
       this.known.dares = true;
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.4 }, `Daring! +${number.format(event.points)}`, 'perfect');
       this.say(`Daring! Every present counts ${event.multiplier} times.`);
+    } else if (event.type === 'crown') {
+      // Under the numbers that count down to midnight.
+      const place = { x: window.innerWidth / 2, y: window.innerHeight * (this.countdown < 11 ? 0.56 : 0.4) };
+      if (event.hit) {
+        this.known.crown = true;
+        this.float(place, `The star shines! +${number.format(event.points)}`, 'perfect');
+        this.say('The last present has reached the star. It shines.');
+      } else this.float(place, 'Just past the star', 'bad');
     } else if (event.type === 'magpie') {
       this.say('A magpie has stolen presents. Fly through them to get them back.');
     } else if (event.type === 'caught') {
@@ -314,6 +322,7 @@ export class Hud {
     if (giant && !giant.warm && giant.warmth < 2) {
       return `He is only lonely. ${flight.rules.autoThrow ? 'Fly in front of' : 'Throw presents at'} his heart!`;
     }
+    if (flight.crown?.state === 'open' && !this.known.crown) return flight.rules.autoThrow ? 'The last present is for the star!' : `The last present is for the star! ${HINTS[device].throw}`;
     const { theft } = flight;
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
     if (!this.known.dares && this.knowsHow && flight.showsDares && this.dareHint < HINT_TIME) {

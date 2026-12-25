@@ -1,5 +1,6 @@
 import { clamp } from '../core/math';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from './course';
+import { CROWN } from './crown';
 import type { Target } from './course';
 import { crossing, type Controls, type Flight } from './flight';
 import { GIANT_FLIGHT } from './giant';
@@ -37,14 +38,20 @@ const line = (flight: Flight): { x: number; y: number } => {
 const giantX = ({ giant }: Flight): number | null => (giant && !giant.warm ? giant.x(GIANT_FLIGHT + 0.15) : null);
 
 /** Flies by itself: for the scene behind the menu and to check that every night can be finished. */
+/** In front of the star that waits for the last present. */
+const crownX = ({ crown, time }: Flight): number | null => (crown?.state === 'open' ? crown.x(time + CROWN.flight + 0.15) : null);
+
+/** Not at the edge of the ring: a moment later the star would be gone. */
+const hitsCrown = ({ aim, crown, time, x }: Flight): boolean => aim.crown === true && Math.abs(x - crown!.x(time + CROWN.flight)) < 1.2;
+
 export const autopilot = (flight: Flight): Controls => {
   const { x, y } = line(flight);
   const { target, perfect, s } = flight.aim;
   return {
     x: 0,
     y: 0,
-    goal: avoid(flight, { x: giantX(flight) ?? x, y }),
-    throwing: flight.aim.giant ?? (target !== null && (perfect || s >= target.s)),
+    goal: avoid(flight, { x: giantX(flight) ?? crownX(flight) ?? x, y }),
+    throwing: flight.aim.giant ?? (flight.aim.crown !== null ? hitsCrown(flight) : target !== null && (perfect || s >= target.s)),
   };
 };
 

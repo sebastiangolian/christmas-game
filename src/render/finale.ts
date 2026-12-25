@@ -4,6 +4,7 @@ import { Random } from '../core/random';
 import { Builder } from './builder';
 import { firework } from './fireworks';
 import { shared, solidMaterial, BEND_GLSL } from './materials';
+import { CROWN, TREE_AHEAD, type Crown } from '../game/crown';
 import { HANGING, type Keepsake } from '../game/keepsakes';
 import type { Land } from '../game/nights';
 import { midnightClock, santasHome } from './models/toys';
@@ -17,8 +18,6 @@ const RADIUS = 11.5;
 const LIGHTS = 900;
 const COLORS = ['#ff4b4b', '#ffd34d', '#58e07c', '#5aa8ff', '#ff7ae0', '#ffffff'];
 
-/** Metres between the end of the flight and the tree. */
-export const TREE_AHEAD = 62;
 /** Radius of the laps that the sleigh flies around the tree. */
 export const LAP = 23;
 /** Where the Snow Giant stands, seen from the tree: in view next to it, but his arms stay out of the laps. */
@@ -29,6 +28,11 @@ const HOOKS = [[-0.55, 0.2], [0.45, 0.27], [-0.05, 0.37], [-0.75, 0.42], [0.7, 0
 /** Size of a piece, so that it can be told apart from the far end of the square. */
 const ORNAMENT = 1.35;
 const GOLDEN = new THREE.Color('#ffe27a');
+
+/** Paint and place of the balloons above the star. */
+const BALLOONS = [['#e2304a', -1.9, 6.2, 0], ['#3f7fe8', 1.9, 6.4, 0.3], ['#ffd34d', 0, 7.6, -0.4]] as const;
+/** Seconds from the place in front of the tree to its top. */
+const CLIMB = 1.9;
 
 /** Radius of the outermost branches at a height, both as shares. */
 const girth = (t: number): number => RADIUS * (1 - t) ** 0.85;
@@ -56,10 +60,18 @@ export class Finale {
   private share = 0;
   private rating = 0;
   private rockets = 0;
+  /** Where the star was when it began to climb. */
+  private readonly starAt = new THREE.Vector3(0, CROWN.y, CROWN.before);
+  /** Seconds since the balloons have let go of the star. */
+  private freed = 0;
   private readonly tree = solidMaterial({ snow: 0, rim: 0.12, roughness: 0.95 });
   private readonly people = solidMaterial({ snow: 1 });
   private readonly pieces = solidMaterial({ snow: 0 });
   private readonly starMesh: THREE.Mesh;
+  /** They carry the star until the last present has reached it. */
+  private readonly balloons: THREE.Mesh;
+  /** 0 in front of the tree, 1 on its top. */
+  private climb = 0;
   private readonly starGlow = { value: 0.1 };
   private readonly starMaterial = solidMaterial({ snow: 0, glow: this.starGlow });
   private readonly bulbs: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -76,8 +88,15 @@ export class Finale {
     star(b, [0, 0, 0], 2.3, '#ffe27a', 2.6);
     this.starMesh = new THREE.Mesh(b.build().geometry, this.starMaterial);
     this.starMesh.position.y = HEIGHT + 1.7;
+    const party = new Builder();
+    BALLOONS.forEach(([paint, x, y, z]) => {
+      party.ball(1.5, { paint, at: [x, y, z], scale: [1, 1.15, 1], glow: 0.25 }, 14);
+      party.tube(0.05, 0.05, Math.hypot(x, y - 1.6), { paint: '#fff6ec', at: [x / 2, (y + 0.2) / 2, z / 2], turn: [0, 0, -Math.atan2(x, y - 1.6)] }, 4);
+    });
+    this.balloons = new THREE.Mesh(party.build().geometry, this.pieces);
+    this.balloons.frustumCulled = false;
     this.bulbs = this.makeBulbs();
-    this.group.add(tree, this.starMesh, this.bulbs);
+    this.group.add(tree, this.starMesh, this.balloons, this.bulbs);
     this.addCrowd();
     if (land === 'pole') {
       const home = new Builder();
@@ -166,18 +185,38 @@ export class Finale {
     };
   }
 
-  update(time: number, dt: number, sparks: Sparks): void {
+  /** The star on its balloons, or on the way to the top. */
+  private hangStar(dt: number, crown: Crown | null, flightTime: number): void {
+    const waits = crown !== null && crown.state !== 'hit' && !this.running;
+    // Also after a miss it gets to the top, just when the lights come on.
+    this.climb = waits ? 0 : crown === null || this.clock > 5 ? 1 : Math.min(1, this.climb + dt / CLIMB);
+    const up = smoothstep(0, 1, this.climb);
+    if (waits) this.starAt.set(crown.x(flightTime), CROWN.y, CROWN.before);
+    const { x, y, z } = this.starAt;
+    // Up first and then to the middle, around the branches.
+    const aside = 1 - smoothstep(0.55, 1, this.climb);
+    this.starMesh.position.set(x * aside, y + (HEIGHT + 1.7 - y) * up, z * aside);
+    this.balloons.visible = this.climb < 1 || (crown !== null && this.freed < 6);
+    this.freed = this.climb < 1 ? 0 : this.freed + dt;
+    this.balloons.position.copy(this.starMesh.position).y += this.freed * this.freed * 3 + this.freed * 4;
+  }
+
+  update(time: number, dt: number, sparks: Sparks, crown: Crown | null = null, flightTime = 0): void {
+    this.hangStar(dt, crown, flightTime);
     const lit = this.running ? clamp((this.clock - 1.1) / 3.4, 0, 1) * this.share : 0;
     if (this.running) this.clock += dt;
     this.bulbs.material.uniforms.uLit!.value = lit;
     this.glow.color.set('#ffb45e');
     this.glow.position.set(0, 12, 14 - this.s);
     this.glow.intensity = 25 + 30 * lit;
-    const top = this.running && this.rating === 3 && this.clock > 4.6;
-    this.starGlow.value = top ? 1 : 0.1;
+    const top = crown?.state === 'hit' || (this.running && this.rating === 3 && this.clock > 4.6);
+    // On its balloons it has to be seen from far away.
+    const waits = this.climb === 0;
+    this.starGlow.value = top ? 1 : waits ? 0.42 : 0.1;
     // Swings to and fro. In a full turn it would be a thin line half of the time.
     this.starMesh.rotation.y = Math.sin(time * 0.9) * 0.7;
-    this.starMesh.scale.setScalar(top ? 1.15 + Math.sin(time * 5) * 0.06 : 1);
+    this.starMesh.scale.setScalar(waits ? 1.3 : top ? 1.15 + Math.sin(time * 5) * 0.06 : 1);
+    this.balloons.scale.setScalar(1.3);
     for (const ornament of this.ornaments) {
       const { mesh, phase, fresh } = ornament;
       const age = fresh ? this.clock - HANGING : 1;

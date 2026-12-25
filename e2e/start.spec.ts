@@ -1279,3 +1279,30 @@ test('a long endless flight brings a name', async ({ page }) => {
   await page.getByRole('button', { name: 'Journey' }).click();
   await expect(page.getByRole('button', { name: /Endless Night/ })).toContainText('6 km make you a Star Wanderer.');
 });
+
+test('the last present lights the star, and without it the tree lights up too', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.waitForFunction(() => 'sleigh' in window);
+  const comeToTheStar = (throws: boolean) =>
+    page.evaluate((auto) => {
+      window.sleigh.auto = true;
+      window.sleigh.start('hollow');
+      for (let i = 0; i < 4000 && window.sleigh.flight.crown!.state === 'coming'; i++) window.sleigh.skip(0.05);
+      window.sleigh.auto = auto;
+    }, throws);
+  const result = () =>
+    page.evaluate(() => {
+      for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(0.2);
+      return window.sleigh.state;
+    });
+
+  await comeToTheStar(true);
+  await expect(page.locator('.hint')).toContainText('The last present is for the star!');
+  await expect(page.locator('.float', { hasText: 'The star shines! +2,500' })).toBeAttached({ timeout: 10_000 });
+  expect(await result()).toBe('result');
+
+  await comeToTheStar(false);
+  expect(await result()).toBe('result');
+  expect(await page.evaluate(() => window.sleigh.flight.crown!.state)).toBe('missed');
+  expect(await page.evaluate(() => window.sleigh.flight.phase)).toBe('arrived');
+});
