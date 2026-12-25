@@ -265,6 +265,11 @@ button:disabled { opacity: 0.35; cursor: default; }
 .challenge h2 { overflow-wrap: anywhere; }
 .challenge img { display: block; width: 100%; height: clamp(5rem, 22dvh, 12rem); object-fit: cover; object-position: 50% 30%; border-radius: 0.9rem; }
 .challenge .challenge-score { font-size: 1.3rem; margin-top: 0.8rem; }
+.arrival dl { display: grid; grid-template-columns: auto auto; gap: 0.5rem 1.4rem; justify-content: center; align-items: center; margin: 1rem 0; }
+.arrival dt { text-align: right; color: var(--dim); }
+.arrival dd { margin: 0; display: flex; gap: 1rem; font-variant-numeric: tabular-nums; }
+.arrival dd > span { display: flex; align-items: center; gap: 0.3rem; min-width: 3.4rem; }
+.arrival dd svg { width: 1.3rem; height: 1.3rem; color: var(--gold); }
 .challenge-score b { color: var(--gold); font-size: 2rem; font-variant-numeric: tabular-nums; }
 
 /* Letters with wishes */
@@ -439,6 +444,10 @@ img.swatch { filter: none; }
   /* The way back and the tabs stay in view. */
   .sleighs { margin: 0.5rem -0.4rem 0; padding: 0.4rem; gap: 0.4rem; max-height: calc(100dvh - 15.5rem); overflow-y: auto; }
   .sleigh { min-height: 2.6rem; padding: 0.3rem 0.7rem; }
+  .rule { display: none; }
+  .sleighs:has(+ .carry) { max-height: calc(100dvh - 16.6rem); }
+  .carry { margin-top: 0.5rem; }
+  .carry button { min-height: 2.6rem; }
   .swatch { width: 1.9rem; height: 1.9rem; }
   .menus[data-open='workshop'] { place-items: safe center end; }
   .menus[data-open='workshop'] .panel { width: min(27rem, 58%); }

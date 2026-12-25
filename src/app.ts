@@ -13,6 +13,7 @@ import { sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
 import { Input } from './input';
+import { isDamagedJourney, joined, readJourney, writeJourney, type Luggage } from './journey';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { rumble } from './pads';
@@ -26,7 +27,7 @@ import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action } from './ui/menus';
 import type { WishState } from './ui/panels/parts';
 
-type State = 'title' | 'challenge' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
+type State = 'title' | 'challenge' | 'arrival' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
@@ -64,7 +65,9 @@ export class Game {
   private rival: Rival | null = null;
   /** A friend has sent this flight. */
   private challenge: Challenge | null = null;
-  /** The part of the address it came from. */
+  /** The player's own journey, sent from another device. */
+  private luggage: Luggage | null = null;
+  /** The part of the address one of them came from. */
   private received = '';
   private level: Level = 'classic';
   /** Whether this flight is a part of the journey: it can earn stars, wishes and days in a row. */
@@ -146,7 +149,7 @@ export class Game {
     onSavedElsewhere((saved) => this.adopt(saved));
     window.addEventListener('hashchange', () => {
       // Said on the title, at once when nothing else is going on.
-      if (!this.receive() && isDamaged(location.hash) && this.idle && !this.party && this.state !== 'gather') this.enter('title');
+      if (!this.receive() && this.damage && this.idle && !this.party && this.state !== 'gather') this.enter('title');
     });
     this.flight = this.demo();
     if (!this.receive()) this.enter('title');
@@ -165,10 +168,18 @@ export class Game {
     if ((this.idle && this.state !== 'gather') || this.state === 'paused') this.enter(this.state);
   }
 
-  /** Opens the challenge in the address, if there is one. `leaving`: the flight or the evening is over because the player goes away. */
+  /** What to say about an address that nobody can read, if it is one. */
+  private get damage(): string | null {
+    if (isDamaged(location.hash)) return 'This challenge is damaged: a part of the link is missing. Ask your friend to send it again.';
+    if (isDamagedJourney(location.hash)) return 'This journey is damaged: a part of the link is missing. Copy the whole link once more.';
+    return null;
+  }
+
+  /** Opens the challenge or the journey in the address, if there is one. `leaving`: the flight or the evening is over because the player goes away. */
   private receive(leaving = false): boolean {
     const challenge = readChallenge(location.hash);
-    if (!challenge) return false;
+    const luggage = readJourney(location.hash);
+    if (!challenge && !luggage) return false;
     // The night that has just ended is saved by its result.
     if (this.state === 'ending') this.enter('result');
     // A link opened in the middle of a flight or of an evening together waits until the player leaves it.
@@ -177,16 +188,18 @@ export class Game {
       return false;
     }
     this.challenge = challenge;
+    this.luggage = luggage;
     this.received = location.hash;
     this.flight = this.demo();
-    this.enter('challenge');
+    this.enter(challenge ? 'challenge' : 'arrival');
     return true;
   }
 
-  /** The challenge is over. The address forgets it too, so the next visit begins with the title. */
-  private dropChallenge(): void {
-    if (!this.challenge) return;
+  /** The challenge or the journey is over. The address forgets it too, so the next visit begins with the title. */
+  private dropLink(): void {
+    if (!this.challenge && !this.luggage) return;
     this.challenge = null;
+    this.luggage = null;
     // Another link may be waiting there by now.
     if (location.hash === this.received) history.replaceState(history.state, '', location.pathname + location.search);
   }
@@ -300,7 +313,7 @@ export class Game {
 
   /** A menu is open and the autopilot flies behind it. */
   private get idle(): boolean {
-    return this.state === 'title' || this.state === 'challenge' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'gather' || (this.state === 'turn' && this.flight !== this.landed);
+    return this.state === 'title' || this.state === 'challenge' || this.state === 'arrival' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'gather' || (this.state === 'turn' && this.flight !== this.landed);
   }
 
   /** Escape: one step back from wherever the player is. */
@@ -308,7 +321,7 @@ export class Game {
     if (this.state === 'flying') this.pause();
     else if (this.state === 'camera') this.enter('paused');
     else if (this.state === 'paused') this.resume();
-    else if (this.state === 'map' || this.state === 'challenge' || this.state === 'gather') this.act('title');
+    else if (this.state === 'map' || this.state === 'challenge' || this.state === 'arrival' || this.state === 'gather') this.act('title');
     else if (this.state === 'postcard') this.act('result');
     else if (this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'result') this.act('map');
   }
@@ -328,6 +341,7 @@ export class Game {
     }
     this.sound.click();
     if (action === 'postcard' || action === 'greeting' || action === 'save' || action === 'share' || action === 'challenge' || action === 'result') return this.post(action);
+    if (action === 'carry') return void this.carry();
     if (action === 'picture') {
       const { settings } = this.saved;
       settings.picture = PICTURES[(PICTURES.indexOf(settings.picture) + 1) % PICTURES.length]!;
@@ -374,7 +388,8 @@ export class Game {
       save(this.saved);
       return this.enter('turn');
     }
-    this.dropChallenge();
+    if (action === 'unpack' && this.luggage) this.unpack(this.luggage);
+    this.dropLink();
     if (action === 'party' || action === 'continue') return this.gatherParty(action === 'continue');
     this.party = null;
     if (action === 'fly') this.start(id);
@@ -386,6 +401,13 @@ export class Game {
       if (!this.idle || this.state === 'tree') this.flight = this.demo();
       this.enter(action === 'end-party' ? 'title' : action === 'title' || action === 'gather' || action === 'workshop' || action === 'stable' || action === 'tree' ? action : 'map');
     }
+  }
+
+  /** Puts what the player has reached elsewhere to what is here. */
+  private unpack(luggage: Luggage): void {
+    Object.assign(this.saved, joined(this.saved, luggage));
+    save(this.saved);
+    this.dress();
   }
 
   /** The sleigh and the team that the player has chosen. */
@@ -465,13 +487,22 @@ export class Game {
   private async sendChallenge(): Promise<void> {
     const { flight, saved, trace } = this;
     const link = `${location.origin}${location.pathname}#${writeChallenge({ course: this.night.id === 'daily' ? this.day : this.night.id, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace })}`;
-    const text = `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name}. Can you beat that?`;
+    await this.send(link, `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name}. Can you beat that?`, 'Link to the challenge', 'Paste it into a message.');
+  }
+
+  /** The whole journey as a link, for the other device of the same player. */
+  private async carry(): Promise<void> {
+    await this.send(`${location.origin}${location.pathname}#${writeJourney(this.saved)}`, 'My journey in Starlight Sleigh', 'Link to your journey', 'Send it to yourself and open it on the other device.');
+  }
+
+  /** A phone gives a link to its apps; a computer copies it. */
+  private async send(link: string, text: string, name: string, use: string): Promise<void> {
     if (window.matchMedia('(pointer: coarse)').matches && 'share' in navigator) {
       await navigator.share({ title: 'Starlight Sleigh', text, url: link }).catch(() => undefined);
       return;
     }
     const copied = await Promise.resolve(navigator.clipboard?.writeText(link)).then(() => 'clipboard' in navigator, () => false);
-    this.menus.showLink(link, copied);
+    this.menus.showLink(link, copied, name, use);
   }
 
   private async hand(way: 'save' | 'share', file: File): Promise<void> {
@@ -570,14 +601,18 @@ export class Game {
     document.body.dataset.state = state;
     if (state === 'title') {
       menus.title(this.saved.settings);
-      if (isDamaged(location.hash)) {
-        menus.notice('This challenge is damaged: a part of the link is missing. Ask your friend to send it again.');
+      const { damage } = this;
+      if (damage) {
+        menus.notice(damage);
         history.replaceState(history.state, '', location.pathname + location.search);
       }
       this.sound.play(silentNight);
     } else if (state === 'challenge') {
       const { course, name, trace, level } = this.challenge!;
       menus.challenge(nightOf(course)!, { name, score: trace.total, level });
+      this.sound.play(silentNight);
+    } else if (state === 'arrival') {
+      menus.arrival(this.luggage!, this.saved, joined(this.saved, this.luggage!));
       this.sound.play(silentNight);
     } else if (state === 'map') {
       const here = suggested(this.saved.nights, this.saved.settings.level, this.flown);

@@ -47,12 +47,25 @@ export interface Saved {
 }
 
 /** The record of the daily flight, or nothing when a part of it makes no sense. */
-const readDaily = (data: unknown): DailyRecord | null => {
+export const readDaily = (data: unknown): DailyRecord | null => {
   const { day, score, rating, streak } = (data ?? {}) as Record<string, unknown>;
   const stars = ([0, 1, 2, 3] as const).find((value) => value === rating);
   const count = (value: unknown): value is number => typeof value === 'number' && value >= 0 && Number.isFinite(value);
   if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day) || !count(score) || !count(streak) || stars === undefined) return null;
   return { day, score, rating: stars, streak };
+};
+
+export const readAmount = (data: unknown): number => (typeof data === 'number' && data > 0 && Number.isFinite(data) ? Math.floor(data) : 0);
+
+export const readNights = (data: unknown): Progress => {
+  const nights: Progress = {};
+  for (const [id, night] of Object.entries((data ?? {}) as Record<string, Partial<Record<keyof NightRecord, unknown>> | null>)) {
+    const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
+    const wishes = Array.isArray(night?.wishes) ? [0, 1, 2].filter((n) => (night.wishes as unknown[]).includes(n)) : [];
+    const daring = readAmount(night?.daring);
+    nights[id] = { rating, score: readAmount(night?.score), ...(night?.wreaths === true ? { wreaths: true } : {}), ...(night?.crown === true ? { crown: true } : {}), ...(daring ? { daring } : {}), ...(wishes.length ? { wishes } : {}) };
+  }
+  return nights;
 };
 
 const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
@@ -72,7 +85,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       party?: unknown;
       traces?: Record<string, unknown> | null;
       signature?: unknown;
-      nights?: Record<string, Partial<Record<keyof NightRecord, unknown>> | null>;
+      nights?: unknown;
     } | null;
     for (const key of ['music', 'effects'] as const) {
       const value = data?.settings?.[key];
@@ -86,7 +99,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     if (picture) saved.settings.picture = picture;
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;
     if (typeof data?.team === 'string') saved.team = data.team;
-    if (typeof data?.distance === 'number' && data.distance > 0) saved.distance = Math.floor(data.distance);
+    saved.distance = readAmount(data?.distance);
     saved.daily = readDaily(data?.daily);
     saved.logbook = readLogbook(data?.logbook);
     for (const [id, trace] of Object.entries(data?.traces ?? {})) if (Trace.read(trace)) saved.traces[id] = trace as string;
@@ -97,12 +110,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     saved.courses = ([1, 2, 3] as const).find((count) => count === data?.courses) ?? 1;
     saved.party = Party.read(data?.party)?.toSaved() ?? null;
     if (typeof data?.signature === 'string') saved.signature = data.signature.slice(0, NAME_LENGTH);
-    for (const [id, night] of Object.entries(data?.nights ?? {})) {
-      const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
-      const score = typeof night?.score === 'number' && night.score > 0 ? Math.floor(night.score) : 0;
-      const wishes = Array.isArray(night?.wishes) ? [0, 1, 2].filter((n) => (night.wishes as unknown[]).includes(n)) : [];
-      saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}), ...(night?.crown === true ? { crown: true } : {}), ...(typeof night?.daring === 'number' && night.daring > 0 ? { daring: Math.floor(night.daring) } : {}), ...(wishes.length ? { wishes } : {}) };
-    }
+    saved.nights = readNights(data?.nights);
     separate(saved);
   } catch {
     // Damaged data: start fresh.

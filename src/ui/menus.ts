@@ -1,4 +1,5 @@
 import type { Level } from '../game/flight';
+import type { Luggage } from '../journey';
 import type { Night } from '../game/nights';
 import { FEWEST_PLAYERS, MOST_PLAYERS, type Party, type Player } from '../game/party';
 import type { Result } from '../game/rating';
@@ -15,7 +16,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'unpack' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -147,6 +148,11 @@ export class Menus {
     this.open('challenge', begin.challenge(night, rival));
   }
 
+  /** The player's own journey has come from another device. */
+  arrival(there: Luggage, here: Luggage, after: Luggage): void {
+    this.open('challenge', begin.arrival(there, here, after));
+  }
+
   /** Players and courses for an evening together. A name that is missing gets a number. */
   get evening(): { players: Player[]; courses: number } {
     const { players, courses } = this.gathering;
@@ -243,11 +249,11 @@ export class Menus {
     this.open('postcard', inFlight.postcard(canShare, from, rival));
   }
 
-  /** The link to a challenge, to copy by hand when the browser does not let the game do it. */
-  showLink(link: string, copied: boolean): void {
+  /** A link to copy by hand when the browser does not let the game do it. */
+  showLink(link: string, copied: boolean, name: string, use: string): void {
     const place = this.element.querySelector('.link');
     if (!place) return;
-    place.innerHTML = `${copied ? 'The link is copied. Paste it into a message.' : 'Copy this link into a message.'} <input type="text" readonly aria-label="Link to the challenge" value="${escape(link)}" />`;
+    place.innerHTML = `${copied ? 'The link is copied.' : 'Copy this link.'} ${use} <input type="text" readonly aria-label="${name}" value="${escape(link)}" />`;
     if (!copied) place.querySelector('input')!.select();
     place.scrollIntoView({ block: 'nearest' });
   }
