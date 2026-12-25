@@ -304,6 +304,11 @@ export class Course {
     this.addDare(chunk, start, end);
     // Nothing to collect or to avoid around the tree at the end.
     const { openFrom } = this;
+    // Behind the last chimney there is one question left: the star. Whoever steers for it is not led into a tree.
+    if (!night.giantAt && Number.isFinite(openFrom) && end > openFrom - 3 * CHUNK) {
+      const last = this.targetsUpTo(openFrom).at(-1)!.s;
+      chunk.hazards = chunk.hazards.filter(({ s }) => s <= last);
+    }
     if (end > openFrom - 60) {
       const before = (thing: { s: number }) => thing.s < openFrom - 60;
       // The giant's plain keeps its stars and pick-ups; they are the only help there.
