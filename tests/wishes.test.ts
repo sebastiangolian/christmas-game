@@ -85,6 +85,35 @@ describe('letters with wishes', () => {
     }
   });
 
+  it.each([['harbour', 'buoys'], ['candy', 'jellies']])('what stands low on the way in %s can be reached as often as a letter asks', (id, measure) => {
+    const night = NIGHTS.find((item) => item.id === id)!;
+    const wish = wishesOf(id).find((item) => item.measure === measure)!;
+    const flight = new Flight(night, night.seed);
+    fly(flight, (now) => {
+      const next = now.course.spots.find((spot) => !now.lit.has(spot.id) && !now.bounced.has(spot.id) && spot.s > now.s - 2 && spot.s < now.s + 18);
+      return next ? { ...autopilot(now), goal: { x: next.x, y: 10.5 } } : autopilot(now);
+    });
+    expect(isSure(wish, flight)).toBe(true);
+    // Whoever has let too many pass is told at once.
+    const high = new Flight(night, night.seed);
+    const passed = high.course.spots[high.course.spots.length - wish.goal]!;
+    const idle = (now: Flight) => ((now.safe = 1), { ...autopilot(now), goal: { x: autopilot(now).goal!.x, y: 17 } });
+    while (high.s < passed.s) fly(high, idle, 0.2);
+    expect(isLost(wish, high)).toBe(false);
+    while (high.s < passed.s + 12) fly(high, idle, 0.2);
+    expect(isLost(wish, high)).toBe(true);
+  });
+
+  it('for the elves can come true, and beginners reach the islands that drift', () => {
+    const [pole, clouds] = ['pole', 'clouds'].map((id) => NIGHTS.find((item) => item.id === id)!);
+    const generous = new Flight(pole!, pole!.seed);
+    fly(generous, (now) => ({ ...autopilot(now), throwing: autopilot(now).throwing || (now.aim.target !== null && now.isFeasting(now.aim.target)) }));
+    expect(granted('pole', generous)).toContain(wishesOf('pole').findIndex(({ measure }) => measure === 'feasts'));
+    const beginner = new Flight(clouds!, clouds!.seed);
+    fly(beginner, human(SKILLS.beginner, 1));
+    expect(granted('clouds', beginner)).toContain(wishesOf('clouds').findIndex(({ measure }) => measure === 'drifts'));
+  });
+
   it('are given up only when nothing ahead can change it', () => {
     for (const night of NIGHTS) for (const [skill, seed] of [[SKILLS.child, 1], [SKILLS.beginner, 2], [SKILLS.regular, 3], [SKILLS.regular, 4]] as const) {
       const flight = new Flight(night, night.seed);

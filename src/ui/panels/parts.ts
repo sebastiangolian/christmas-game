@@ -43,7 +43,7 @@ export const rating = (stars: number, label = `${stars} of 3 stars`): string => 
   </span>`;
 
 const WISH_ICONS: Record<Measure, IconName> = {
-  row: 'flame', perfects: 'bullseye', stars: 'star', golds: 'chimney', friends: 'snowman', trains: 'train', wreaths: 'wreath', close: 'near', thunder: 'near', rockets: 'near', strokes: 'clock', saved: 'magpie', whole: 'heart', unhurt: 'heart',
+  row: 'flame', perfects: 'bullseye', stars: 'star', golds: 'chimney', friends: 'snowman', buoys: 'buoy', jellies: 'jelly', drifts: 'island', feasts: 'gift', trains: 'train', wreaths: 'wreath', close: 'near', thunder: 'near', rockets: 'near', strokes: 'clock', saved: 'magpie', whole: 'heart', unhurt: 'heart',
 };
 
 /** The sign of what a wish asks for: in the letters, during the flight and in the pause. */

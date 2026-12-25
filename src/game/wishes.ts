@@ -1,3 +1,4 @@
+import { FEAST } from './course';
 import { WAGONS } from './express';
 import type { Flight } from './flight';
 import type { HazardKind } from './nights';
@@ -13,6 +14,14 @@ const MEASURES = {
   golds: (flight: Flight) => flight.golds,
   /** Snowmen who have got a present. */
   friends: (flight: Flight) => flight.friends.size,
+  /** Buoys with their lamp on. */
+  buoys: (flight: Flight) => flight.lit.size,
+  /** Giant jellies that have thrown the sleigh up. */
+  jellies: (flight: Flight) => flight.bounced.size,
+  /** Presents for islands that drift. */
+  drifts: (flight: Flight) => flight.adrift,
+  /** Houses that have caught three presents. */
+  feasts: (flight: Flight) => flight.feasts,
   trains: (flight: Flight) => flight.fullTrains,
   wreaths: (flight: Flight) => flight.bestWreaths,
   close: (flight: Flight) => flight.closeCalls,
@@ -51,7 +60,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
     { from: 'Hugo, 9', text: 'Give a present to 2 snowmen.', measure: 'friends', goal: 2 },
   ],
   harbour: [
-    { from: 'Nora, 8', text: 'Hit 15 chimneys right in the middle.', measure: 'perfects', goal: 15 },
+    { from: 'Nora, 8', text: 'Light 4 buoys, so the ships find home.', measure: 'buoys', goal: 4 },
     { from: 'Finn, 5', text: 'Fly through 5 wreaths in a row.', measure: 'wreaths', goal: 5 },
     { from: 'Ida, 7', text: 'Come through the fog without a hit.', measure: 'unhurt', goal: 1 },
   ],
@@ -73,12 +82,12 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
   candy: [
     { from: 'Pola, 6', text: 'Reach all 10 golden chimneys.', measure: 'golds', goal: 10 },
     { from: 'Max, 8', text: 'Fly through 6 wreaths in a row.', measure: 'wreaths', goal: 6 },
-    { from: 'Ella, 9', text: 'Hit 25 chimneys right in the middle.', measure: 'perfects', goal: 25 },
+    { from: 'Ella, 9', text: 'Jump on 3 giant jellies.', measure: 'jellies', goal: 3 },
   ],
   clouds: [
     { from: 'Kai, 7', text: 'Come home with every heart.', measure: 'whole', goal: 1 },
     { from: 'Sara, 8', text: 'Fly very close to 2 thunderclouds.', measure: 'thunder', goal: 2 },
-    { from: 'Igor, 6', text: 'Collect 220 stars.', measure: 'stars', goal: 220 },
+    { from: 'Igor, 6', text: 'Bring presents to 10 islands that drift.', measure: 'drifts', goal: 10 },
   ],
   newyear: [
     { from: 'Iga, 9', text: 'A present for each of the last 10 seconds.', measure: 'strokes', goal: 10 },
@@ -87,7 +96,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
   ],
   pole: [
     { from: 'Elf Pim', text: 'Fill the express twice. We work all year for this!', measure: 'trains', goal: 2 },
-    { from: 'Elf Juna', text: 'Fly through 8 wreaths in a row.', measure: 'wreaths', goal: 8 },
+    { from: 'Elf Juna', text: 'Three presents each for 5 houses. We are many!', measure: 'feasts', goal: 5 },
     { from: 'Mrs. Claus', text: 'Hit 30 chimneys right in the middle.', measure: 'perfects', goal: 30 },
   ],
 };
@@ -112,6 +121,10 @@ const LEFT: Record<Measure, (flight: Flight) => number> = {
   perfects: (flight) => chimneysLeft(flight).length,
   golds: (flight) => chimneysLeft(flight).filter(({ target }) => target!.gold).length,
   friends: (flight) => hazardsLeft(flight, 'snowman'),
+  buoys: (flight) => ahead(flight.course.spots.filter(({ id }) => !flight.lit.has(id)).map(({ s }) => s), flight.s - PASSED),
+  jellies: (flight) => ahead(flight.course.spots.filter(({ id }) => !flight.bounced.has(id)).map(({ s }) => s), flight.s - PASSED),
+  drifts: (flight) => chimneysLeft(flight).filter(({ target }) => target!.drift).length,
+  feasts: (flight) => flight.course.targetsUpTo(Infinity).filter(({ target }) => target!.feast && target!.s > flight.s - FEAST.reach).length,
   // With a magnet stars come from behind too.
   stars: (flight) => ahead(flight.course.content.stars, flight.s - 16),
   trains: (flight) => flight.express?.fillable(flight.s) ?? 0,
