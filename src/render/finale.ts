@@ -56,7 +56,7 @@ export class Finale {
   private readonly places: { x: number; z: number; turn: number; phase: number; mesh: number; slot: number }[] = [];
 
   /** `glow` belongs to the scene: a light that comes and goes would make every material compile again. */
-  constructor(private readonly glow: THREE.PointLight, private readonly land: Land = 'hollow') {
+  constructor(private readonly glow: THREE.PointLight, land: Land = 'hollow') {
     const tree = new THREE.Mesh(treeShape(), this.tree);
     tree.castShadow = tree.receiveShadow = true;
     const b = new Builder();
@@ -157,7 +157,7 @@ export class Finale {
     this.crowd.forEach((mesh) => (mesh.instanceMatrix.needsUpdate = true));
     // Fireworks: none, a few, or a sky full of them.
     if (this.running && this.rating > 0 && this.clock > 2.4) {
-      this.rockets += dt * [0, 0.7, 1.5, 3][this.rating]! * (this.land === 'newyear' ? 1.8 : 1);
+      this.rockets += dt * [0, 0.7, 1.5, 3][this.rating]!;
       for (; this.rockets > 1; this.rockets--) this.firework(sparks);
     }
   }

@@ -27,7 +27,8 @@ export class Hud {
   readonly element = document.createElement('div');
   private readonly shown = new Map<string, string>();
   private readonly floats: HTMLElement[] = [];
-  private readonly spoken: HTMLElement;
+  /** For screen readers. Beside the display, which is silent as soon as the flight is over. */
+  readonly spoken = document.createElement('div');
   private readonly words: string[] = [];
   private knowsHow = false;
   /** Seconds to midnight that were shown last. */
@@ -72,8 +73,7 @@ export class Hud {
       <div class="hint" data-slot="hint"></div>
       <button type="button" class="throw" data-throw aria-label="Throw a present">${icons.gift}</button>
       <div class="floats" aria-hidden="true"></div>
-      <div class="hurt" aria-hidden="true"></div>
-      <div class="sr" aria-live="polite" data-spoken></div>`;
+      <div class="hurt" aria-hidden="true"></div>`;
     this.element.querySelector('[data-pause]')!.addEventListener('click', onPause);
     const button = this.element.querySelector<HTMLElement>('[data-throw]')!;
     button.addEventListener('pointerdown', (event) => {
@@ -81,7 +81,9 @@ export class Hud {
       event.stopPropagation();
       onThrow();
     });
-    this.spoken = this.element.querySelector('[data-spoken]')!;
+    this.spoken.className = 'sr';
+    this.spoken.setAttribute('aria-live', 'polite');
+    this.spoken.dataset.spoken = '';
     this.post = this.element.querySelector('[data-post]')!;
   }
 
