@@ -18,9 +18,10 @@ import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
 import { Hud } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
+import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action, type WishState } from './ui/menus';
 
-type State = 'title' | 'challenge' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'ending' | 'result' | 'postcard';
+type State = 'title' | 'challenge' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
@@ -69,6 +70,7 @@ export class Game {
   private party: Party | null = null;
   /** Pieces for the tree that this flight has brought. */
   private fresh: Keepsake[] = [];
+  private readonly orbit: Orbit;
   private photo: HTMLCanvasElement | null = null;
   private greeting = 0;
   private card: HTMLCanvasElement | null = null;
@@ -89,6 +91,7 @@ export class Game {
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action, night) => this.act(action, night), (name) => this.sign(name));
     this.input = new Input(this.surface, () => this.flight, () => this.back());
+    this.orbit = new Orbit(this.surface);
     root.append(this.hud.element, this.hud.spoken, this.menus.element);
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.unlock(), { capture: true });
     this.sound.set(this.saved.settings.music, this.saved.settings.effects);
@@ -101,7 +104,9 @@ export class Game {
       // Left and right belong to a text, up and down to a list that scrolls.
       if (!arrow || (event.target instanceof HTMLInputElement && arrow[0]) || (event.target instanceof HTMLUListElement && arrow[1])) return;
       event.preventDefault();
-      moveFocus(this.menus.element, ...arrow);
+      // The camera follows the arrows; the buttons are reached with Tab.
+      if (this.state === 'camera') this.orbit.step(arrow[0] ? (arrow[0] < 0 ? 'left' : 'right') : arrow[1] < 0 ? 'up' : 'down');
+      else moveFocus(this.menus.element, ...arrow);
     });
     // The browser took the graphics card away, usually while the page was in the background.
     this.surface.addEventListener('webglcontextlost', () => this.pause());
@@ -150,7 +155,7 @@ export class Game {
     // The night that has just ended is saved by its result.
     if (this.state === 'ending') this.enter('result');
     // A link opened in the middle of a flight or of an evening together waits until the player leaves it.
-    if (this.party || this.state === 'flying' || this.state === 'paused') {
+    if (this.party || this.state === 'flying' || this.still) {
       this.pause();
       return false;
     }
@@ -236,6 +241,12 @@ export class Game {
     this.enter('flying');
   }
 
+  /** Where the camera is; for tests. */
+  get camera(): { x: number; y: number; z: number } {
+    const { x, y, z } = this.stage.camera.position;
+    return { x, y, z };
+  }
+
   /** Shader programs in use; for tests. A new one during a flight makes the picture stop for a moment. */
   get programs(): number {
     return this.stage.renderer.info.programs!.length;
@@ -246,6 +257,11 @@ export class Game {
     for (let t = 0; t < seconds; t += STEP) this.step(STEP);
   }
 
+  /** The flight stands still and can go on. */
+  private get still(): boolean {
+    return this.state === 'paused' || this.state === 'camera';
+  }
+
   /** A menu is open and the autopilot flies behind it. */
   private get idle(): boolean {
     return this.state === 'title' || this.state === 'challenge' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable' || this.state === 'tree' || this.state === 'gather' || (this.state === 'turn' && this.flight !== this.landed);
@@ -254,6 +270,7 @@ export class Game {
   /** Escape: one step back from wherever the player is. */
   private back(): void {
     if (this.state === 'flying') this.pause();
+    else if (this.state === 'camera') this.enter('paused');
     else if (this.state === 'paused') this.resume();
     else if (this.state === 'map' || this.state === 'challenge' || this.state === 'gather') this.act('title');
     else if (this.state === 'postcard') this.act('result');
@@ -291,6 +308,9 @@ export class Game {
       return;
     }
     // Everything up to here goes on with the same challenge or party.
+    if (action === 'camera' || action === 'paused') return this.enter(action);
+    if (action === 'look') return this.orbit.step(id as OrbitStep);
+    if (action === 'snap') return this.snap();
     if (action === 'resume') return this.resume();
     if (action === 'retry') return this.start();
     if (action === 'accept') return this.start(nightOf(this.challenge!.course)!);
@@ -350,8 +370,7 @@ export class Game {
       document.body.dataset.state = 'postcard';
       this.greeting = GREETINGS.indexOf(this.night.land === 'newyear' ? 'Happy New Year!' : 'Merry Christmas!');
       this.photo = this.stage.photo(PHOTO.width, PHOTO.height);
-      const probe = { files: [new File([''], 'card.jpg', { type: 'image/jpeg' })] };
-      this.menus.postcard(navigator.canShare?.(probe) ?? false, this.saved.signature, this.challenge && (this.challenge.name || 'your friend'));
+      this.menus.postcard(this.canShareFiles, this.saved.signature, this.challenge && (this.challenge.name || 'your friend'));
       this.showCard();
     } else if (action === 'challenge') {
       void this.sendChallenge();
@@ -361,6 +380,23 @@ export class Game {
     } else {
       this.card?.toBlob((blob) => blob && void this.hand(action, new File([blob], `starlight-sleigh-${this.night.id}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', 0.92);
     }
+  }
+
+  private get canShareFiles(): boolean {
+    return navigator.canShare?.({ files: [new File([''], 'card.jpg', { type: 'image/jpeg' })] }) ?? false;
+  }
+
+  /** A phone gives a picture to its apps; a computer keeps it as a file. */
+  private get sendsPictures(): boolean {
+    return this.canShareFiles && window.matchMedia('(pointer: coarse)').matches;
+  }
+
+  /** The scene as it is seen now, without buttons, large enough for a wallpaper. */
+  private snap(): void {
+    const { innerWidth, innerHeight } = window;
+    const scale = 2160 / Math.max(innerWidth, innerHeight);
+    const picture = this.stage.photo(Math.round(innerWidth * scale), Math.round(innerHeight * scale));
+    picture.toBlob((blob) => blob && void this.hand(this.sendsPictures ? 'share' : 'save', new File([blob], `starlight-sleigh-${this.night.id}-${Math.floor(this.flight.s)}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', 0.92);
   }
 
   /** The link to fly against this flight: to the apps of the phone, or into the clipboard. */
@@ -458,13 +494,15 @@ export class Game {
 
   private enter(state: State): void {
     this.state = state;
+    if (state === 'camera') this.orbit.start();
+    else this.orbit.stop();
     const { surface, hud, menus } = this;
     surface.dataset.active = String(state === 'flying');
     // Behind an open panel nothing can be focused.
     hud.element.inert = state !== 'flying';
     void this.keepAwake(state === 'flying');
-    this.sound.hush(state === 'paused');
-    hud.element.hidden = this.idle || state === 'result' || state === 'turn';
+    this.sound.hush(this.still);
+    hud.element.hidden = this.idle || state === 'camera' || state === 'result' || state === 'turn';
     document.body.dataset.state = state;
     if (state === 'title') {
       menus.title(this.saved.settings);
@@ -492,6 +530,7 @@ export class Game {
     } else if (state === 'turn') {
       menus.turn(this.party!);
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name);
+    else if (state === 'camera') menus.camera(this.sendsPictures);
     else if (state === 'result') this.finish();
     else menus.hide();
     this.frameSleigh();
@@ -637,7 +676,7 @@ export class Game {
       if (simpler) this.stage.setQuality(QUALITY[simpler]);
     }
     this.last = now;
-    if (this.state !== 'paused') {
+    if (!this.still) {
       this.time += dt;
       // The rules follow the display exactly. Fixed steps would sometimes give a frame two of them and
       // sometimes none, which shows as trembling, most of all on displays with 120 or 144 Hz.
@@ -645,7 +684,8 @@ export class Game {
       for (let i = 0; i < steps; i++) this.step(dt / steps);
     }
     const playing = this.state === 'flying' || this.state === 'paused';
-    this.stage.render(this.time, this.state === 'paused' ? 0 : dt, playing);
+    this.stage.view = this.orbit.follow(dt);
+    this.stage.render(this.time, this.still ? 0 : dt, playing);
     const flying = this.state === 'flying';
     if (flying) this.sound.play(SONGS[landAt(this.flight.night, this.flight.s).land]);
     this.sound.air(flying ? this.flight.speed : 0, flying ? this.flight.gust : 0, flying ? this.stage.storm : 0);

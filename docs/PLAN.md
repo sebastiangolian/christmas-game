@@ -73,6 +73,7 @@ chase for points in between the chimneys. No star depends on it.
 | Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is |
 | Workshop | Twelve sleighs for stars, one for wreaths, two for crowns |
 | Your tree | Every night with a star hangs a keepsake on the tree at the end of every flight, a crown puts it into a golden ring. The own tree stands in the workshop and gets its lights piece by piece |
+| Pictures | In a pause the camera goes around the sleigh. The picture is saved without buttons and marks |
 | Postcard | A picture of the lit tree with a greeting and a name, to save or share |
 
 ## Look

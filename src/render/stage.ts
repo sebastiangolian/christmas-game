@@ -23,6 +23,7 @@ import { SleighView } from './sleighView';
 import { MOST_SNOW, Snowfall } from './snowfall';
 import { Train } from './train';
 import { World } from './world';
+import type { View } from '../ui/orbit';
 
 const SKY_LIGHT = new THREE.Vector3(-0.55, 1, 0.5).normalize();
 const SHADOW_SIZE = 46;
@@ -66,6 +67,9 @@ export const QUALITY: Record<QualityName, Quality> = {
 
 /** Metres around the own tree that stay in the picture. */
 const TREE_ROOM = { width: 33, height: 47 };
+
+/** Parts of the valley behind the sleigh that a picture may show. */
+const VIEW_BEHIND = 3;
 
 /** Draws a flight. Knows nothing about menus or keys. */
 export class Stage {
@@ -111,6 +115,8 @@ export class Stage {
   still = false;
   /** The free part of the window that the tree fills when the player looks at the own one. */
   treeFrame: { x: number; y: number; width: number; height: number } | null = null;
+  /** Somebody takes a picture: the camera goes around the sleigh. */
+  view: View | null = null;
   private closeness = 0;
   /** Lights of the tree and of the giant. They are always in the scene, dark when not needed. */
   private readonly treeGlow = new THREE.PointLight('#ffb45e', 0, 90, 1.3);
@@ -408,8 +414,9 @@ export class Stage {
     const land = this.enterLand(flight);
     shared.wind.value = damp(shared.wind.value, flight.gust, 3, dt);
     shared.bend.value.x = Math.sin(flight.s * 0.0021) * 0.00042;
-    world.update(flight.s);
-    this.actors.update(flight, time, dt, showAim, this.portrait !== null);
+    world.update(flight.s, false, this.view ? VIEW_BEHIND : 1);
+    this.snowfall.around = this.view !== null;
+    this.actors.update(flight, time, dt, showAim, this.portrait !== null, this.view !== null);
     const { finale } = this;
     this.meetGiant(flight, land, time, dt);
     if (finale) {
@@ -510,8 +517,17 @@ export class Stage {
     } else if (this.camera.view?.enabled && !this.treeFrame) {
       this.camera.clearViewOffset();
     }
+    if (this.view) this.goAround(flight, this.view);
     this.camera.lookAt(this.look);
     this.camera.updateMatrixWorld();
+  }
+
+  private goAround(flight: Flight, { turn, lift, far }: View): void {
+    const target = this.look.set(flight.x, flight.y + 0.5, -flight.s - 1.5);
+    const flat = Math.cos(lift) * far;
+    // Not into the hills beside the valley and not under the snow.
+    this.camera.position.set(clamp(target.x + Math.sin(turn) * flat, -27, 27), Math.max(2.5, target.y + Math.sin(lift) * far), target.z + Math.cos(turn) * flat);
+    this.camera.up.set(0, 1, 0);
   }
 
   /** Moves the middle of the picture into the middle of a free part of the window. */

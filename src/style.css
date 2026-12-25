@@ -137,6 +137,11 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 }
 .menus > * { pointer-events: auto; }
 .menus[data-open='pause'], .menus[data-open='result'] { pointer-events: auto; }
+/* The picture stays free, and fingers and the mouse reach it. */
+.menus[data-open='camera'] { place-items: end center; }
+.viewfinder { display: grid; justify-items: center; gap: 0.5rem; }
+.viewfinder p { margin: 0; padding: 0.3rem 1rem; border-radius: 99px; background: var(--glass); font-size: 0.95rem; text-align: center; }
+.viewfinder div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .menus[data-open='pause'] { background: rgb(6 12 38 / 0.5); backdrop-filter: blur(5px); }
 /* The tree stays in view next to the result, or above it on a phone. */
 .menus[data-open='result'] { place-items: end center; }
@@ -387,6 +392,8 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .tally { gap: 0.25rem; font-size: 0.95rem; padding-top: 0.6rem; }
   .tally svg { width: 1.15rem; height: 1.15rem; }
   .swatch { width: 1.8rem; height: 1.8rem; }
+  .viewfinder div { gap: 0.3rem; }
+  .viewfinder .round { width: 2.25rem; }
 }
 
 /* A phone on its side */

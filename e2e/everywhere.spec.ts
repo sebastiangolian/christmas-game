@@ -41,6 +41,8 @@ test('no accessibility problems on any panel', async ({ page }) => {
   expect(await problems(page)).toEqual([]);
   await page.keyboard.press('Escape');
   expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Take a picture' }).click();
+  expect(await problems(page)).toEqual([]);
   await finish(page);
   expect(await problems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Send to a friend' }).click();

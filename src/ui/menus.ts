@@ -11,6 +11,7 @@ import { WISH_COUNT, wishesOf } from '../game/wishes';
 import { currentSleigh, currentTeam, ENDLESS_STARS, hasTeam, isOpen, isUnlocked, nextNight, totalStars, totalWishes } from '../progress';
 import type { Saved, Settings, Volume } from '../store';
 import { icons } from './icons';
+import type { OrbitStep } from './orbit';
 import { escape } from './text';
 
 const number = new Intl.NumberFormat('en-US');
@@ -20,7 +21,7 @@ const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -455,8 +456,23 @@ export class Menus {
           ${player === undefined
             ? '<button type="button" data-action="retry">Start again</button><button type="button" data-action="map">Leave the flight</button>'
             : '<button type="button" data-action="give-up">Land here</button><button type="button" data-action="end-party">End the game</button>'}
+          <button type="button" data-action="camera">${icons.camera} Take a picture</button>
         </div>
         ${switches(settings)}
+      </section>`);
+  }
+
+  /** Buttons for a look around the sleigh. The rest of the window belongs to the picture. */
+  camera(canShare: boolean): void {
+    const look = (step: OrbitStep, label: string, icon: string): string => `<button type="button" class="round" data-action="look" data-id="${step}" aria-label="${label}">${icon}</button>`;
+    this.open('camera', `
+      <section class="viewfinder" aria-label="Take a picture">
+        <p>Drag to look around. Scroll or pinch to come closer.</p>
+        <div>
+          <button type="button" class="round" data-action="paused" aria-label="Back to the pause">${icons.back}</button>
+          ${look('left', 'Turn left', icons.left)}${look('right', 'Turn right', icons.right)}${look('up', 'Higher', icons.plus.replace('M12 5v14M5 12h14', 'm6 14 6-6 6 6'))}${look('down', 'Lower', icons.plus.replace('M12 5v14M5 12h14', 'm6 10 6 6 6-6'))}${look('closer', 'Closer', icons.plus)}${look('further', 'Further away', icons.minus)}
+          <button type="button" class="main-button" data-action="snap" data-focus>${icons.camera} ${canShare ? 'Send' : 'Save'}</button>
+        </div>
       </section>`);
   }
 
