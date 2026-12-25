@@ -31,6 +31,8 @@ export interface Night {
   houses: Partial<Record<HouseKind, number>>;
   /** The Snow Giant waits after this many metres. The night ends when his heart is warm. */
   giantAt?: number;
+  /** For people who know the way: arches close behind one another, a snowman at the beginning, no cocoa before the giant. */
+  harsh?: boolean;
   /** The magpie comes with stolen presents after this many metres, on an endless night again and again. */
   magpieAt?: number;
   /** Headline after a night that ends a part of the story. */
@@ -251,7 +253,7 @@ export const endlessNight = (seed: number): Night => {
 export const daringNight = (night: Night): Night => {
   const scale = ([start, end]: Ramp, by: number): Ramp => [start * by, end * by];
   const { daring, seed, gap } = { ...night, ...night.daringly };
-  return { ...night, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), daring: daring + DARING.closer, wind: night.wind * 1.3 };
+  return { ...night, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
 };
 
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
