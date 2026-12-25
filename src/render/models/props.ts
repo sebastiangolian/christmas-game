@@ -277,6 +277,85 @@ const MAKERS: Record<PropKind, { variants: number; make: Make }> = {
       b.halo([0, 2.4, -0.6], '#ffb84a', 5);
     },
   },
+  /** The church of the village: a tall spire, coloured windows and a star on top. */
+  church: {
+    variants: 2,
+    make: (b, r) => {
+      const [wall, roof] = r.pick([['#efe2cf', '#4a5f8c'], ['#e9d3c4', '#7c3f46']] as const);
+      const stone = ['#8f8496', wall] as const;
+      // The nave behind the tower; both stand on stone that goes on under the snow.
+      b.box(6.4, 8, 10, { paint: stone, at: [0, 1, -4.4], snow: 0, glow: 0.13 });
+      const gable = new THREE.Shape();
+      gable.moveTo(-3.2, 0).lineTo(0, 4).lineTo(3.2, 0).lineTo(-3.2, 0);
+      b.add(new THREE.ExtrudeGeometry(gable, { depth: 10, bevelEnabled: false }).translate(0, 5, -9.4), { paint: wall, snow: 0, glow: 0.13 });
+      for (const side of [-1, 1]) b.box(5.4, 0.4, 10.6, { paint: SNOW, at: [side * 1.86, 7.05, -4.4], turn: [0, 0, -side * 0.896] });
+      b.box(4.2, 16, 4.2, { paint: stone, at: [0, 5, 2], snow: 0, glow: 0.16 });
+      b.box(4.7, 0.4, 4.7, { paint: SNOW, at: [0, 13, 2] });
+      b.add(new THREE.ConeGeometry(3.1, 9, 4, 1).rotateY(Math.PI / 4).toNonIndexed(), { paint: roof, at: [0, 17.6, 2], snow: 0.6, glow: 0.1 });
+      star(b, [0, 23, 2], 0.8);
+      const GLASS = ['#ff6a5a', '#ffd34d', '#6ad0ff', '#7ce08a', '#d58bff'];
+      for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+        const z = -7.6 + i * 3;
+        for (let part = 0; part < 3; part++) b.box(0.1, 0.8, 1, { paint: GLASS[(i * 2 + part + (side > 0 ? 1 : 0)) % 5]!, at: [side * 3.23, 1.7 + part * 0.84, z], glow: 1.2 });
+        b.add(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), { paint: '#ffd98a', at: [side * 3.23, 3.8, z], glow: 1.2 });
+      }
+      // The rose window, the door and the bell.
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        b.ball(0.34, { paint: GLASS[i % 5]!, at: [Math.cos(angle) * 0.82, 6.6 + Math.sin(angle) * 0.82, 4.1], scale: [1, 1, 0.3], glow: 1.3 }, 7);
+      }
+      b.ball(0.45, { paint: '#fff0b8', at: [0, 6.6, 4.1], scale: [1, 1, 0.3], glow: 1.5 }, 8);
+      b.box(1.7, 2.8, 0.2, { paint: ['#4a2f24', '#7a4a34'], at: [0, 1.4, 4.12], snow: 0 });
+      b.lights([[-1.1, 0.2, 4.3], [-1.1, 2.9, 4.3], [0, 3.6, 4.3], [1.1, 2.9, 4.3], [1.1, 0.2, 4.3]], 15, FAIRY, 0.1);
+      for (const [x, z] of [[0, 4.12], [2.12, 2], [-2.12, 2]] as const) b.box(x ? 0.1 : 1.3, 2, x ? 1.3 : 0.1, { paint: '#ffc561', at: [x, 10.8, z], glow: 1.1 });
+      b.halo([0, 1.6, 4.6], '#ffb84a', 9);
+      b.halo([0, 23, 2], '#ffe27a', 9);
+    },
+  },
+  /** Deer at the edge of the wood. They look up when the sleigh comes by. */
+  deer: {
+    variants: 3,
+    make: (b, r) => {
+      const count = r.int(2, 3);
+      for (let i = 0; i < count; i++) {
+        const small = i === count - 1 ? 0.68 : 1;
+        const [ox, oz, turn] = [(i - (count - 1) / 2) * 2.4, r.range(-1, 1), r.range(-0.9, 0.9)];
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+        /** Every part turns around the middle of its own deer. */
+        const at = (x: number, y: number, z: number): [number, number, number] => [ox + (x * cos + z * sin) * small, y * small, oz + (z * cos - x * sin) * small];
+        const coat: [string, string] = ['#8a5a38', '#b98455'];
+        b.ball(0.5, { paint: coat, at: at(0, 1.45, 0), turn: [0, turn, 0], scale: [0.8 * small, 0.85 * small, 1.55 * small], snow: 0.3 }, 9);
+        b.tube(0.17 * small, 0.27 * small, 1.05 * small, { paint: coat, at: at(0, 2.05, 0.78), turn: [0.5, turn, 0], snow: 0 }, 7);
+        b.ball(0.24, { paint: coat, at: at(0, 2.6, 1.12), turn: [0, turn, 0], scale: [0.85 * small, 0.85 * small, 1.4 * small], snow: 0 }, 8);
+        b.ball(0.09 * small, { paint: '#2a1c18', at: at(0, 2.54, 1.46), snow: 0 }, 5);
+        b.ball(0.17 * small, { paint: '#fff6ec', at: at(0, 1.6, -0.8), snow: 0 }, 6);
+        for (const [x, z] of [[-0.24, 0.52], [0.24, 0.52], [-0.24, -0.5], [0.24, -0.5]] as const) b.tube(0.08 * small, 0.06 * small, 1.5 * small, { paint: ['#4a2f24', '#8a5a38'], at: at(x, 0.65, z), snow: 0 }, 5);
+        for (const side of [-1, 1]) {
+          b.ball(0.13, { paint: coat, at: at(side * 0.27, 2.75, 0.98), turn: [0, turn, side * 0.5], scale: [1.3 * small, 0.6 * small, 0.5 * small], snow: 0 }, 5);
+          b.ball(0.045 * small, { paint: '#1a1214', at: at(side * 0.18, 2.66, 1.26), snow: 0 }, 5);
+          if (small === 1) for (const [x, y, lean, tall] of [[0.24, 3.1, 0.45, 0.8], [0.5, 3.4, 0.1, 0.55], [0.26, 3.42, -0.15, 0.45]] as const) b.tube(0.025, 0.045, tall, { paint: '#e0c9a0', at: at(side * x, y, 0.95), turn: [0, turn, -side * lean], snow: 0 }, 4);
+        }
+      }
+    },
+  },
+  /** A fire in the wood, with people who warm their hands. */
+  bonfire: {
+    variants: 2,
+    make: (b, r) => {
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        b.tube(0.13, 0.16, 1.7, { paint: WOOD, at: [Math.cos(angle) * 0.42, 0.6, Math.sin(angle) * 0.42], turn: [Math.sin(angle) * -0.6, 0, Math.cos(angle) * 0.6], snow: 0 }, 6);
+        b.ball(0.24, { paint: '#66749c', at: [Math.cos(angle + 0.5) * 1.15, 0.12, Math.sin(angle + 0.5) * 1.15] }, 5);
+      }
+      for (const [color, wide, tall, x] of [['#ff5a1f', 0.62, 2.1, 0], ['#ff9a2e', 0.44, 1.7, 0.16], ['#ffe27a', 0.26, 1.2, -0.1]] as const) b.add(new THREE.ConeGeometry(wide, tall, 7), { paint: color, at: [x, tall / 2 + 0.25, x * 0.6], glow: 2.2, sway: 0.14, snow: 0 });
+      const count = 5;
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + 0.3;
+        villager(b, r.int(0, 4), [Math.sin(angle) * 2.5, 0, Math.cos(angle) * 2.5], angle + Math.PI, i === 2 ? 0.68 : r.range(0.9, 1.05), false);
+      }
+      b.halo([0, 1.2, 0], '#ff9a3a', 9);
+    },
+  },
   /** A tall ship that waits in the ice for the spring, with lights up to the tops of its masts. */
   ship: {
     variants: 3,
