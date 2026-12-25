@@ -9,6 +9,8 @@ export interface Rules {
   steered?: boolean;
   /** A hit right in the middle earns nothing extra: against others, Santa's sure hand would beat every person. */
   noBonus?: boolean;
+  /** The highest multiplier, when it is not the usual one. */
+  most?: number;
   /** For a small child: no stars that lead close to something dangerous, no curtains to fly over or under, and nothing in the middle of the way. */
   calm?: boolean;
   /** Race the dawn: no hearts, and the night ends when its seconds are over. */

@@ -1864,16 +1864,16 @@ test('two sleighs side by side: each hand has its own keys, and the first one ge
   expect(saved.logbook.presents).toBeGreaterThan(30);
   expect(saved.players.length).toBe(3);
   const land = await page.evaluate(() => window.sleigh.night.land);
-  await expect(page.getByRole('button', { name: 'Once more' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Once more' }).click();
+  await expect(page.getByRole('button', { name: 'Next race' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Next race' }).click();
   await expect(display).toBeVisible();
   expect(await page.evaluate(() => window.sleigh.night.land)).not.toBe(land);
   await page.evaluate(() => {
     for (let i = 0; i < 400 && window.sleigh.state !== 'duel'; i++) window.sleigh.skip(0.5);
   });
   await expect(page.getByText(/Races won: Zosia \d, <b>Ben<\/b> \d/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Once more' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Once more' }).click();
+  await expect(page.getByRole('button', { name: /Next race|A new match/ })).toBeEnabled();
+  await page.getByRole('button', { name: /Next race|A new match/ }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Leave the flight' }).click();
   await expect(display).toBeHidden();
@@ -2138,4 +2138,46 @@ test('no choice hides behind the buttons at the edge', async ({ page }) => {
     window.sleigh.skip(10);
   });
   await expect(page.getByRole('list', { name: 'Letters' }).getByRole('listitem')).toHaveCount(1);
+});
+
+test('a race says what to do, helps the one behind, and two wins make a match', async ({ page }) => {
+  await page.addInitScript((saved) => localStorage.setItem('starlight-sleigh', saved), SIDE_BY_SIDE);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
+  const [left, right] = [page.locator('[data-slot="hint0"]'), page.locator('[data-slot="hint1"]')];
+  await expect(left).toContainText('steer');
+  // Nobody has delivered anything on the first hundred and fifty metres.
+  await page.evaluate(() => window.sleigh.skip(6.5));
+  await expect(left).toContainText('Bring the ring over a glowing chimney');
+  await expect(right).toContainText('Enter throws');
+  // Behind, and a golden chimney is near.
+  await page.evaluate(() => {
+    const { duel } = window.sleigh;
+    duel!.flights[0].delivered = duel!.flights[1].delivered = 1;
+    duel!.flights[1].score = 5000;
+    const { course } = duel!.flights[1];
+    const gold = course.targetsUpTo(3000).find(({ target }) => target!.gold && target!.s > duel!.flights[1].s + 60)!.target!;
+    for (let i = 0; i < 2000 && gold.s - duel!.flights[1].s > 100; i++) window.sleigh.skip(1 / 30);
+  });
+  await expect(left).toHaveText('Gold counts double for you!');
+  await expect(right).toBeEmpty();
+  // The first one wins twice.
+  const win = () => page.evaluate(() => {
+    for (let i = 0; i < 400 && window.sleigh.state !== 'duel'; i++) {
+      window.sleigh.duel!.flights[0].score = 90_000;
+      window.sleigh.skip(0.5);
+    }
+  });
+  await win();
+  await expect(page.getByRole('dialog', { name: 'Zosia wins!' })).toContainText('Races won: Zosia 1, Ben 0. Two wins make a match.');
+  await expect(page.getByRole('button', { name: 'Next race' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Next race' }).click();
+  await win();
+  await expect(page.getByRole('dialog', { name: 'Zosia wins the match!' })).toContainText('Races won: Zosia 2, Ben 0');
+  await expect(page.locator('.podium')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'A new match' })).toBeEnabled();
+  await page.getByRole('button', { name: 'A new match' }).click();
+  await win();
+  await expect(page.getByRole('dialog')).toContainText('Races won: Zosia 1, Ben 0.');
 });

@@ -1,5 +1,5 @@
 import { FEWEST_PLAYERS, MOST_PLAYERS, PLAYER_NAME, type Party, type Player } from '../../game/party';
-import type { Duel } from '../../game/duel';
+import { MATCH, type Duel } from '../../game/duel';
 import { icons } from '../icons';
 import { escape } from '../text';
 import { number } from './parts';
@@ -42,19 +42,25 @@ export const gather = (players: readonly (Player & { seat?: number })[], courses
     </section>`;
 };
 
-/** A race of two is over. `wins`: of all races of these two. */
-export const duel = ({ racers, flights, winner, middles, night }: Duel, wins: readonly [number, number]): string => {
+/** The first in the middle, the second on the left. */
+const podium = (places: readonly { name: string; place: number }[]): string =>
+  `<div class="podium" aria-hidden="true">${[places[1], places[0], places[2]].map((one) => (one ? `<div data-place="${one.place}">${one.place === 1 ? icons.star : ''}<span>${one.name}</span><b>${one.place}</b></div>` : '')).join('')}</div>`;
+
+/** A race of two is over. `wins`: of the races of this match. */
+export const duel = ({ racers, flights, winner, middles, night }: Duel, wins: readonly [number, number], colors: readonly [string, string]): string => {
   const name = (player: 0 | 1): string => escape(racers[player].name);
   const firsts = (player: 0 | 1): number => [...middles.values()].filter((who) => who === player).length;
   const order = (winner === 0 || winner === null ? [0, 1] : [1, 0]) as (0 | 1)[];
+  const isOver = winner !== null && wins[winner] >= MATCH;
   return `
     <section class="panel party" role="dialog" aria-modal="true" aria-labelledby="panel-title">
       <p class="eyebrow">Side by side, ${night.name}</p>
-      <h2 id="panel-title">${winner === null ? 'A draw!' : `${name(winner)} wins!`}</h2>
-      <ol class="standings" aria-label="Standings">${order.map((player, i) => `<li><i>${winner === null ? '' : `${i + 1}.`}</i><span>${name(player)}<small>${flights[player].delivered} presents, ${firsts(player)} golden</small></span><b>${number.format(flights[player].score)}</b></li>`).join('')}</ol>
-      ${wins[0] + wins[1] > 1 ? `<p class="wins">Races won: ${name(0)} <strong>${wins[0]}</strong>, ${name(1)} <strong>${wins[1]}</strong></p>` : ''}
+      <h2 id="panel-title">${winner === null ? 'A draw!' : `${name(winner)} wins${isOver ? ' the match' : ''}!`}</h2>
+      ${isOver ? podium(order.map((player, i) => ({ name: name(player), place: i + 1 }))) : ''}
+      <ol class="standings" aria-label="Standings">${order.map((player, i) => `<li><i>${winner === null ? '' : `${i + 1}.`}</i><span><u class="own" style="--own: ${colors[player]}"></u>${name(player)}<small>${flights[player].delivered} presents, ${firsts(player)} golden</small></span><b>${number.format(flights[player].score)}</b></li>`).join('')}</ol>
+      <p class="wins">Races won: ${name(0)} <strong>${wins[0]}</strong>, ${name(1)} <strong>${wins[1]}</strong>${isOver ? '' : '. Two wins make a match.'}</p>
       <div class="buttons">
-        <button type="button" class="main-button" data-action="duel" data-focus>${icons.play} Once more</button>
+        <button type="button" class="main-button" data-action="duel" data-focus>${icons.play} ${isOver ? 'A new match' : 'Next race'}</button>
         <button type="button" data-action="gather">Change the players</button>
         <button type="button" data-action="title">Finish</button>
       </div>
@@ -70,8 +76,6 @@ export const turn = (party: Party): string => {
     .map(({ player, place, points: sum }) => `<li class="${last?.player === player ? 'is-last' : ''}"><i>${party.hasFlown(player) && (party.isFair || !over) ? `${place}.` : ''}</i><span>${name(player)}</span><b>${party.hasFlown(player) ? points(sum) : '–'}</b></li>`)
     .join('')}</ol>`;
   if (over) {
-    // The first in the middle, the second on the left.
-    const podium = [1, 0, 2].flatMap((i) => standings[i] ?? []);
     const both = winners.map(name).join(' and ');
     // The evening is still there until somebody leaves the podium.
     const goOn = party.flown < players.length * nights.length;
@@ -80,7 +84,7 @@ export const turn = (party: Party): string => {
         <p class="eyebrow">Play together</p>
         <h2 id="panel-title">${winners.length ? `${both} ${winners.length > 1 ? 'win' : 'wins'}!` : 'Nobody has won yet'}</h2>
         ${winners.length ? '' : '<p>Not everybody has flown this course.</p>'}
-        ${winners.length ? `<div class="podium" aria-hidden="true">${podium.map(({ player, place }) => `<div data-place="${place}">${place === 1 ? icons.star : ''}<span>${name(player)}</span><b>${place}</b></div>`).join('')}</div>` : ''}
+        ${winners.length ? podium(standings.slice(0, 3).map(({ player, place }) => ({ name: name(player), place }))) : ''}
         ${list}
         ${party.cut ? '<p>The last course does not count, because not everybody has flown it.</p>' : ''}
         <div class="buttons">

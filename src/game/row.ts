@@ -10,10 +10,14 @@ export class Row {
   private swing = 0;
 
   /** `onChange` hears about every step of the multiplier. */
-  constructor(private readonly onChange: (value: number, up: boolean) => void) {}
+  constructor(
+    private readonly onChange: (value: number, up: boolean) => void,
+    /** The highest multiplier. */
+    private readonly most = MOST,
+  ) {}
 
   get multiplier(): number {
-    return Math.min(MOST, 1 + Math.floor(this.swing / STEP));
+    return Math.min(this.most, 1 + Math.floor(this.swing / STEP));
   }
 
   /** One more in the row. */
@@ -30,7 +34,7 @@ export class Row {
 
   /** A whole step at once. */
   jump(): void {
-    if (this.multiplier < MOST) this.turn(this.multiplier * STEP);
+    if (this.multiplier < this.most) this.turn(this.multiplier * STEP);
   }
 
   /** A present that went astray costs one step. */

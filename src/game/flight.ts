@@ -95,7 +95,9 @@ export class Flight {
   readonly closeTo: Partial<Record<HazardKind, number>> = {};
   /** Marked chimneys already behind the sleigh. */
   passed = 0;
-  readonly row = new Row((value, up) => this.events.push({ type: 'multiplier', value, up }));
+  readonly row: Row;
+  /** So many usual presents a golden chimney is worth. */
+  goldWorth = 3;
   /** Wreaths flown through, all in all and in a row. */
   wreaths = 0;
   wreathStreak = 0;
@@ -168,6 +170,7 @@ export class Flight {
     readonly rules: Rules = RULES.classic,
   ) {
     this.course = new Course(night, seed, rules.calm);
+    this.row = new Row((value, up) => this.events.push({ type: 'multiplier', value, up }), rules.most);
     this.speed = night.speed[0];
     this.hearts = rules.hearts;
     this.dawn = rules.dawn ? new Dawn(night) : null;
@@ -618,7 +621,7 @@ export class Flight {
     if (target.gold) this.golds++;
     if (target.drift) this.adrift++;
     this.deliveredIds.add(target.id);
-    const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
+    const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? this.goldWorth : 1) * this.multiplier;
     this.score += points;
     if (this.dawn) this.shift(this.dawn.worthOf(this.s, perfect, target.gold));
     this.events.push({ type: 'delivered', target, x: xOf(target, this.s), points, perfect, combo: this.row.count });
