@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
 import { SLEIGHS } from '../src/game/sleighs';
-import { currentSleigh, isOpen, isUnlocked, newSleighs, nextNight, record, totalStars, type Progress } from '../src/progress';
+import { currentSleigh, isOpen, isUnlocked, needOf, newSleighs, nextNight, record, suggested, totalStars, type Progress } from '../src/progress';
 
 const [first, second] = NIGHTS as [(typeof NIGHTS)[number], (typeof NIGHTS)[number]];
 const result = (rating: Result['rating'], score: number): Result => ({ rating, score, delivered: 1, targets: 2, share: 0.5, allWreaths: false });
@@ -59,4 +59,38 @@ it('gives a crown for three stars on a daring flight, and keeps it', () => {
   expect(isUnlocked(progress, rider)).toBe(false);
   for (const night of NIGHTS.slice(0, 5)) record(progress, night, result(3, 100), true);
   expect(isUnlocked(progress, rider)).toBe(true);
+});
+
+it('keeps the best daring score apart, because it was earned on another course', () => {
+  const progress: Progress = {};
+  record(progress, first, result(2, 3000));
+  expect(record(progress, first, result(3, 9000), true).newBest).toBe(false);
+  expect(progress[first.id]).toEqual({ rating: 3, score: 3000, daring: 9000, crown: true });
+  expect(record(progress, first, result(1, 9500), true).newBest).toBe(true);
+  expect(record(progress, first, result(1, 3500)).newBest).toBe(true);
+  expect(progress[first.id]).toEqual({ rating: 3, score: 3500, daring: 9500, crown: true });
+});
+
+it('offers the way on first, and then the flight before or what is still missing', () => {
+  const some: Progress = { [first.id]: { rating: 1, score: 1 } };
+  expect(suggested(some, 'classic', first.id)).toBe(second.id);
+  const all: Progress = Object.fromEntries(NIGHTS.map((night) => [night.id, { rating: 3, score: 1 }]));
+  all[NIGHTS[4]!.id]!.rating = 2;
+  // Another try, or the next night that has not got everything.
+  expect(suggested(all, 'classic', NIGHTS[4]!.id)).toBe(NIGHTS[4]!.id);
+  expect(suggested(all, 'classic', NIGHTS[2]!.id)).toBe(NIGHTS[4]!.id);
+  expect(suggested(all, 'classic', NIGHTS[7]!.id)).toBe(NIGHTS[4]!.id);
+  expect(suggested(all, 'classic', null)).toBe(NIGHTS[4]!.id);
+  expect(suggested(all, 'classic', 'endless')).toBe('endless');
+  // On daring flights the missing crowns count.
+  all[first.id]!.crown = true;
+  expect(suggested(all, 'daring', first.id)).toBe(second.id);
+  all[NIGHTS[4]!.id]!.rating = 3;
+  expect(suggested(all, 'classic', NIGHTS[6]!.id)).toBe(NIGHTS[6]!.id);
+});
+
+it('says what a sleigh still needs', () => {
+  const by = (id: string) => SLEIGHS.find((sleigh) => sleigh.id === id)!;
+  expect(needOf({ [first.id]: { rating: 3, score: 1, crown: true } }, by('storm'))).toBe(`${by('storm').stars > 3 ? `${by('storm').stars - 3} more stars and ` : ''}4 more crowns will bring it.`);
+  expect(needOf({ [first.id]: { rating: 2, score: 1 } }, by('evergreen'))).toBe('1 more star will bring it.');
 });

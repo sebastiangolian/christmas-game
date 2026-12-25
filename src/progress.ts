@@ -1,3 +1,4 @@
+import type { Level } from './game/flight';
 import { NIGHTS, type Night } from './game/nights';
 import { sleighById, SLEIGHS, type SleighLook } from './game/sleighs';
 import type { Result } from './game/rating';
@@ -10,6 +11,8 @@ export interface NightRecord {
   wreaths?: boolean;
   /** Three stars on a daring flight. */
   crown?: boolean;
+  /** Best score of a daring flight, which has a course of its own. */
+  daring?: number;
   /** Numbers of the wishes that have come true, on any flight. */
   wishes?: number[];
 }
@@ -32,6 +35,19 @@ export const nightAfter = (night: Night): Night | undefined => {
 export const nextNight = (progress: Progress): Night =>
   NIGHTS.find((night) => isOpen(progress, night) && !progress[night.id]?.rating) ?? NIGHTS[NIGHTS.length - 1]!;
 
+/**
+ * What the map offers first: the way on, or, when every night has a star, the flight before this moment.
+ * On daring flights the way on leads to the crowns that are missing.
+ */
+export const suggested = (progress: Progress, level: Level, last: string | null): string => {
+  const way = nextNight(progress);
+  if (!progress[way.id]?.rating) return way.id;
+  const missing = (night: Night): boolean => (level === 'daring' ? !progress[night.id]?.crown : (progress[night.id]?.rating ?? 0) < 3);
+  const before = NIGHTS.find(({ id }) => id === last);
+  if (last && (!before || missing(before))) return last;
+  return (NIGHTS.slice(before ? NIGHTS.indexOf(before) : 0).find(missing) ?? NIGHTS.find(missing) ?? before ?? way).id;
+};
+
 export const totalStars = (progress: Progress): number =>
   NIGHTS.reduce((sum, night) => sum + (progress[night.id]?.rating ?? 0), 0);
 
@@ -42,13 +58,14 @@ export const record = (progress: Progress, night: Night, result: Result, daring 
   const wasOpen = next ? isOpen(progress, next) : true;
   progress[night.id] = {
     rating: Math.max(before.rating, result.rating) as NightRecord['rating'],
-    score: Math.max(before.score, result.score),
+    score: daring ? before.score : Math.max(before.score, result.score),
+    ...(daring || before.daring ? { daring: Math.max(before.daring ?? 0, daring ? result.score : 0) } : {}),
     ...(before.wreaths || result.allWreaths ? { wreaths: true } : {}),
     ...(before.crown || (daring && result.rating === 3) ? { crown: true } : {}),
     ...(before.wishes ? { wishes: before.wishes } : {}),
   };
   return {
-    newBest: before.score > 0 && result.score > before.score,
+    newBest: daring ? (before.daring ?? 0) > 0 && result.score > before.daring! : before.score > 0 && result.score > before.score,
     opened: next && !wasOpen && isOpen(progress, next) ? next : null,
   };
 };
@@ -62,6 +79,15 @@ export const totalCrowns = (progress: Progress): number => NIGHTS.filter((night)
 
 export const isUnlocked = (progress: Progress, sleigh: SleighLook): boolean =>
   totalStars(progress) >= sleigh.stars && totalWreaths(progress) >= (sleigh.wreaths ?? 0) && totalCrowns(progress) >= (sleigh.crowns ?? 0);
+
+/** What is still missing for a sleigh, as a sentence. */
+export const needOf = (progress: Progress, { stars, crowns = 0, wreaths = 0 }: SleighLook): string => {
+  const missing = [
+    [stars - totalStars(progress), 'star', 'stars'], [crowns - totalCrowns(progress), 'crown', 'crowns'], [wreaths - totalWreaths(progress), 'night with every wreath', 'nights with every wreath'],
+  ] as const;
+  const parts = missing.filter(([count]) => count > 0).map(([count, one, many]) => `${count} more ${count === 1 ? one : many}`);
+  return parts.length ? `${parts.join(' and ')} will bring it.` : '';
+};
 
 /** The chosen sleigh, or the classic one when the choice is not available. */
 export const currentSleigh = (progress: Progress, id: string): SleighLook => {

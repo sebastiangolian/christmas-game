@@ -20,6 +20,8 @@ export interface ResultDetails {
   news: string[];
   /** Metres of an endless flight, and whether nobody has flown further. */
   distance: number | null;
+  /** The longest endless flight before this one, or 0. */
+  record: number;
   /** Flown with two hearts on the course for experts. */
   daring: boolean;
   /** How a challenge has ended. */
@@ -90,7 +92,9 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   const message = race
     ? race.message
     : endless
-    ? 'The sleigh lands on a quiet roof. Time for a rest and a carrot.'
+    ? details.record && !details.newBest
+      ? `The sleigh lands on a quiet roof. Your longest flight is ${number.format(details.record)} metres.`
+      : 'The sleigh lands on a quiet roof. Time for a rest and a carrot.'
     : details.lost
     ? `You lost your last heart after ${percent}% of the presents.`
     : next

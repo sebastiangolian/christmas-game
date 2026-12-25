@@ -3,7 +3,7 @@ import { NIGHTS } from '../../game/nights';
 import { SLEIGHS } from '../../game/sleighs';
 import { TEAMS } from '../../game/teams';
 import { WISH_COUNT } from '../../game/wishes';
-import { currentSleigh, currentTeam, hasTeam, isUnlocked, totalStars, totalWishes } from '../../progress';
+import { currentSleigh, currentTeam, hasTeam, isUnlocked, totalCrowns, totalStars, totalWishes, totalWreaths } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
 import { number } from './parts';
@@ -21,7 +21,7 @@ export const workshop = ({ nights: progress, sleigh }: Saved): string => {
     const swatch = `<i class="swatch" style="--body:${look.body};--dark:${look.dark};--trim:${look.trim};--dust:${look.dust}"></i>`;
     return open
       ? `<li><button type="button" class="sleigh" data-action="sleigh" data-id="${look.id}" aria-pressed="${look === current}" ${look === current ? 'data-focus' : ''}>${swatch}<span>${look.name}</span></button></li>`
-      : `<li><div class="sleigh is-locked">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${look.wreaths} nights` : look.crowns ? `${icons.crown}${look.crowns} crowns` : `${icons.star}${look.stars} stars`}</small></span></div></li>`;
+      : `<li><button type="button" class="sleigh is-locked" data-action="sleigh" data-id="${look.id}">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${totalWreaths(progress)}/${look.wreaths} nights` : look.crowns ? `${icons.crown}${totalCrowns(progress)}/${look.crowns} crowns` : `${icons.star}${totalStars(progress)}/${look.stars} stars`}</small></span></button></li>`;
   });
   return `
     <section class="panel" aria-labelledby="panel-title">
@@ -30,7 +30,7 @@ export const workshop = ({ nights: progress, sleigh }: Saved): string => {
         <h2 id="panel-title">Santa's workshop</h2>
       </header>
       ${tabs('workshop')}
-      <p>${totalStars(progress) === NIGHTS.length * 3 ? `You have all ${NIGHTS.length * 3} stars. Santa is proud of you!` : `You have ${totalStars(progress)} of ${NIGHTS.length * 3} stars. More stars bring more sleighs.`}</p>
+      <p aria-live="polite" data-needs>${totalStars(progress) === NIGHTS.length * 3 ? `You have all ${NIGHTS.length * 3} stars. Santa is proud of you!` : `You have ${totalStars(progress)} of ${NIGHTS.length * 3} stars. More stars bring more sleighs.`}</p>
       <ul class="sleighs">${items.join('')}</ul>
     </section>`;
 };
@@ -42,7 +42,7 @@ export const stable = ({ nights: progress, team }: Saved): string => {
     const swatch = `<i class="swatch swatch-${item.id}"></i>`;
     return hasTeam(progress, item)
       ? `<li><button type="button" class="sleigh" data-action="team" data-id="${item.id}" aria-pressed="${item === current}" ${item === current ? 'data-focus' : ''}>${swatch}<span>${item.name}</span></button></li>`
-      : `<li><div class="sleigh is-locked">${swatch}<span>${item.name}<small>${icons.letter}${item.wishes} wishes</small></span></div></li>`;
+      : `<li><button type="button" class="sleigh is-locked" data-action="team" data-id="${item.id}">${swatch}<span>${item.name}<small>${icons.letter}${totalWishes(progress)}/${item.wishes} wishes</small></span></button></li>`;
   });
   return `
     <section class="panel" aria-labelledby="panel-title">
@@ -51,7 +51,7 @@ export const stable = ({ nights: progress, team }: Saved): string => {
         <h2 id="panel-title">Santa's workshop</h2>
       </header>
       ${tabs('stable')}
-      <p>${totalWishes(progress) === WISH_COUNT ? `You have granted all ${WISH_COUNT} wishes. No child was forgotten!` : `You have granted ${totalWishes(progress)} of ${WISH_COUNT} wishes. Every night has letters from three children.`}</p>
+      <p aria-live="polite" data-needs>${totalWishes(progress) === WISH_COUNT ? `You have granted all ${WISH_COUNT} wishes. No child was forgotten!` : `You have granted ${totalWishes(progress)} of ${WISH_COUNT} wishes. The map shows which nights still have letters.`}</p>
       <ul class="sleighs">${items.join('')}</ul>
     </section>`;
 };

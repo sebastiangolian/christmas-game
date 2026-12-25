@@ -101,7 +101,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
       const score = typeof night?.score === 'number' && night.score > 0 ? Math.floor(night.score) : 0;
       const wishes = Array.isArray(night?.wishes) ? [0, 1, 2].filter((n) => (night.wishes as unknown[]).includes(n)) : [];
-      saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}), ...(night?.crown === true ? { crown: true } : {}), ...(wishes.length ? { wishes } : {}) };
+      saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}), ...(night?.crown === true ? { crown: true } : {}), ...(typeof night?.daring === 'number' && night.daring > 0 ? { daring: Math.floor(night.daring) } : {}), ...(wishes.length ? { wishes } : {}) };
     }
   } catch {
     // Damaged data: start fresh.

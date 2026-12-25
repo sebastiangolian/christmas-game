@@ -42,6 +42,8 @@ export class Menus {
       if (player === undefined) onName(target.value);
       else this.gathering.players[Number(player)]!.name = target.value;
     });
+    // The head of the map gets a ground of its own as soon as cards go below it.
+    this.element.addEventListener('scroll', () => this.element.querySelector('.map')?.classList.toggle('is-scrolled', this.element.scrollTop > 8));
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.pressed(), { capture: true });
   }
 
@@ -97,8 +99,14 @@ export class Menus {
     if (picture) picture.textContent = PICTURE[settings.picture];
   }
 
-  map(saved: Saved, today: string): void {
-    this.open('map', journey.map(saved, today));
+  map(saved: Saved, today: string, here: string, focus: string): void {
+    this.open('map', journey.map(saved, today, here, focus));
+  }
+
+  /** Another level has other results. The buttons for it stay, and so does the focus. */
+  showCards(saved: Saved, today: string, here: string): void {
+    const cards = this.element.querySelector('.cards');
+    if (cards) cards.innerHTML = journey.cards(saved, today, here);
   }
 
   /** Santa's workshop. The sleigh itself is shown by the scene. */
@@ -114,6 +122,12 @@ export class Menus {
   /** What the player has brought home. The tree itself is shown by the scene. */
   tree(saved: Saved): void {
     this.open('workshop', shop.tree(saved));
+  }
+
+  /** What is missing for a sleigh or a team that is only shown. */
+  showNeed(text: string): void {
+    const place = this.element.querySelector('[data-needs]');
+    if (place) place.textContent = text;
   }
 
   /** Marks another choice without rebuilding the list. */

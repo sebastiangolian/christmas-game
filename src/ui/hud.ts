@@ -37,6 +37,8 @@ export class Hud {
   private compared = -1;
   private readonly post: HTMLElement;
   private score = 0;
+  /** The longest endless flight, until this one is longer. */
+  private record = 0;
   /** Has thrown a present into the train before. */
   private knowsExpress = false;
   /** Has caught a stolen present before. */
@@ -87,8 +89,9 @@ export class Hud {
     this.post = this.element.querySelector('[data-post]')!;
   }
 
-  /** `wishes`: letters to show for the first moments. */
-  reset(wishes: readonly Wish[] = [], knowsHow = false): void {
+  /** `wishes`: letters to show for the first moments. `record`: metres of the longest endless flight. */
+  reset(wishes: readonly Wish[] = [], knowsHow = false, record = 0): void {
+    this.record = record;
     this.knowsHow = knowsHow;
     this.shown.clear();
     this.compared = -1;
@@ -145,7 +148,12 @@ export class Hud {
       this.set('distance', '');
     } else {
       this.set('gifts', String(flight.delivered));
-      this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m`);
+      this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m${this.record ? `<small>record ${number.format(this.record)} m</small>` : ''}`);
+      if (this.record && flight.s > this.record && flight.phase === 'flying') {
+        this.record = 0;
+        this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, 'Further than ever before!', 'perfect');
+        this.say('Further than ever before');
+      }
     }
     this.element.classList.toggle('is-endless', !Number.isFinite(flight.night.length));
     this.set('combo', flight.combo > 1 ? `${flight.multiplier > 1 ? `<b>x${flight.multiplier}</b>` : ''}<span>${flight.combo} in a row</span>` : '');
