@@ -3,10 +3,12 @@ import { RATING_STEPS, type Result } from '../game/rating';
 import { dailyFlight, streakOn } from '../game/daily';
 import { SLEIGHS } from '../game/sleighs';
 import { TEAMS } from '../game/teams';
+import { NAME_LENGTH } from '../game/challenge';
 import { WISH_COUNT, wishesOf } from '../game/wishes';
 import { currentSleigh, currentTeam, ENDLESS_STARS, hasTeam, isOpen, isUnlocked, nextNight, totalStars, totalWishes } from '../progress';
 import type { Saved, Settings, Volume } from '../store';
 import { icons } from './icons';
+import { escape } from './text';
 
 const number = new Intl.NumberFormat('en-US');
 
@@ -15,7 +17,7 @@ const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
 type Switch = 'music' | 'effects' | 'gentle';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'result' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | Switch;
 
 const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
 
@@ -67,6 +69,8 @@ export interface ResultDetails {
   news: string[];
   /** Metres of an endless flight, and whether nobody has flown further. */
   distance: number | null;
+  /** How a challenge has ended. */
+  race: { headline: string; message: string; won: boolean } | null;
   /** There is a lit tree to take a picture of. */
   postcard: boolean;
   /** There is a next night and it is open. */
@@ -93,7 +97,7 @@ export class Menus {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
       if (button && !this.quiet) onAction(button.dataset.action as Action, button.dataset.id);
     });
-    this.element.addEventListener('input', (event) => onName((event.target as HTMLInputElement).value));
+    this.element.addEventListener('input', ({ target }) => target instanceof HTMLInputElement && !target.readOnly && onName(target.value));
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.pressed(), { capture: true });
   }
 
@@ -261,6 +265,25 @@ export class Menus {
       </main>`);
   }
 
+  /** A friend has sent a flight. */
+  challenge(night: Night, { name, score, gentle }: { name: string; score: number; gentle: boolean }): void {
+    const who = escape(name);
+    const course = night.id === 'daily' ? `a daily flight: ${night.hint}` : `${night.name}.`;
+    this.open('challenge', `
+      <section class="panel challenge" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <p class="eyebrow">Starlight Sleigh</p>
+        <h2 id="panel-title">${who ? `${who} challenges you!` : 'A friend challenges you!'}</h2>
+        <img src="./lands/${night.land}.jpg" alt="" width="480" height="270" />
+        <p class="challenge-score"><b>${number.format(score)}</b> points</p>
+        <p>The course is ${course} The other sleigh flies beside you, made of light. Drop more presents down the chimneys and beat it!</p>
+        ${gentle ? '<p>A gentle flight: five hearts, and Santa throws the presents by himself.</p>' : ''}
+        <div class="buttons">
+          <button type="button" class="main-button" data-action="accept" data-focus>${icons.play} Take off</button>
+          <button type="button" data-action="title">Not now</button>
+        </div>
+      </section>`);
+  }
+
   pause(night: Night, settings: Settings, wishes: readonly WishState[]): void {
     this.open('pause', `
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
@@ -279,14 +302,19 @@ export class Menus {
     const percent = Math.round(result.share * 100);
     const next = RATING_STEPS[result.rating as 0 | 1 | 2];
     const endless = details.distance !== null;
-    const headline = endless
+    const { race } = details;
+    const headline = race && !details.lost
+      ? escape(race.headline)
+      : endless
       ? `${number.format(details.distance!)} metres`
       : details.lost
       ? 'The sleigh needs a rest'
       : night.ending && result.rating > 0
         ? night.ending
         : ['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
-    const message = endless
+    const message = race
+      ? race.message
+      : endless
       ? 'The sleigh lands on a quiet roof. Time for a rest and a carrot.'
       : details.lost
       ? `You lost your last heart after ${percent}% of the presents.`
@@ -315,7 +343,7 @@ export class Menus {
         <div class="buttons">
           ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
           <button type="button" data-action="map">Journey</button>
-          ${details.postcard ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">Postcard</span></button>` : ''}
+          ${details.postcard ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${race ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}
         </div>
       </section>`);
     this.waitForQuiet();
@@ -340,18 +368,29 @@ export class Menus {
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <header>
           <button type="button" class="round" data-action="result" aria-label="Back to the result">${icons.back}</button>
-          <h2 id="panel-title">Your postcard</h2>
+          <h2 id="panel-title">Send to a friend</h2>
         </header>
         <img class="card-picture" alt="Your postcard: the lit tree of this night with a greeting" />
         <div class="card-choices">
           <button type="button" data-action="greeting">Another greeting</button>
-          <label>From <input type="text" maxlength="28" autocomplete="off" value="${from.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)}" placeholder="Your name" /></label>
+          <label>From <input type="text" maxlength="${NAME_LENGTH}" autocomplete="off" value="${escape(from)}" placeholder="Your name" /></label>
         </div>
         <div class="buttons">
-          ${canShare ? `<button type="button" class="main-button" data-action="share" data-focus>Share</button>` : ''}
-          <button type="button" ${canShare ? '' : 'class="main-button" data-focus'} data-action="save">Save the picture</button>
+          ${canShare ? `<button type="button" class="main-button" data-action="share" data-focus>Send the postcard</button>` : ''}
+          <button type="button" ${canShare ? '' : 'class="main-button" data-focus'} data-action="save">Save the postcard</button>
+          <button type="button" data-action="challenge">${icons.sleigh} Send a challenge</button>
         </div>
+        <p class="link" aria-live="polite">A challenge is a link. Your friend flies the same course beside your sleigh.</p>
       </section>`);
+  }
+
+  /** The link to a challenge, to copy by hand when the browser does not let the game do it. */
+  showLink(link: string, copied: boolean): void {
+    const place = this.element.querySelector('.link');
+    if (!place) return;
+    place.innerHTML = `${copied ? 'The link is copied. Paste it into a message.' : 'Copy this link into a message.'} <input type="text" readonly aria-label="Link to the challenge" value="${escape(link)}" />`;
+    if (!copied) place.querySelector('input')!.select();
+    place.scrollIntoView({ block: 'nearest' });
   }
 
   showCard(address: string): void {

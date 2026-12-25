@@ -1,10 +1,11 @@
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
+import { nightOf, readChallenge, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily';
 import { Flight, RULES, STEP, type Controls } from './game/flight';
 import { ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
 import { autopilot } from './game/pilot';
-import { rate } from './game/rating';
+import { rate, type Result } from './game/rating';
 import { Trace, type Rival } from './game/trace';
 import { Input } from './input';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
@@ -17,7 +18,7 @@ import { Hud } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Menus, type Action, type WishState } from './ui/menus';
 
-type State = 'title' | 'map' | 'workshop' | 'stable' | 'flying' | 'paused' | 'ending' | 'result' | 'postcard';
+type State = 'title' | 'challenge' | 'map' | 'workshop' | 'stable' | 'flying' | 'paused' | 'ending' | 'result' | 'postcard';
 
 /** Seconds between the end of a flight and the result. */
 const ENDING = { arrived: 6.4, lost: 1.8 };
@@ -51,6 +52,8 @@ export class Game {
   private trace = new Trace();
   /** The best flight so far on this course. */
   private rival: Rival | null = null;
+  /** A friend has sent this flight. */
+  private challenge: Challenge | null = null;
   private photo: HTMLCanvasElement | null = null;
   private greeting = 0;
   private card: HTMLCanvasElement | null = null;
@@ -103,8 +106,10 @@ export class Game {
       this.sound.hold(document.hidden);
     });
     onSavedElsewhere((saved) => this.adopt(saved));
+    window.addEventListener('hashchange', () => this.receive());
     this.flight = this.demo();
-    this.enter('title');
+    this.receive();
+    if (!this.challenge) this.enter('title');
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
@@ -118,20 +123,39 @@ export class Game {
     if (this.idle || this.state === 'paused') this.enter(this.state);
   }
 
+  /** Opens the challenge in the address, if there is one. */
+  private receive(): void {
+    const challenge = readChallenge(location.hash);
+    if (!challenge) return;
+    this.challenge = challenge;
+    this.flight = this.demo(nightOf(challenge.course)!);
+    this.enter('challenge');
+  }
+
+  /** The challenge is over. The address forgets it too, so the next visit begins with the title. */
+  private dropChallenge(): void {
+    if (!this.challenge) return;
+    this.challenge = null;
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
+
   /** Starts a night; tests may name one. */
   start(choice: Night | string = this.night): void {
-    const day = dayOf(new Date());
-    const today = dailyFlight(day);
+    const { challenge } = this;
     const wanted = typeof choice === 'string' ? choice : choice.id;
+    // Another try at a challenge is the same flight, whatever the day.
+    const day = challenge && wanted === 'daily' ? challenge.course : dayOf(new Date());
+    const today = dailyFlight(day);
     // Another try after midnight is already the flight of the new day.
     const night = wanted === 'daily' ? today.night : typeof choice === 'string' ? [...NIGHTS, ENDLESS].find(({ id }) => id === choice)! : choice;
     this.day = day;
     this.night = night;
-    this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
+    this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[(challenge?.gentle ?? this.saved.settings.gentle) ? 'gentle' : 'classic']);
     this.trace = new Trace();
     const best = Trace.read(this.saved.traces[this.courseId]);
-    this.rival = best && { name: 'your best', trace: best };
-    this.stage.show(this.flight, best);
+    const team = currentTeam(this.saved.nights, this.saved.team);
+    this.rival = challenge ? { ...challenge, name: challenge.name || 'your friend' } : best && { name: 'your best', trace: best, team };
+    this.stage.show(this.flight, this.rival);
     this.before = structuredClone(this.saved.nights);
     // New players have enough to read on their first night.
     this.hud.reset(this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0);
@@ -145,11 +169,17 @@ export class Game {
     return this.night.id === 'daily' ? this.day : this.night.id;
   }
 
+  /** A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun. */
+  private get counts(): boolean {
+    const { night, saved } = this;
+    if (!this.challenge) return true;
+    return night.id === 'daily' ? totalStars(saved.nights) > 0 && this.day === dayOf(new Date()) : isOpen(saved.nights, night);
+  }
+
   /** Keeps the best flight on a course, to fly against it. */
   private keepTrace(): void {
     const { traces } = this.saved;
-    this.trace.close(this.flight);
-    if (this.night === ENDLESS || (this.rival && this.trace.total <= this.rival.trace.total)) return;
+    if (this.night === ENDLESS || this.trace.total <= (Trace.read(traces[this.courseId])?.total ?? -1)) return;
     traces[this.courseId] = this.trace.toString();
     // The flights of past days never come back.
     for (const id of Object.keys(traces)) if (/^\d/.test(id) && id !== this.day) delete traces[id];
@@ -179,14 +209,14 @@ export class Game {
 
   /** A menu is open and the autopilot flies behind it. */
   private get idle(): boolean {
-    return this.state === 'title' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable';
+    return this.state === 'title' || this.state === 'challenge' || this.state === 'map' || this.state === 'workshop' || this.state === 'stable';
   }
 
   /** Escape: one step back from wherever the player is. */
   private back(): void {
     if (this.state === 'flying') this.pause();
     else if (this.state === 'paused') this.resume();
-    else if (this.state === 'map') this.act('title');
+    else if (this.state === 'map' || this.state === 'challenge') this.act('title');
     else if (this.state === 'postcard') this.act('result');
     else if (this.state === 'workshop' || this.state === 'stable' || this.state === 'result') this.act('map');
   }
@@ -204,7 +234,7 @@ export class Game {
       return;
     }
     this.sound.click();
-    if (action === 'postcard' || action === 'greeting' || action === 'save' || action === 'share' || action === 'result') return this.post(action);
+    if (action === 'postcard' || action === 'greeting' || action === 'save' || action === 'share' || action === 'challenge' || action === 'result') return this.post(action);
     if (action === 'picture') {
       const { settings } = this.saved;
       settings.picture = PICTURES[(PICTURES.indexOf(settings.picture) + 1) % PICTURES.length]!;
@@ -221,8 +251,10 @@ export class Game {
       this.menus.showChoice(action, this.saved[action]);
       return;
     }
-    if (action === 'retry') this.start();
-    else if (action === 'fly') this.start(id);
+    if (action === 'retry') return this.start();
+    if (action === 'accept') return this.start(nightOf(this.challenge!.course)!);
+    this.dropChallenge();
+    if (action === 'fly') this.start(id);
     else if (action === 'next') this.start(nightAfter(this.night));
     // New players go straight to the first night; the map would only be in the way.
     else if (action === 'play' && !Object.keys(nights).length) this.start(NIGHTS[0]);
@@ -234,7 +266,7 @@ export class Game {
   }
 
   /** Everything about the postcard. The flight and its result stay as they are. */
-  private post(action: 'postcard' | 'greeting' | 'save' | 'share' | 'result'): void {
+  private post(action: 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'result'): void {
     if (action === 'result') {
       this.state = 'result';
       document.body.dataset.state = 'result';
@@ -246,12 +278,28 @@ export class Game {
       const probe = { files: [new File([''], 'card.jpg', { type: 'image/jpeg' })] };
       this.menus.postcard(navigator.canShare?.(probe) ?? false, this.saved.signature);
       this.showCard();
+    } else if (action === 'challenge') {
+      void this.sendChallenge();
     } else if (action === 'greeting') {
       this.greeting = (this.greeting + 1) % GREETINGS.length;
       this.showCard();
     } else {
       this.card?.toBlob((blob) => blob && void this.hand(action, new File([blob], `starlight-sleigh-${this.night.id}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', 0.92);
     }
+  }
+
+  /** The link to fly against this flight: to the apps of the phone, or into the clipboard. */
+  private async sendChallenge(): Promise<void> {
+    const { flight, saved, trace } = this;
+    const gentle = flight.rules === RULES.gentle;
+    const link = `${location.origin}${location.pathname}#${writeChallenge({ course: this.courseId, gentle, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace })}`;
+    const text = `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name}. Can you beat that?`;
+    if (window.matchMedia('(pointer: coarse)').matches && 'share' in navigator) {
+      await navigator.share({ title: 'Starlight Sleigh', text, url: link }).catch(() => undefined);
+      return;
+    }
+    const copied = await Promise.resolve(navigator.clipboard?.writeText(link)).then(() => 'clipboard' in navigator, () => false);
+    this.menus.showLink(link, copied);
   }
 
   private async hand(way: 'save' | 'share', file: File): Promise<void> {
@@ -301,8 +349,7 @@ export class Game {
   }
 
   /** The flight behind the title: the autopilot shows how it is done. */
-  private demo(): Flight {
-    const night = nextNight(this.saved.nights);
+  private demo(night = nextNight(this.saved.nights)): Flight {
     const flight = new Flight(night, 7);
     flight.s = 260;
     this.stage.show(flight);
@@ -322,6 +369,10 @@ export class Game {
     if (state === 'title') {
       menus.title(this.saved.settings);
       this.sound.play(silentNight);
+    } else if (state === 'challenge') {
+      const { name, trace, gentle } = this.challenge!;
+      menus.challenge(this.flight.night, { name, score: trace.total, gentle });
+      this.sound.play(silentNight);
     } else if (state === 'map') {
       menus.map(this.saved, dayOf(new Date()));
       this.sound.play(silentNight);
@@ -330,20 +381,49 @@ export class Game {
     } else if (state === 'stable') {
       menus.stable(this.saved);
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates());
-    else if (state === 'result') {
-      const { flight, night } = this;
-      const result = rate(flight);
-      const endless = night === ENDLESS;
-      const { before } = this;
-      const firstWreaths = result.allWreaths && !endless && night.id !== 'daily' && !before[night.id]?.wreaths;
-      const wishes = granted(night.id, flight);
-      grant(this.saved.nights, night, wishes);
-      const daily = night.id === 'daily' ? this.keepDaily(result) : null;
-      const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result);
-      const distance = endless ? Math.floor(flight.s) : null;
-      const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
-      this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
-      const news = [
+    else if (state === 'result') this.finish();
+    else menus.hide();
+    this.frameSleigh();
+  }
+
+  /** Writes down what the flight has brought and shows it. */
+  private finish(): void {
+    const { flight, night, before, menus, challenge } = this;
+    const result = rate(flight);
+    this.trace.close(flight);
+    const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
+    const wishes = this.counts ? granted(night.id, flight) : [];
+    const { newBest, news } = this.counts ? this.keep(result, wishes) : { newBest: false, news: ['Only for fun: your journey has not come to this flight yet.'] };
+    const distance = night === ENDLESS ? Math.floor(flight.s) : null;
+    const next = challenge ? undefined : nightAfter(night);
+    menus.result(night, result, {
+      wishes: wishesOf(night.id).map((wish, i) => ({
+        done: this.saved.nights[night.id]?.wishes?.includes(i) ?? false,
+        fresh: wishes.includes(i) && !before[night.id]?.wishes?.includes(i),
+        progress: flight.phase === 'arrived' && wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
+      })),
+      wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
+      newBest, news, distance, race, postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+    });
+    for (let n = 1; n <= result.rating; n++) this.sound.award(n);
+  }
+
+  /** Saves a result and tells what is new because of it. */
+  private keep(result: Result, wishes: readonly number[]): { newBest: boolean; news: string[] } {
+    const { flight, night, before } = this;
+    const endless = night === ENDLESS;
+    const firstWreaths = result.allWreaths && !endless && night.id !== 'daily' && !before[night.id]?.wreaths;
+    grant(this.saved.nights, night, wishes);
+    const daily = night.id === 'daily' ? this.keepDaily(result) : null;
+    const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result);
+    const distance = endless ? Math.floor(flight.s) : null;
+    const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
+    this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
+    this.keepTrace();
+    save(this.saved);
+    return {
+      newBest,
+      news: [
         ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
         ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
         ...(best.opened ? [`${best.opened.name} is open now.`] : []),
@@ -351,22 +431,8 @@ export class Game {
         ...(totalStars(before) < ENDLESS_STARS && totalStars(this.saved.nights) >= ENDLESS_STARS ? ['Endless Night is open now.'] : []),
         ...namesOf('New in the stable', newTeams(before, this.saved.nights)),
         ...namesOf('New in the workshop', newSleighs(before, this.saved.nights)),
-      ];
-      this.keepTrace();
-      save(this.saved);
-      const next = nightAfter(night);
-      menus.result(night, result, {
-        wishes: wishesOf(night.id).map((wish, i) => ({
-          done: this.saved.nights[night.id]?.wishes?.includes(i) ?? false,
-          fresh: wishes.includes(i) && !before[night.id]?.wishes?.includes(i),
-          progress: flight.phase === 'arrived' && wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
-        })),
-        wreaths: [flight.wreaths, endless ? null : flight.course.wreathCount], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
-        newBest, news, distance, postcard: flight.phase === 'arrived' && !endless, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
-      });
-      for (let n = 1; n <= result.rating; n++) this.sound.award(n);
-    } else menus.hide();
-    this.frameSleigh();
+      ],
+    };
   }
 
   /** In the workshop the camera looks closely at the sleigh, in the part of the window that is free. */
@@ -396,6 +462,7 @@ export class Game {
 
   /** Tells the player once when a wish comes true, and keeps it, however the flight ends. */
   private grantWishes(): void {
+    if (!this.counts) return;
     wishesOf(this.night.id).forEach((wish, i) => {
       if (!isSure(wish, this.flight) || this.saved.nights[this.night.id]?.wishes?.includes(i)) return;
       const before = structuredClone(this.saved.nights);

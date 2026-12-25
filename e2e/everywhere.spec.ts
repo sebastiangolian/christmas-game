@@ -22,7 +22,7 @@ const finish = async (page: Page): Promise<void> => {
     window.sleigh.start('hollow');
     for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
   });
-  await expect(page.getByRole('button', { name: 'Postcard' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send to a friend' })).toBeVisible();
 };
 
 test('no accessibility problems on any panel', async ({ page }) => {
@@ -40,9 +40,17 @@ test('no accessibility problems on any panel', async ({ page }) => {
   expect(await problems(page)).toEqual([]);
   await finish(page);
   expect(await problems(page)).toEqual([]);
-  await page.getByRole('button', { name: 'Postcard' }).click();
-  await expect(page.getByRole('dialog', { name: 'Your postcard' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send to a friend' }).click();
+  await expect(page.getByRole('dialog', { name: 'Send to a friend' })).toBeVisible();
   expect(await problems(page)).toEqual([]);
+});
+
+test('a challenge has no accessibility problems and fits on the smallest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/?test&quality=minimal#race=1.harbour.1.bears.AAAABBBB.${'W'.repeat(28)}.go`);
+  await expect(page.getByRole('button', { name: 'Take off' })).toBeFocused();
+  expect(await problems(page)).toEqual([]);
+  expect(await page.evaluate(() => [...document.querySelectorAll('.menus *')].filter((item) => item.getBoundingClientRect().right > window.innerWidth).length)).toBe(0);
 });
 
 test('every panel fits on the smallest phone', async ({ page }) => {
@@ -75,7 +83,7 @@ test('every panel fits on the smallest phone', async ({ page }) => {
     });
   });
   expect(Math.min(...spare)).toBeGreaterThanOrEqual(0);
-  await page.getByRole('button', { name: 'Postcard' }).click();
+  await page.getByRole('button', { name: 'Send to a friend' }).click();
   expect(await outside()).toEqual([]);
 });
 
@@ -143,7 +151,7 @@ for (const [name, viewport, insets] of [
     expect(await hidden()).toBe(false);
     await finish(page);
     expect(await hidden()).toBe(false);
-    await page.getByRole('button', { name: 'Postcard' }).click();
+    await page.getByRole('button', { name: 'Send to a friend' }).click();
     expect(await hidden()).toBe(false);
   });
 }

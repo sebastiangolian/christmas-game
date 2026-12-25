@@ -7,7 +7,7 @@ import { GiantView } from './giantView';
 import { Ghost } from './ghost';
 import { CARS } from '../game/express';
 import { Giant } from '../game/giant';
-import type { Trace } from '../game/trace';
+import type { Rival } from '../game/trace';
 import { landAt } from '../game/nights';
 import { landBetween, type LandLook } from './lands';
 import { shared } from './materials';
@@ -156,7 +156,7 @@ export class Stage {
   }
 
   /** Puts a new flight on the stage, and an earlier one that flies along. */
-  show(flight: Flight, rival: Trace | null = null): void {
+  show(flight: Flight, rival: Rival | null = null): void {
     this.flight = flight;
     this.farewell = 0;
     this.dawn = 0;
@@ -179,7 +179,7 @@ export class Stage {
     this.train = flight.express ? new Train(flight.night) : null;
     if (this.train) this.scene.add(this.train.group);
     this.ghost?.dispose();
-    this.ghost = rival ? new Ghost(rival) : null;
+    this.ghost = rival ? new Ghost(rival.trace, rival.team) : null;
     if (this.ghost) this.scene.add(this.ghost.group);
     this.giant?.dispose();
     this.giant = null;
