@@ -3,6 +3,7 @@ import type { Luggage } from '../journey';
 import type { Night } from '../game/nights';
 import { FEWEST_PLAYERS, MOST_PLAYERS, type Party, type Player } from '../game/party';
 import type { Result } from '../game/rating';
+import type { Triumph } from '../progress';
 import type { Saved, Settings } from '../store';
 import type { Device } from '../input';
 import * as inFlight from './panels/flight';
@@ -16,7 +17,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'home' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -143,6 +144,11 @@ export class Menus {
   /** What the player has brought home. The tree itself is shown by the scene. */
   tree(saved: Saved): void {
     this.open('workshop', shop.tree(saved));
+  }
+
+  /** A large part of the journey is complete. The tree itself is shown by the scene. */
+  triumph(saved: Saved, kind: Triumph): void {
+    this.open('workshop', shop.triumph(saved, kind));
   }
 
   /** What is missing for a sleigh or a team that is only shown; nothing brings the usual words back. */

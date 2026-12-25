@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
 import { SLEIGHS } from '../src/game/sleighs';
-import { bestOf, currentSleigh, isOpen, isUnlocked, needOf, newSleighs, nextNight, record, suggested, totalStars, type Progress } from '../src/progress';
+import { bestOf, currentSleigh, isOpen, isUnlocked, needOf, newSleighs, nextNight, record, stillOpen, suggested, totalStars, triumphOf, type Progress } from '../src/progress';
 
 const [first, second] = NIGHTS as [(typeof NIGHTS)[number], (typeof NIGHTS)[number]];
 const result = (rating: Result['rating'], score: number): Result => ({ rating, score, delivered: 1, targets: 2, share: 0.5, allWreaths: false });
@@ -89,7 +89,8 @@ it('offers the way on first, and then the flight before or what is still missing
   all[first.id]!.crown = true;
   expect(suggested(all, 'daring', first.id)).toBe(second.id);
   all[NIGHTS[4]!.id]!.rating = 3;
-  expect(suggested(all, 'classic', NIGHTS[6]!.id)).toBe(NIGHTS[6]!.id);
+  // Every star is there: now the letters count.
+  expect(suggested(all, 'classic', NIGHTS[6]!.id)).toBe(first.id);
 });
 
 it('remembers how close a night was, and leads to the closest one when every night has a star', () => {
@@ -134,4 +135,31 @@ it('says what a sleigh still needs', () => {
   const by = (id: string) => SLEIGHS.find((sleigh) => sleigh.id === id)!;
   expect(needOf({ [first.id]: { rating: 3, score: 1, crown: true } }, by('storm'))).toBe(`${by('storm').stars > 3 ? `${by('storm').stars - 3} more stars and ` : ''}4 more crowns will bring it.`);
   expect(needOf({ [first.id]: { rating: 2, score: 1 } }, by('evergreen'))).toBe('1 more star will bring it.');
+});
+
+it('knows what is still open when every star is there', () => {
+  const all: Progress = Object.fromEntries(NIGHTS.map(({ id }) => [id, { rating: 3, score: 1 }]));
+  expect(stillOpen(all, first.id)).toEqual({ id: second.id, letters: 3 });
+  all[NIGHTS[4]!.id]!.wishes = [0, 2];
+  expect(stillOpen(all)).toEqual({ id: NIGHTS[4]!.id, letters: 1 });
+  expect(stillOpen(all, NIGHTS[4]!.id)).toEqual({ id: first.id, letters: 3 });
+  for (const { id } of NIGHTS) Object.assign(all[id]!, { wishes: [0, 1, 2] });
+  expect(stillOpen(all, first.id)).toEqual({ id: second.id, letters: 0 });
+  for (const { id } of NIGHTS) if (id !== first.id) all[id]!.wreaths = true;
+  // The only one that is left, although it was flown just now.
+  expect(stillOpen(all, first.id)).toEqual({ id: first.id, letters: 0 });
+  all[first.id]!.wreaths = true;
+  expect(stillOpen(all)).toBeNull();
+  expect(suggested(all, 'classic', NIGHTS[5]!.id)).toBe(NIGHTS[5]!.id);
+});
+
+it('notices when something great is complete, once', () => {
+  const all = (over: Partial<Progress[string]> = {}): Progress => Object.fromEntries(NIGHTS.map(({ id }) => [id, { rating: 3, score: 1, ...over }]));
+  const almost = (over: Partial<Progress[string]>, last: Partial<Progress[string]>): Progress => ({ ...all(over), [first.id]: { rating: 3, score: 1, ...over, ...last } });
+  expect(triumphOf(almost({}, { rating: 2 }), all())).toBe('stars');
+  expect(triumphOf(all(), all())).toBeNull();
+  expect(triumphOf(almost({ crown: true }, { crown: false }), all({ crown: true }))).toBe('crowns');
+  expect(triumphOf(almost({ wishes: [0, 1, 2] }, { wishes: [0] }), all({ wishes: [0, 1, 2] }))).toBe('wishes');
+  const full = { crown: true, wishes: [0, 1, 2], wreaths: true } as const;
+  expect(triumphOf(almost({ ...full, wishes: [0, 1, 2] }, { wreaths: false }), all({ ...full, wishes: [0, 1, 2] }))).toBe('everything');
 });

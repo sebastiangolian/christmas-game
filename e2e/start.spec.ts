@@ -451,6 +451,33 @@ test('a day that was missed waits in the calendar', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Calendar/ })).toBeFocused();
 });
 
+test('the last star leads home, and from there to what is still open', async ({ page }) => {
+  const ids = ['hollow', 'pines', 'harbour', 'peaks', 'city', 'blizzard', 'candy', 'clouds', 'pole', 'newyear'];
+  const nights = Object.fromEntries(ids.map((id, i) => [id, { rating: i ? 3 : 2, score: 5, wishes: i === 4 ? [0, 1] : [0] }]));
+  await page.addInitScript((saved) => localStorage.setItem('starlight-sleigh', JSON.stringify(saved)), { nights });
+  await open(page);
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('hollow');
+    window.sleigh.skip(120);
+  });
+  await page.getByRole('button', { name: 'Home to your tree' }).click();
+  const home = page.getByRole('dialog', { name: 'Every star is yours!' });
+  await expect(home).toContainText('Stars: 30/30');
+  await expect(home).toContainText(/Letters: \d+\/30/);
+  await page.keyboard.press('Escape');
+  const card = page.getByRole('button', { name: /Lantern City/ });
+  await expect(card).toBeFocused();
+  await expect(card).toContainText('1 letter is still open.');
+  // The next flight is a usual one again.
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.skip(120);
+  });
+  await expect(page.getByRole('button', { name: 'Fly again' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Home to your tree' })).toBeHidden();
+});
+
 test('a game that was left open knows the new day', async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 20, 18));
   await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"daily":{"day":"2026-12-20","score":9000,"rating":2,"streak":4}}'));

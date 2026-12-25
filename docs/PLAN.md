@@ -67,6 +67,7 @@ chase for points in between the chimneys. No star depends on it.
 | Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A bonus that never costs a star |
 | Daring flight | Two hearts, faster, closer to everything dangerous, each night with a second course. Three stars earn a crown, crowns open two sleighs. The best score is kept apart, because the course is another one |
 | Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row. New Year's Eve on 31 December |
+| The end | The last star, letter or crown leads home: the own tree lights up, the logbook is read out, and one button leads to what is still open. After that the map stands on the night with the fewest letters left |
 | Calendar | A window for every day since the game began, month by month. Behind an open one there is the land of its flight and the most stars. A missed day can be flown later; the row of days grows only today. 7 and 24 open windows bring a sleigh |
 | Endless Night | Survive as long as you can. Every land brings its own houses and obstacles, and every flight begins in another one |
 | Ghost | The best flight over every night flies along, with the lead in points at the same place |
