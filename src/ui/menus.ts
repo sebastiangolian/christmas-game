@@ -293,7 +293,7 @@ export class Menus {
   /** A race of two is over. */
   duel(duel: Duel, wins: readonly [number, number]): void {
     this.open('result', together.duel(duel, wins));
-    this.waitForQuiet();
+    this.waitForQuiet(TURN_PATIENCE);
   }
 
   pause(night: Night, settings: Settings, wishes: readonly WishState[], player?: string, roles?: string): void {

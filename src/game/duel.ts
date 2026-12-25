@@ -1,4 +1,3 @@
-import { clamp } from '../core/math';
 import { Course, isMiddle, type Chunk } from './course';
 import { Flight, type Controls } from './flight';
 import type { FlightEvent } from './events';
@@ -9,7 +8,7 @@ import { RULES } from './rules';
 const LENGTH = 1700;
 
 /** Two sleighs next to each other in the middle do not fly through one another. */
-const LANE = 1.4;
+export const LANE = 1.4;
 /** What fits on one half of the valley. An arch or a plane needs all of it. */
 const NARROW: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'pine', 'tower', 'snowman', 'lollipop', 'geyser', 'thunder', 'rocket']);
 
@@ -70,7 +69,7 @@ export class Duel {
   constructor(readonly night: Night, readonly racers: readonly [Racer, Racer]) {
     const [left, right] = racers.map(({ gentle }) => new Flight(night, night.seed, { ...RULES.classic, reach: gentle ? RULES.gentle.reach : RULES.classic.reach, autoThrow: gentle, noBonus: gentle })) as [Flight, Flight];
     this.flights = [left, right];
-    for (const flight of this.flights) Object.assign(flight, { x: 6 });
+    for (const flight of this.flights) flight.beginAt(6);
   }
 
   get isOver(): boolean {
@@ -115,6 +114,3 @@ export class Duel {
     return { x: player ? x : -x, y };
   }
 }
-
-/** For the camera and for tests: how far apart both are, 0 to 1. */
-export const spread = ({ flights: [a, b] }: Duel): number => clamp((a.x + b.x) / 32, 0, 1);

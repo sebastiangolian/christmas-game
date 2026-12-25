@@ -23,6 +23,10 @@ export const allPads = (): [number, Gamepad][] => {
   });
 };
 
+/** Without those that only report as a gamepad. The ones that somebody holds come first. */
+export const realPads = (): { index: number; pad: Gamepad; isHeld: boolean }[] =>
+  allPads().filter(([i]) => held.has(i) || rested.has(i)).map(([index, pad]) => ({ index, pad, isHeld: held.has(index) })).sort((a, b) => Number(b.isHeld) - Number(a.isHeld));
+
 /**
  * The gamepads of everybody who plays: one steers, another throws.
  * Before the first press nobody knows whose it is, so then it is the likeliest one.
@@ -51,9 +55,9 @@ export const activePad = (): Gamepad | undefined => {
   return connected.find(({ axes }) => axes.slice(0, 2).some((value) => Math.abs(value) > 0.5)) ?? connected[0];
 };
 
-/** Shakes the gamepads in the players' hands, where the browser and the device can do it. */
-export const rumble = (duration: number, strong: number, weak: number): void => {
-  for (const { vibrationActuator } of heldPads()) {
+/** Shakes the gamepads in the players' hands, or only one of them, where the browser and the device can do it. */
+export const rumble = (duration: number, strong: number, weak: number, pads = heldPads()): void => {
+  for (const { vibrationActuator } of pads) {
     // Not every browser that knows gamepads knows this.
     const motor = vibrationActuator as GamepadHapticActuator | null | undefined;
     motor?.playEffect?.('dual-rumble', { duration, strongMagnitude: strong, weakMagnitude: weak }).catch(() => undefined);

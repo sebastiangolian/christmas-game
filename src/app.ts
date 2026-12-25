@@ -176,7 +176,9 @@ export class Game {
       // Escape has closed the full screen instead of stopping the flight.
       if (!isFull()) this.pause();
     });
-    window.addEventListener('gamepaddisconnected', () => this.input.device === 'pad' && this.pause());
+    window.addEventListener('gamepaddisconnected', ({ gamepad }) => {
+      if (this.duel ? this.duelInput.isUsed(gamepad.index) : this.input.device === 'pad') this.pause();
+    });
     window.addEventListener('resize', () => {
       this.stage.resize();
       this.frameSleigh();
@@ -214,7 +216,8 @@ export class Game {
     this.hud.hints.known = this.saved.known;
     this.sound.set(saved.settings.music, saved.settings.effects);
     if (saved.settings.picture !== settings.picture) this.applyPicture();
-    if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh, openCount(saved.windows)), currentTeam(saved.nights, saved.team));
+    // In a race both keep the colours that stand beside their names.
+    if (!this.duel && (saved.sleigh !== sleigh || saved.team !== team)) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh, openCount(saved.windows)), currentTeam(saved.nights, saved.team));
     if (this.state === 'gather' && !saved.party) this.menus.forgetEvening();
     // Names and words that somebody is typing stay.
     if ((this.idle && this.state !== 'gather' && this.state !== 'home' && this.state !== 'wrap') || this.state === 'paused') this.enter(this.state);
@@ -231,6 +234,7 @@ export class Game {
       this.pause();
       return false;
     }
+    this.endRace();
     this.challenge = letter.challenge;
     this.luggage = letter.luggage;
     this.gift = letter.gift;
@@ -250,6 +254,7 @@ export class Game {
 
   /** Starts a night; tests may name one. */
   start(choice: Night | string = this.past ?? this.night): void {
+    this.endRace();
     const { challenge, party } = this;
     const now = dayOf(new Date());
     this.past = typeof choice === 'string' && isDay(choice) && choice < now ? choice : null;
@@ -303,8 +308,17 @@ export class Game {
     this.enter('flying');
   }
 
+  /** Whatever comes now is flown by one. */
+  private endRace(): void {
+    if (!this.duel) return;
+    this.duel = null;
+    // Another tab may have chosen another sleigh meanwhile.
+    this.dress();
+  }
+
   /** Two sleighs side by side, over a course that nobody knows. */
   private race(night: Night, racers: Duel['racers']): void {
+    this.dress();
     this.duel = new Duel(night, racers);
     this.night = night;
     this.flight = this.duel.flights[1];
@@ -317,7 +331,7 @@ export class Game {
     this.stage.friends = this.saved.logbook.friends;
     this.stage.show(this.flight, null, this.duel);
     this.input.begin(false);
-    this.duelInput.reset();
+    this.duelInput.begin();
     // Both need a moment to find their keys.
     this.hold = READY;
     this.enter('flying');
@@ -328,6 +342,10 @@ export class Game {
     const { saved } = this;
     if (this.state === 'gather') {
       saved.players = this.menus.evening.players;
+      // An evening that can still go on is about the same people.
+      const party = Party.read(saved.party);
+      party?.rename(this.menus.seats);
+      if (party) saved.party = party.toSaved();
       save(saved);
     }
     const racers = ([0, 1] as const).map((i) => ({ name: saved.players[i]?.name || `Player ${i + 1}`, gentle: saved.players[i]?.gentle ?? false }));
@@ -551,7 +569,7 @@ export class Game {
     if (action === 'unpack' && this.luggage) this.unpack(this.luggage);
     this.dropLink();
     if (action === 'duel') return this.challengeEachOther();
-    this.duel = null;
+    this.endRace();
     if (action === 'party' || action === 'continue') return this.gatherParty(action === 'continue');
     this.party = null;
     if (action === 'fly' || action === 'dare' || action === 'usual') this.start(id);
@@ -846,7 +864,7 @@ export class Game {
   private log(): void {
     if (this.logged === this.flight) return;
     this.logged = this.flight;
-    this.saved.logbook = enter(this.saved.logbook, this.flight);
+    for (const flight of this.duel?.flights ?? [this.flight]) this.saved.logbook = enter(this.saved.logbook, flight);
     save(this.saved);
   }
 
@@ -862,8 +880,6 @@ export class Game {
       const who = racers.map(({ name }) => name).join('\n');
       if (this.wins.who !== who) this.wins = { who, count: [0, 0] };
       if (winner !== null) this.wins.count[winner]++;
-      this.saved.logbook = enter(this.saved.logbook, this.duel.flights[0]);
-      save(this.saved);
       return this.enter('duel');
     }
     if (party) {
@@ -967,10 +983,12 @@ export class Game {
   }
 
   /** A hit or something good is felt in the hands too: in a phone and in a gamepad. */
-  private buzz(hit: boolean): void {
+  private buzz(hit: boolean, player?: 0 | 1): void {
     if (!this.saved.settings.effects) return;
-    if (this.input.device === 'touch') navigator.vibrate?.(hit ? [60, 40, 90] : 18);
-    if (this.input.device === 'pad') rumble(hit ? 260 : 70, hit ? 0.8 : 0, hit ? 0.5 : 0.35);
+    const device = player === undefined ? this.input.device : this.duelInput.hands[player];
+    const own = player === undefined ? undefined : this.duelInput.padOf(player);
+    if (device === 'touch') navigator.vibrate?.(hit ? [60, 40, 90] : 18);
+    if (device === 'pad') rumble(hit ? 260 : 70, hit ? 0.8 : 0, hit ? 0.5 : 0.35, own && [own]);
   }
 
   private readPadMenu(dt: number): void {
@@ -1047,7 +1065,11 @@ export class Game {
       if (event.type === 'arrived') continue;
       this.stage.react(event, player === 0);
       this.sound.react(event);
-      if (event.type === 'hit') this.buzz(true);
+      if (event.type === 'hit') this.buzz(true, player);
+      if (event.type === 'delivered' && event.target.gold) {
+        const [a, b] = duel.racers.map(({ name }, i) => `${name} ${duel.flights[i]!.golds}`);
+        this.hud.spoken.textContent = `${duel.racers[player].name} was first. ${a}, ${b}.`;
+      }
       this.duelHud.react(player, event, (x, y, s) => this.stage.project(x, y, s));
     }
     if (!duel.isOver) return;
