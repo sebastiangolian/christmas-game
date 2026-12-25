@@ -48,6 +48,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - In Cloud Kingdom some islands drift. The stars lead to the place where they will be.
 - At the North Pole many elves live in some of the houses: they catch three presents in a row, for more points.
 - From Frozen Harbour on something stands in the middle of the way now and then, right in front of the next chimney. The yellow stars lead around it.
+- **Give a flight**: choose a land and a surprise, write a few words and send the link. Your friend unwraps the present, flies it, and can send it back as a challenge.
 - Every night with a star hangs a **keepsake** on your tree. It stands at the end of every flight, and in the workshop.
 - **Take a picture** in a pause: look around the sleigh, come closer, and save what you see.
 - **Send to a friend** on the result makes a postcard of the tree, or a **challenge**: a link that holds your flight, so a friend can race your sleigh. Over Endless Night the one who flies further wins. No account and no server.

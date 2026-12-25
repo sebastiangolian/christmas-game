@@ -108,6 +108,7 @@ chase for points in between the chimneys. No star depends on it.
 | Workshop | Twelve sleighs for stars, one for wreaths, two for crowns, two for beaten opponents, two for windows of the calendar |
 | Your tree | Every night with a star hangs a keepsake on the tree at the end of every flight, a crown puts it into a golden ring. The own tree stands in the workshop and gets its lights piece by piece |
 | Logbook | All presents ever delivered and the whole way flown, also with friends. A word at round numbers |
+| A flight as a present | A link behind the `#` with the land, the surprise, a seed, a name and a few words (`src/game/gift.ts`). Lands and surprises are numbers there, so their order must never change. Only for fun; the way back is a challenge over the same course |
 | Another device | The journey as a link behind the `#`: some 1500 letters, 2200 after a year with a full calendar. Both journeys are joined night by night: the better result, all wishes, rows of days that touch become one. Only known nights and numbers that can be true are read, because a link comes from anywhere. The same link twice changes nothing |
 | Pictures | In a pause the camera goes around the sleigh. The picture is saved without buttons and marks |
 | Postcard | A picture of the lit tree with a greeting and a name, to save or share |
@@ -176,6 +177,7 @@ Each step was one pull request that left the game working.
 28. A second critique of the game itself: the last ten seconds of the year, a clear way to the star, and three opponents for every night
 29. For people who play for points: opponents that can be seen, counted and followed, dangers in the middle of the way, a race against the dawn, and words for what a hit has cost
 30. Something new to do on the nights that had nothing of their own: snowmen who like presents, islands that drift, elves who want three
+31. For the people around the player: new things told in time, snowmen who come to the tree, a word about tomorrow, and a flight as a present
 
 ## Done means
 

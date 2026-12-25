@@ -1,6 +1,7 @@
 import { LEVELS, type Level } from './game/rules';
 import { opened, readWindows, type Windows } from './game/calendar';
-import { isDay, NAME_LENGTH } from './game/challenge';
+import { isDay } from './game/challenge';
+import { NAME_LENGTH } from './game/link';
 import { dayBefore, type DailyRecord } from './game/daily';
 import { FEWEST_PLAYERS, MOST_PLAYERS, Party, PLAYER_NAME, type Player, type SavedParty } from './game/party';
 import { EMPTY, readLogbook, type Logbook } from './game/logbook';

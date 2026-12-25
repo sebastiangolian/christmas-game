@@ -1,7 +1,7 @@
 import type { Action } from './ui/menus';
 
 /** What is on the screen. */
-export type State = 'title' | 'challenge' | 'arrival' | 'map' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'home' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
+export type State = 'title' | 'challenge' | 'arrival' | 'gift' | 'wrap' | 'map' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'home' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
 
 export interface Place {
   /** A menu is open and the autopilot flies behind it. */
@@ -19,6 +19,8 @@ export const PLACES: Record<State, Place> = {
   title: { idle: true, dated: true },
   challenge: { idle: true, back: 'title' },
   arrival: { idle: true, back: 'title' },
+  gift: { idle: true, back: 'title' },
+  wrap: { idle: true, back: 'title' },
   gather: { idle: true, back: 'title' },
   map: { idle: true, dated: true, back: 'title' },
   workshop: { idle: true, back: 'map' },

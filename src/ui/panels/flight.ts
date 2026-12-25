@@ -1,4 +1,4 @@
-import { NAME_LENGTH } from '../../game/challenge';
+import { NAME_LENGTH } from '../../game/link';
 import type { Level } from '../../game/rules';
 import type { Night } from '../../game/nights';
 import { RATING_STEPS, type Result } from '../../game/rating';
@@ -38,6 +38,8 @@ export interface ResultDetails {
   pair: boolean;
   /** How a challenge has ended. */
   race: { headline: string; message: string; won: boolean } | null;
+  /** Who has sent this flight, if somebody has. */
+  sender: string | null;
   /** There is a lit tree to take a picture of. */
   postcard: boolean;
   /** There is a next night and it is open. */
@@ -167,7 +169,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
         ${details.offerGentle && !details.gentleFirst ? `<button type="button" data-action="gentle">${icons.gentle} Gentle flight</button>` : ''}
         ${details.late && (details.triumph || !more) ? '<button type="button" data-action="calendar">Calendar</button>' : ''}
         ${details.late ? '' : '<button type="button" data-action="map">Journey</button>'}
-        ${details.postcard && !details.offerGentle ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${race ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}
+        ${details.postcard && !details.offerGentle ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${details.sender ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}
       </div>
     </section>`;
 };

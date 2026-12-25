@@ -1671,3 +1671,53 @@ test('snowmen with a present come to the tree, and today says what tomorrow brin
   await page.getByRole('button', { name: 'Tree' }).click();
   await expect(page.locator('.logbook')).toContainText('2 happy snowmen at your tree');
 });
+
+test('a flight can be wrapped, tried, sent and unwrapped by somebody new', async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":3,"score":9}}}');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => Promise.resolve(void Object.assign(window, { copied: text })) } });
+  });
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Give a flight' }).click();
+  // The furthest land that is open, and none that is not.
+  await expect(page.getByRole('button', { name: 'Frozen Harbour' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Crystal Peaks' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Whispering Pines' }).click();
+  await page.getByRole('button', { name: 'Golden night' }).click();
+  await page.getByRole('button', { name: 'For a small child' }).click();
+  await page.getByLabel('From').fill('Zosia');
+  await page.getByLabel('Words').fill('For <b>Ben</b> & Mia');
+  await page.getByRole('button', { name: 'Try it first' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 300 && window.sleigh.state !== 'wrap'; i++) window.sleigh.skip(1);
+  });
+  // Back at the paper with everything that was chosen.
+  await expect(page.getByRole('button', { name: 'Golden night' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Words')).toHaveValue('For <b>Ben</b> & Mia');
+  await page.getByRole('button', { name: 'Send the present' }).click();
+  await expect(page.getByText('The link is copied.')).toBeVisible();
+  const [words, link] = (await page.evaluate(() => (window as unknown as { copied: string }).copied)).split('\n') as [string, string];
+  expect(words).toBe('For <b>Ben</b> & Mia Zosia has wrapped a flight for you:');
+  expect(Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights))).toEqual(['hollow', 'pines']);
+
+  const friend = await browser.newPage();
+  await friend.goto(link.replace('/#', '/?test&quality=minimal#'));
+  await expect(friend.getByRole('heading', { name: 'A present from Zosia!' })).toBeVisible();
+  await expect(friend.getByText('“For <b>Ben</b> & Mia”')).toBeVisible();
+  await friend.getByRole('button', { name: 'Unwrap and fly' }).click();
+  await expect(friend.locator('.post')).toContainText('For <b>Ben</b> & Mia');
+  expect(await friend.evaluate(() => window.sleigh.flight.rules.calm)).toBe(true);
+  await friend.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 300 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await friend.getByRole('button', { name: 'Send it back' }).click();
+  await expect(friend.getByRole('heading', { name: 'Send it back to Zosia' })).toBeVisible();
+  // Only for fun: the journey begins at home.
+  expect(await friend.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh') ?? '{}').nights ?? {})).toEqual({});
+  await friend.goto('/?test&quality=minimal#gift=1.gift-1-1-5.0.a.b.wrong');
+  await friend.reload();
+  await expect(friend.getByRole('alert')).toContainText('This present is damaged');
+  await friend.close();
+});
