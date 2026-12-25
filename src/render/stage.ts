@@ -55,6 +55,8 @@ export interface Quality {
   snow: number;
   /** Share of decorations: 0 none, 1 all. */
   detail: number;
+  /** Milliseconds between two pictures, if not every frame has one. */
+  rest?: number;
   /** How many parts of the valley, 80 metres each, are built in front of the sleigh. */
   ahead: number;
 }
@@ -62,8 +64,8 @@ export interface Quality {
 export type QualityName = 'minimal' | 'low' | 'medium' | 'high';
 
 export const QUALITY: Record<QualityName, Quality> = {
-  /** For computers without a graphics card, such as the one that runs the browser tests. */
-  minimal: { pixels: 0.3, shadows: false, bloom: false, snow: 120, detail: 0, ahead: 1 },
+  /** For computers without a graphics card, such as the one that runs the browser tests. Drawing every frame would keep all of its processors busy. */
+  minimal: { pixels: 0.3, shadows: false, bloom: false, snow: 120, detail: 0, ahead: 1, rest: 150 },
   low: { pixels: 1, shadows: false, bloom: false, snow: 700, detail: 0.6, ahead: 3 },
   medium: { pixels: 1.25, shadows: true, bloom: true, snow: 1600, detail: 1, ahead: 4 },
   high: { pixels: 1.5, shadows: true, bloom: true, snow: 2600, detail: 1, ahead: 4 },
@@ -109,6 +111,7 @@ export class Stage {
   /** 0 behind the sleigh, 1 in front of the tree. */
   private farewell = 0;
   /** The free part of the window that the camera fills, also while it moves away again. */
+  private drawnAt = -Infinity;
   private framed = { x: 0, y: 0, width: 1, height: 1, team: false };
   private far = 12;
   private hurry = 0;
@@ -307,6 +310,7 @@ export class Stage {
     canvas.width = width;
     canvas.height = height;
     this.fit(width, height, 1);
+    this.drawnAt = -Infinity;
     this.render(shared.time.value, 0, false);
     // The picture is only there until the end of this task.
     canvas.getContext('2d')!.drawImage(this.renderer.domElement, 0, 0, width, height);
@@ -466,6 +470,9 @@ export class Stage {
     this.sky.shift(this.camera.position.x);
     this.moveMoonlight(flight);
     this.hurry = damp(this.hurry, flight.comet > 0 && flight.phase === 'flying' ? 1 : 0, 5, dt);
+    const now = performance.now();
+    if (now - this.drawnAt < (this.quality.rest ?? 0)) return;
+    this.drawnAt = now;
     if (this.post) this.post.render(this.still ? 0 : this.hurry);
     else this.renderer.render(this.scene, this.camera);
   }

@@ -195,9 +195,9 @@ export class Hud {
     return Math.max(powers.top + this.line * (window.innerWidth <= 640 ? 2.9 : 1.75), window.innerHeight * 0.2);
   }
 
-  /** The first free line below the last seconds of the year and the wishes that came true. */
+  /** The first free line below the wishes that came true, and below the place where the last seconds of the year appear. */
   private newsLine(): number {
-    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? (this.element.querySelector('.float-count') ? 3.1 : 1.2) : 0));
+    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? 3.1 : 0));
   }
 
   /** Words in the middle of the picture, where the way ahead is, one at a time. They rise a little, so they begin below the wishes. Whatever matters less waits for nobody and is left out. */

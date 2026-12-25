@@ -1445,8 +1445,15 @@ test('there is one word at a time in the middle, and the countdown has a line to
     document.querySelectorAll('.float').forEach((item) => item.remove());
   });
   await page.waitForFunction(() => document.querySelector('.float-count') && document.querySelector('.float-wish'), undefined, { timeout: 25_000 });
-  const [second] = await boxes('.float-count');
-  for (const wish of await boxes('.float-wish')) expect(wish.top).toBeGreaterThan(second!.top + second!.height * 0.6);
+  // Both grow and shrink around their middle, so their sizes come from the layout.
+  const [spaces, room] = await page.evaluate(() => {
+    const middle = (item: Element) => item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2;
+    const size = (item: Element) => (item as HTMLElement).offsetHeight;
+    const second = document.querySelector('.float-count')!;
+    return [[...document.querySelectorAll('.float-wish')].map((wish) => middle(wish) - middle(second) - size(wish) / 2), size(second)] as const;
+  });
+  // The number itself is less than half as high as its line.
+  for (const space of spaces) expect(space).toBeGreaterThan(room * 0.25);
 });
 
 test('three opponents wait on a night that has a star, one after another', async ({ page }) => {
