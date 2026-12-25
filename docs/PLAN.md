@@ -24,7 +24,7 @@ lights up depends on how many presents you delivered.
 |---|---|
 | Flight | The sleigh flies forward by itself. The player steers left, right, up and down |
 | Present | Flies forward and falls. In a marked chimney: delivered. Dead centre: "Perfect" bonus |
-| Combo | Every 3 deliveries in a row raise the multiplier, up to x5. A miss or a hit resets it |
+| Combo | Every 3 deliveries or close calls raise the multiplier, up to x5. A miss ends the row and costs one step, a hit costs all of it. Chimneys that go by while the sleigh is beside the express cost nothing |
 | Hearts | Three. A hit costs one, then the sleigh blinks and is safe for a moment |
 | Comet | Fast, safe, and presents throw themselves |
 | Rating | 1, 2 or 3 stars for 50, 75 and 90 percent of the marked chimneys |

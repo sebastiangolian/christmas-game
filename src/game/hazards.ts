@@ -26,7 +26,7 @@ export const jackHeight = ({ phase }: Pick<Hazard, 'phase'>, time: number): numb
 };
 
 /** Toy planes fly in circles: radius and speed. */
-const PLANE = { radius: 4.2, pace: 1.5 };
+export const PLANE = { radius: 4.2, pace: 1.5 };
 
 /** Where a toy plane is, and the angle of its way. */
 export const planeAt = (hazard: Hazard, time: number): { x: number; y: number; s: number; angle: number } => {

@@ -1,7 +1,7 @@
 import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { HOUSES, type HouseKind } from './houses';
-import { rocketPhase } from './hazards';
+import { PLANE, rocketPhase } from './hazards';
 import { arrival, difficulty, landAt, madeOf, ramp, type HazardKind, type Night } from './nights';
 
 /** Distances are in metres: x to the right, y up, s forward along the flight. */
@@ -303,9 +303,11 @@ export class Course {
       } else {
         // Close to the good line, never on it.
         const clearance = kind === 'snowman' ? 0 : kind === 'pine' ? 4.6 : kind === 'rocket' ? 3.4 : 6.6 - night.daring * difficulty(night, s);
+        // Whoever flies in circles needs room for them, or it comes from behind.
+        const room = kind === 'plane' && !night.harsh ? Math.max(clearance, PLANE.radius + 2.8) : clearance;
         let side = random.sign();
-        if (Math.abs(path.x + side * clearance) > HALF_WIDTH) side = -side as 1 | -1;
-        hazard.x = clamp(path.x + side * (clearance + random.range(0, kind === 'rocket' ? 3 : 5)), -HALF_WIDTH, HALF_WIDTH);
+        if (Math.abs(path.x + side * room) > HALF_WIDTH) side = -side as 1 | -1;
+        hazard.x = clamp(path.x + side * (room + random.range(0, kind === 'rocket' ? 3 : 5)), -HALF_WIDTH, HALF_WIDTH);
         if (kind === 'snowman') hazard.x = random.sign() * random.range(2, 4);
       }
       // Most rockets go up right when a sleigh without a delay comes by.

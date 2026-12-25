@@ -55,14 +55,30 @@ describe('presents', () => {
     expect(flight.presents).toHaveLength(0);
   });
 
-  it('that miss break the combo', () => {
-    const flight = new Flight(calm, 1);
-    flight.combo = 4;
-    flight.step({ ...still, throwing: true });
-    const events = fly(flight, () => still, 3);
+  it('that miss end the row and cost one step of the multiplier', () => {
+    const night = NIGHTS[0]!;
+    const flight = new Flight(night, night.seed);
+    while (flight.combo < 10) fly(flight, autopilot, 0.1);
+    expect(flight.multiplier).toBe(4);
+    while (flight.presents.length || flight.aim.target) fly(flight, () => still, 0.05);
+    const events = fly(flight, (now) => ({ ...still, throwing: now.presents.length === 0 && now.combo > 0 }), 1.4);
     expect(events.map((event) => event.type)).toContain('wasted');
     expect(flight.combo).toBe(0);
-    expect(events).toContainEqual({ type: 'multiplier', value: 1 });
+    expect(events).toContainEqual({ type: 'multiplier', value: 3, up: false });
+    // Three more bring the step back.
+    while (flight.combo < 3) fly(flight, autopilot, 0.1);
+    expect(flight.multiplier).toBeGreaterThanOrEqual(3);
+  });
+
+  it('are worth nothing more after a hit', () => {
+    const night = NIGHTS[1]!;
+    const flight = new Flight(night, night.seed);
+    while (flight.combo < 10) fly(flight, autopilot, 0.1);
+    const hazard = Array.from({ length: 20 }, (_, i) => flight.course.chunk(i + 2).hazards).flat().find(({ kind, s }) => kind === 'pine' && s > flight.s + 30)!;
+    Object.assign(flight, { x: hazard.x, y: 4, s: hazard.s - 3, safe: 0 });
+    const events = fly(flight, () => ({ ...still, goal: { x: hazard.x, y: 4 } }), 0.5);
+    expect(events).toContainEqual({ type: 'multiplier', value: 1, up: false });
+    expect(flight).toMatchObject({ multiplier: 1, combo: 0 });
   });
 
   it.each([
