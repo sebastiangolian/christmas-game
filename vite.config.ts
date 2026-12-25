@@ -5,7 +5,7 @@ export default defineConfig({
   // Relative URLs, so the build works under the GitHub Pages path and from any folder.
   base: './',
   plugins: [offline()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 900 },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1000 },
   // Some tests fly hundreds of nights. On a busy computer that takes a while.
   test: { include: ['tests/**/*.test.ts'], testTimeout: 60_000 },
 });

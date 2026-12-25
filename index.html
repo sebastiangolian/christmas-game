@@ -22,7 +22,15 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- What a slow connection shows until the game is here. -->
+      <main class="title loading">
+        <p class="eyebrow">Christmas Eve, one hour before dawn</p>
+        <h1><span>Starlight</span> <span>Sleigh</span></h1>
+        <p role="status">Santa is packing the sleigh...</p>
+        <noscript><p>This game needs JavaScript.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
