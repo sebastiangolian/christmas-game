@@ -1841,12 +1841,10 @@ test('two sleighs side by side: each hand has its own keys, and the first one ge
   const [left, right] = await places();
   await page.keyboard.down('KeyA');
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(350);
+  await expect.poll(async () => (await places())[0]).toBeLessThan(left - 1);
+  await expect.poll(async () => (await places())[1]).toBeGreaterThan(right + 1);
   await page.keyboard.up('KeyA');
   await page.keyboard.up('ArrowRight');
-  const [further, away] = await places();
-  expect(further).toBeLessThan(left - 1);
-  expect(away).toBeGreaterThan(right + 1);
   // Space throws only for the first one; Santa throws for the second.
   await page.keyboard.press('Space');
   expect(await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(window.sleigh.duel!.flights.map(({ presents }) => presents.length)))))).toEqual([1, 0]);
@@ -1897,11 +1895,10 @@ test('two gamepads and two halves of a screen steer two sleighs', async ({ page 
   const places = () => page.evaluate(() => [window.sleigh.duel!.placeOf(0).x, window.sleigh.duel!.placeOf(1).x] as const);
   const before = await places();
   await wish(-1, 1);
-  await page.waitForTimeout(350);
+  await expect.poll(async () => (await places())[0]).toBeLessThan(before[0] - 1);
+  await expect.poll(async () => (await places())[1]).toBeGreaterThan(before[1] + 1);
   await wish(0, 0);
   const after = await places();
-  expect(after[0]).toBeLessThan(before[0] - 1);
-  expect(after[1]).toBeGreaterThan(before[1] + 1);
   await expect(page.getByRole('region', { name: 'Side by side' })).toContainText('The left stick steers');
   // Two fingers, one on each half.
   const touch = (type: string, id: number, x: number) => page.evaluate(([type, id, x]) => document.querySelector('.scene')!.dispatchEvent(new PointerEvent(type as string, { pointerId: id as number, pointerType: 'touch', clientX: x as number, clientY: 400, bubbles: true })), [type, id, x] as const);
@@ -1910,10 +1907,8 @@ test('two gamepads and two halves of a screen steer two sleighs', async ({ page 
   await touch('pointerdown', 12, width * 0.8);
   await touch('pointermove', 11, width * 0.2 + 60);
   await touch('pointermove', 12, width * 0.8 - 60);
-  await page.waitForTimeout(300);
-  const drawn = await places();
-  expect(drawn[0]).toBeGreaterThan(after[0] + 1);
-  expect(drawn[1]).toBeLessThan(after[1] - 1);
+  await expect.poll(async () => (await places())[0]).toBeGreaterThan(after[0] + 1);
+  await expect.poll(async () => (await places())[1]).toBeLessThan(after[1] - 1);
   // A tap throws for the half that it is on.
   await touch('pointerup', 12, width * 0.8 - 60);
   await touch('pointerdown', 13, width * 0.8);
