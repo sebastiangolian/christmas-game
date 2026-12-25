@@ -107,6 +107,8 @@ export class Game {
   private party: Party | null = null;
   /** Two sleighs at once. `flight` is the one on the right. */
   duel: Duel | null = null;
+  /** Races won today by the two on the left and on the right, as long as they are the same two. */
+  private wins: { who: string; count: [number, number] } = { who: '', count: [0, 0] };
   private readonly duelInput: DuelInput;
   private readonly duelHud: DuelHud;
   /** Pieces for the tree that this flight has brought. */
@@ -828,7 +830,7 @@ export class Game {
     } else if (state === 'turn') {
       menus.turn(this.party!);
     } else if (state === 'duel') {
-      menus.duel(this.duel!);
+      menus.duel(this.duel!, this.wins.count);
     } else if (state === 'paused' && this.duel) {
       const { racers } = this.duel;
       menus.pause(this.night, this.saved.settings, [], undefined, racers.map(({ name, gentle }, i) => `${escape(name)}: ${howTo(this.duelInput.hands[i]!, i as 0 | 1, gentle)}`).join('<br />'));
@@ -855,6 +857,10 @@ export class Game {
     this.landed = flight;
     this.log();
     if (this.duel) {
+      const { racers, winner } = this.duel;
+      const who = racers.map(({ name }) => name).join('\n');
+      if (this.wins.who !== who) this.wins = { who, count: [0, 0] };
+      if (winner !== null) this.wins.count[winner]++;
       this.saved.logbook = enter(this.saved.logbook, this.duel.flights[0]);
       save(this.saved);
       return this.enter('duel');

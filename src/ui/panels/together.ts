@@ -38,8 +38,8 @@ export const gather = (players: readonly (Player & { seat?: number })[], courses
     </section>`;
 };
 
-/** A race of two is over. */
-export const duel = ({ racers, flights, winner, middles, night }: Duel): string => {
+/** A race of two is over. `wins`: of all races of these two. */
+export const duel = ({ racers, flights, winner, middles, night }: Duel, wins: readonly [number, number]): string => {
   const name = (player: 0 | 1): string => escape(racers[player].name);
   const firsts = (player: 0 | 1): number => [...middles.values()].filter((who) => who === player).length;
   const order = (winner === 0 || winner === null ? [0, 1] : [1, 0]) as (0 | 1)[];
@@ -48,6 +48,7 @@ export const duel = ({ racers, flights, winner, middles, night }: Duel): string 
       <p class="eyebrow">Side by side, ${night.name}</p>
       <h2 id="panel-title">${winner === null ? 'A draw!' : `${name(winner)} wins!`}</h2>
       <ol class="standings" aria-label="Standings">${order.map((player, i) => `<li><i>${winner === null ? '' : `${i + 1}.`}</i><span>${name(player)}<small>${flights[player].delivered} presents, ${firsts(player)} golden</small></span><b>${number.format(flights[player].score)}</b></li>`).join('')}</ol>
+      ${wins[0] + wins[1] > 1 ? `<p class="wins">Races won: ${name(0)} <strong>${wins[0]}</strong>, ${name(1)} <strong>${wins[1]}</strong></p>` : ''}
       <div class="buttons">
         <button type="button" class="main-button" data-action="duel" data-focus>${icons.play} Once more</button>
         <button type="button" data-action="gather">Change the players</button>

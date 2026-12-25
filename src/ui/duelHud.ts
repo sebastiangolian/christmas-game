@@ -7,6 +7,8 @@ import { escape } from './text';
 const number = new Intl.NumberFormat('en-US');
 /** Metres during which both read how to steer. */
 const TOLD_UNTIL = 95;
+/** Milliseconds for the name of whoever was first in the middle. */
+const FIRST_TIME = 1600;
 /** Then for a while what the chimneys in the middle are. */
 const MIDDLE_UNTIL = 330;
 
@@ -31,6 +33,8 @@ export class DuelHud {
   readonly element = document.createElement('div');
   private readonly shown = new Map<string, string>();
   private readonly scores = [0, 0];
+  private racers: Duel['racers'] | null = null;
+  private first: { text: string; at: number } | null = null;
 
   constructor(onPause: () => void) {
     this.element.className = 'duel';
@@ -61,6 +65,7 @@ export class DuelHud {
   begin({ racers }: Duel, colors: readonly [string, string]): void {
     this.shown.clear();
     this.scores.fill(0);
+    [this.racers, this.first] = [racers, null];
     this.element.querySelector('.floats')!.replaceChildren();
     racers.forEach(({ name }, player) => {
       this.set(`name${player}`, escape(name));
@@ -90,15 +95,17 @@ export class DuelHud {
     this.style('sleigh', 'left', percent);
     const next = flights[1].course.targetsUpTo(s + 200).some(({ target }) => target!.gold && target!.s > s && target!.s < s + 130);
     const isNarrow = window.innerWidth < 560 && window.innerWidth < window.innerHeight;
-    this.set('lead', s < MIDDLE_UNTIL && next && !duel.middles.size ? 'The golden one in the middle: who is first?' : isNarrow && s < TOLD_UNTIL ? 'Turn the phone on its side: more room for both' : '');
+    const first = this.first && performance.now() - this.first.at < FIRST_TIME ? this.first.text : '';
+    this.set('lead', first || (s < MIDDLE_UNTIL && next && !duel.middles.size ? 'The golden one in the middle: who is first?' : isNarrow && s < TOLD_UNTIL ? 'Turn the phone on its side: more room for both' : ''));
   }
 
   react(player: 0 | 1, event: FlightEvent, project: Project): void {
     if (event.type === 'delivered') {
       const at = project(event.x, event.target.y + 7, event.target.s);
       const first = event.target.gold;
+      if (first) this.first = { text: `<b>${escape(this.racers![player].name)}</b> was first!`, at: performance.now() };
       if (at) at.x += (player ? 1 : -1) * 70;
-      this.float(at, `${first ? 'First! ' : event.perfect ? 'Perfect! ' : ''}+${number.format(event.points)}`, first || event.perfect ? 'perfect' : 'good');
+      this.float(at, `${event.perfect ? 'Perfect! ' : ''}+${number.format(event.points)}`, first || event.perfect ? 'perfect' : 'good');
     } else if (event.type === 'wasted') {
       this.float(project(event.x, 2, event.s + 6), 'Missed', 'bad');
     } else if (event.type === 'hit') {

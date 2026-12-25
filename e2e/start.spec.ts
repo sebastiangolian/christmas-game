@@ -1867,6 +1867,12 @@ test('two sleighs side by side: each hand has its own keys, and the first one ge
   await page.getByRole('button', { name: 'Once more' }).click();
   await expect(display).toBeVisible();
   expect(await page.evaluate(() => window.sleigh.night.land)).not.toBe(land);
+  await page.evaluate(() => {
+    for (let i = 0; i < 400 && window.sleigh.state !== 'duel'; i++) window.sleigh.skip(0.5);
+  });
+  await expect(page.getByText(/Races won: Zosia \d, <b>Ben<\/b> \d/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Once more' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Once more' }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Leave the flight' }).click();
   await expect(display).toBeHidden();
