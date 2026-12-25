@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { smoothstep } from '../core/math';
 import { Random } from '../core/random';
-import { CHUNK, xOf, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
+import { CHUNK, FEAST, xOf, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
 import type { Aim } from '../game/events';
 import { crossing, type Flight } from '../game/flight';
 import { WAGONS } from '../game/express';
@@ -146,6 +146,7 @@ const GREEN = new THREE.Color('#5dffa0');
 const GOLD = new THREE.Color('#ffc53a');
 /** Light over the open cars of the express. */
 const EXPRESS = new THREE.Color('#59c8ff');
+const FEASTING = new THREE.Color('#8f6bff');
 const WHITE = new THREE.Color('#ffffff');
 const INK = new THREE.Color(0.02, 0.04, 0.16);
 /** Lands with a ground as bright as the ring. */
@@ -185,7 +186,7 @@ class Pool<T extends THREE.Object3D> {
 }
 
 interface Beam extends THREE.Group {
-  userData: { material: THREE.ShaderMaterial; gift: THREE.Mesh; crest: THREE.Mesh };
+  userData: { material: THREE.ShaderMaterial; gift: THREE.Mesh; more: THREE.Mesh[]; crest: THREE.Mesh };
 }
 
 /** Everything in a flight that moves or can be collected. Reads the flight every frame. */
@@ -287,8 +288,10 @@ export class Actors {
       const top = new THREE.Mesh(crest, this.material);
       light.frustumCulled = icon.frustumCulled = top.frustumCulled = false;
       light.renderOrder = 3;
-      beam.add(light, icon, top);
-      beam.userData = { material, gift: icon, crest: top };
+      const more = [1, 2].map(() => new THREE.Mesh(gift, this.material));
+      for (const mesh of more) mesh.frustumCulled = false;
+      beam.add(light, icon, top, ...more);
+      beam.userData = { material, gift: icon, more, crest: top };
       return beam;
     }, this.group);
     this.ring = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2), aimMaterial());
@@ -360,11 +363,13 @@ export class Actors {
     }
     for (const house of flight.course.targetsUpTo(flight.s + 230)) {
       const target = house.target!;
-      if (target.s < flight.s - 6 || !inside(target) || flight.deliveredIds.has(target.id)) continue;
+      // Where many live, the light stays until the last present is thrown.
+      const more = flight.isFeasting(target) ? flight.roomFor(target) : 0;
+      if (target.s < flight.s - 6 || !inside(target) || (flight.deliveredIds.has(target.id) && !more)) continue;
       if (target.s >= flight.s + 230) continue;
-      const present = flight.presents.find((item) => item.target === target);
+      const present = more ? undefined : flight.presents.find((item) => item.target === target);
       // A thrown present is as good as delivered. Back to red would look like a miss.
-      this.placeBeam(target.drift ? { ...target, x: xOf(target, flight.s) } : target, present !== undefined || flight.aim.target === target, time, target.s - flight.s, present ? present.age / present.fallTime : null, target.gold ? GOLD : this.wish);
+      this.placeBeam(target.drift ? { ...target, x: xOf(target, flight.s) } : target, present !== undefined || flight.aim.target === target, time, target.s - flight.s, present ? present.age / present.fallTime : null, target.gold ? GOLD : target.feast ? FEASTING : this.wish, 1, target.feast ? more || FEAST.presents : 1);
     }
     const { express } = flight;
     if (express?.inView(flight.s) && flight.phase === 'flying') {
@@ -511,10 +516,10 @@ export class Actors {
     mesh.scale.setScalar(1.25);
   }
 
-  /** `coming`: how far a present on its way to this chimney has got, 0 to 1. */
-  private placeBeam(target: Target, good: boolean, time: number, ahead: number, coming: number | null, color: THREE.Color, tall = 1): void {
+  /** `coming`: how far a present on its way to this chimney has got, 0 to 1. `gifts`: so many are wanted. */
+  private placeBeam(target: Target, good: boolean, time: number, ahead: number, coming: number | null, color: THREE.Color, tall = 1, gifts = 1): void {
     const beam = this.beams.take();
-    const { material, gift, crest } = beam.userData;
+    const { material, gift, more, crest } = beam.userData;
     beam.position.set(target.x, target.y, -target.s);
     const width = 1 - (coming ?? 0) * 0.75;
     beam.scale.set(width, 1, width);
@@ -525,9 +530,16 @@ export class Actors {
     gift.visible = coming === null;
     gift.position.y = 3.1 + Math.sin(time * 3 + target.id) * 0.3;
     gift.rotation.y = time * 1.6;
+    more.forEach((mesh, i) => {
+      mesh.visible = coming === null && gifts > i + 1;
+      // Side by side, so everybody can count them.
+      mesh.position.set(i ? -3.1 : 3.1, gift.position.y - 0.2, 0);
+      mesh.rotation.y = -time * 1.6 - i;
+      mesh.scale.setScalar(1.5 * (good ? 1.2 : 1));
+    });
     crest.visible = target.gold && coming === null;
     crest.position.y = gift.position.y + 2.5;
-    gift.scale.setScalar((target.gold ? 1.5 : 1.15) * (good ? 1.2 : 1));
+    gift.scale.setScalar((target.gold || gifts > 1 ? 1.5 : 1.15) * (good ? 1.2 : 1));
   }
 
   private placeAim(aim: Aim, dt: number, visible: boolean): void {

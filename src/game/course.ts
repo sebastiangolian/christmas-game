@@ -42,10 +42,15 @@ export interface Target {
   gold: boolean;
   /** Its island drifts. `x` is where it is when a present is due, so the good line leads there. */
   drift?: Drift;
+  /** Many live here: there is room for `FEAST.presents` presents. */
+  feast?: true;
 }
 
 /** Where a chimney is, across the valley, for a sleigh at a distance. It depends on the way and not on the time, so everybody meets the same. */
 export const xOf = ({ x, s, drift }: Pick<Target, 'x' | 's' | 'drift'>, from: number): number => (drift ? x + drift.reach * Math.sin((from - s + drift.lead) / DRIFT.pace) : x);
+
+/** Presents for a house where many live, metres and seconds for the others behind the first one, and the least room to the next chimney. */
+export const FEAST = { presents: 3, reach: 24, reload: 0.15, room: 40, first: 300 };
 
 export interface House {
   kind: HouseKind;
@@ -188,7 +193,7 @@ export class Course {
   private readonly chunks = new Map<number, Chunk>();
   private complete = false;
   private contents: Contents | null = null;
-  private afloat = false;
+  private marked = false;
   private hung: { s: number; high: boolean }[] | null = null;
   private standing: Blocker[] | null = null;
   /** Where the last arch of a part stands, for the part behind it. */
@@ -203,7 +208,7 @@ export class Course {
 
   /** Marked houses in order, at least up to the given distance. */
   targetsUpTo(s: number): readonly House[] {
-    if (this.night.drifting && !this.afloat) this.letDrift();
+    if ((this.night.drifting || this.night.feasts) && !this.marked) this.mark();
     const { night, random, targetHouses } = this;
     const last = this.openFrom - OUTRO - (night.countdown ? COUNT_LENGTH : 0);
     while (!this.complete && (targetHouses.at(-1)?.s ?? 0) <= s) {
@@ -233,20 +238,22 @@ export class Course {
     return targetHouses;
   }
 
-  /** Not where something else already asks for all the attention. */
-  private letDrift(): void {
-    this.afloat = true;
+  /** Some houses are special, but not where something else already asks for all the attention. */
+  private mark(): void {
+    this.marked = true;
     const { night, seed } = this;
     const houses = this.targetsUpTo(this.openFrom);
     const busy = [...this.curtains, ...this.blockers].map(({ s }) => s);
-    for (const { target } of houses) {
-      const { id, x, s } = target!;
+    houses.forEach(({ target }, i) => {
+      const { id, x, s, gold } = target!;
       const lead = throwLead(night, s);
       const random = Random.for(seed, 613, id);
       const isCalm = busy.every((at) => at < s - lead - 45 || at > s - lead + 20);
       // First towards the middle, so that nobody has to look for it at the edge.
-      if (s > DRIFT.first && isCalm && Math.abs(x) < 12.5 && random.chance(night.drifting!)) target!.drift = { reach: DRIFT.reach * (random.chance(0.7) ? Math.sign(x) : -Math.sign(x)), lead };
-    }
+      if (s > DRIFT.first && isCalm && Math.abs(x) < 12.5 && random.chance(night.drifting ?? 0)) target!.drift = { reach: DRIFT.reach * (random.chance(0.7) ? Math.sign(x) : -Math.sign(x)), lead };
+      const room = (houses[i + 1]?.s ?? s) - s;
+      if (s > FEAST.first && s < this.countFrom && !gold && room > FEAST.room && !houses[i - 1]?.target!.feast && random.chance(night.feasts ?? 0)) target!.feast = true;
+    });
   }
 
   /** Ten, nine, eight: one chimney for every second to midnight. */

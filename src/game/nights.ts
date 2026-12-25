@@ -46,6 +46,8 @@ export interface Night {
   curtains?: number;
   /** Share of the marked houses whose island drifts from side to side. */
   drifting?: number;
+  /** Share of the marked houses where many live: they catch three presents in a row. */
+  feasts?: number;
   /** So many times something dangerous stands right between two chimneys, in the middle of the way. */
   blockers?: number;
   /** The last chimneys are the last seconds of the year: a way from side to side, and nothing dangerous on it. */
@@ -247,6 +249,7 @@ export const NIGHTS: readonly Night[] = [
     speed: [27, 31],
     gap: [58, 41],
     rhythm: RHYTHMS.gallop,
+    feasts: 0.6,
     blockers: 4,
     edition: 4,
     earlier: [{ rhythm: undefined }, { rhythm: [0.6, 1.2, 0.6, 1.6] }, {}],
@@ -307,7 +310,7 @@ export const ENDLESS: Night = {
 export const courseId = ({ id, edition }: Night): string => (edition ? `${id}-${edition}` : id);
 
 /** Nights as they were before their houses moved. */
-export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, blockers: undefined, drifting: undefined, ...before, edition: i ? i + 1 : undefined })));
+export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, blockers: undefined, drifting: undefined, feasts: undefined, ...before, edition: i ? i + 1 : undefined })));
 
 /** Where the best flight over the second course of a night is kept. A course that has changed gets a new edition: a ghost of the old one would fly through its houses. */
 export const daringCourse = ({ id, daringly }: Night): string => `${id}!${daringly?.edition ?? ''}`;

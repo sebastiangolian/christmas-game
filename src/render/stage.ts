@@ -427,6 +427,8 @@ export class Stage {
         this.sleigh.celebrate();
         for (let i = 0; i < 3; i++) this.burst(event.x, event.y, event.s - 2, CROWN_COLORS, 60, 9 + i * 5, 0.9);
       } else this.burst(event.x, event.y, event.s, [new THREE.Color('#dfe9ff')], 22, 5, 0.6);
+    } else if (event.type === 'feast') {
+      this.burst(event.x, event.target.y + 0.5, event.target.s, partyColors(event.target.id * 7 + event.count), event.isFull ? 110 : 35, event.isFull ? 12 : 7);
     } else if (event.type === 'loaded') {
       this.sleigh.celebrate();
       const colors = partyColors(event.count * 13 + 5);
