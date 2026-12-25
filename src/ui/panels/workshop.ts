@@ -45,7 +45,7 @@ export const stable = ({ nights: progress, team }: Saved): string => {
     const swatch = `<i class="swatch swatch-${item.id}"></i>`;
     return hasTeam(progress, item)
       ? `<li><button type="button" class="sleigh" data-action="team" data-id="${item.id}" aria-pressed="${item === current}" ${item === current ? 'data-focus' : ''}>${swatch}<span>${item.name}</span></button></li>`
-      : `<li><button type="button" class="sleigh is-locked" data-action="team" data-id="${item.id}">${swatch}<span>${item.name}<small>${icons.letter}${totalWishes(progress)}/${item.wishes} wishes</small></span></button></li>`;
+      : `<li><button type="button" class="sleigh is-locked" data-action="team" data-id="${item.id}">${swatch}<span>${item.name}<small>${icons.letter}${totalWishes(progress)}/${item.wishes} letters</small></span></button></li>`;
   });
   return `
     <section class="panel" aria-labelledby="panel-title">
@@ -54,17 +54,17 @@ export const stable = ({ nights: progress, team }: Saved): string => {
         <h2 id="panel-title">Santa's workshop</h2>
       </header>
       ${tabs('stable')}
-      <p aria-live="polite" data-needs>${totalWishes(progress) === WISH_COUNT ? `You have granted all ${WISH_COUNT} wishes. No child was forgotten!` : `You have granted ${totalWishes(progress)} of ${WISH_COUNT} wishes. The map shows which nights still have letters.`}</p>
+      <p aria-live="polite" data-needs>${totalWishes(progress) === WISH_COUNT ? `You have answered all ${WISH_COUNT} letters. No child was forgotten!` : `You have answered ${totalWishes(progress)} of ${WISH_COUNT} letters. The map shows which nights still have some.`}</p>
       <ul class="sleighs">${items.join('')}</ul>
     </section>`;
 };
 
-const TALLY = [['stars', 'star', 'Stars'], ['wishes', 'letter', 'Letters'], ['wreaths', 'wreath', 'Nights with every wreath'], ['crowns', 'crown', 'Crowns']] as const;
+const TALLY = [['stars', 'star', 'Stars', 'Stars'], ['wishes', 'letter', 'Letters', 'Letters'], ['wreaths', 'wreath', 'Wreaths', 'Nights with every wreath'], ['crowns', 'crown', 'Crowns', 'Crowns']] as const;
 
 /** How much of everything the player has. */
-const tallies = (progress: Progress): string => {
+const tallies = (progress: Progress, named = false): string => {
   const all = collected(progress);
-  return `<p class="tallies">${TALLY.map(([key, icon, label]) => `<span class="${all[key][0] === all[key][1] ? 'is-full' : ''}">${icons[icon]}<span class="sr">${label}: </span><b>${all[key][0]}</b>/${all[key][1]}</span>`).join('')}</p>`;
+  return `<p class="tallies">${TALLY.map(([key, icon, name, label]) => `<span class="${all[key][0] === all[key][1] ? 'is-full' : ''}">${icons[icon]}<span class="sr">${label}: </span><b>${all[key][0]}</b>/${all[key][1]}${named ? `<small aria-hidden="true">${name}</small>` : ''}</span>`).join('')}</p>`;
 };
 
 const WORDS: Record<Triumph, { title: string; text: string }> = {
@@ -95,7 +95,7 @@ export const triumph = ({ nights: progress, logbook }: Saved, kind: Triumph, flo
         <div><dt>Presents</dt><dd>${number.format(logbook.presents)}</dd></div>
         <div><dt>Kilometres</dt><dd>${number.format(Math.round(logbook.metres / 1000))}</dd></div>
       </dl>
-      ${tallies(progress)}
+      ${tallies(progress, true)}
       <div class="buttons">${next}<button type="button" ${next ? '' : 'class="main-button" data-focus'} data-action="map">Journey</button></div>
     </section>`;
 };

@@ -64,7 +64,7 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
   blizzard: [
     { from: 'Noah, 7', text: 'Hit 15 chimneys right in the middle.', measure: 'perfects', goal: 15 },
     { from: 'Hania, 5', text: 'Collect 150 stars in the storm.', measure: 'stars', goal: 150 },
-    { from: 'The Snow Giant', text: 'Come and see me without a hit.', measure: 'unhurt', goal: 1 },
+    { from: 'The Snow Giant', text: 'Warm my heart without a single hit.', measure: 'unhurt', goal: 1 },
   ],
   candy: [
     { from: 'Pola, 6', text: 'Reach all 10 golden chimneys.', measure: 'golds', goal: 10 },

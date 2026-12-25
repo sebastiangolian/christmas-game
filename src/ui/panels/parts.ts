@@ -9,12 +9,12 @@ export const number = new Intl.NumberFormat('en-US');
 export const VOLUMES = ['off', 'quiet', 'medium', 'loud'] as const;
 export const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
 
-export const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
+export const PICTURE = { auto: 'Automatic', low: 'Fast', medium: 'Rich', high: 'Finest' } as const;
 
 export const LEVEL_TEXTS: Record<Level, { name: string; text: string }> = {
   gentle: { name: 'Gentle', text: 'Five hearts, and Santa throws the presents by himself.' },
   classic: { name: 'Classic', text: 'Three hearts, and you throw.' },
-  daring: { name: 'Daring', text: 'Two hearts, faster, on courses of their own. Three stars earn a crown. Today\'s flight and Endless Night stay classic.' },
+  daring: { name: 'Daring', text: 'Two hearts, and faster. Three stars earn a crown, and crowns bring sleighs.' },
 };
 
 /** What a level means, in a sentence. */
@@ -62,7 +62,7 @@ export const letters = (nightId: string, states: readonly WishState[]): string =
   const wishes = wishesOf(nightId);
   // A flight that is only for fun has no letters.
   if (!wishes.length || !states.length) return '';
-  return `<ul class="letters" aria-label="Wishes">${wishes
+  return `<ul class="letters" aria-label="Letters">${wishes
     .map(({ from, text, measure }, i) => {
       const { done, fresh, lost, progress } = states[i]!;
       return `<li class="${done ? 'is-done' : ''}${fresh ? ' is-fresh' : ''}${lost ? ' is-lost' : ''}">${done ? icons.check : wishIcon(measure)}<span><b>${from}</b>${text}</span><span class="${done ? 'sr' : 'letters-count'}">${done ? 'Granted' : lost ? '<small>Not on this flight</small>' : (progress ?? '')}</span></li>`;

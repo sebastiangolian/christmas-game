@@ -199,7 +199,7 @@ export const hasTeam = (progress: Progress, team: Team): boolean => totalWishes(
 /** The same for a team. */
 export const needOfTeam = (progress: Progress, { wishes }: Team): string => {
   const count = wishes - totalWishes(progress);
-  return count === 1 ? '1 more wish will bring them.' : `${count} more wishes will bring them.`;
+  return count === 1 ? '1 more letter will bring them.' : `${count} more letters will bring them.`;
 };
 
 /** The chosen team, or the reindeer when the choice is not available. */

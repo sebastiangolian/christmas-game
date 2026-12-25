@@ -34,7 +34,7 @@ it('tells about everything that a first flight brings', () => {
 
 it('keeps daring and usual flights apart', () => {
   const saved = start({ hollow: { rating: 3, score: 5000 } });
-  expect(land(saved, { level: 'daring', rating: 3, score: 3000 }).news).toEqual(['The crown of this night is yours!']);
+  expect(land(saved, { level: 'daring', rating: 3, score: 3000 }).news).toEqual(['Crown 1 of 10! It adds a golden ring to your tree.']);
   expect(saved.nights.hollow).toMatchObject({ score: 5000, daring: 3000, crown: true });
   expect(Object.keys(saved.traces)).toEqual([courseOf(first, TODAY, 'daring')]);
   land(saved, { score: 4000 });
