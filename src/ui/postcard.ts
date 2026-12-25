@@ -1,5 +1,5 @@
 export const GREETINGS = [
-  'Merry Christmas!', 'Happy Holidays!', 'Season\u2019s Greetings!', 'Peace and Joy!', 'Wesołych Świąt!', 'Frohe Weihnachten!', 'Joyeux Noël !', '¡Feliz Navidad!',
+  'Merry Christmas!', 'Happy New Year!', 'Happy Holidays!', 'Season\u2019s Greetings!', 'Peace and Joy!', 'Wesołych Świąt!', 'Frohe Weihnachten!', 'Joyeux Noël !', '¡Feliz Navidad!',
 ] as const;
 
 export interface Card {

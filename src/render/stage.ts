@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { Flight, FlightEvent } from '../game/flight';
 import { Actors, partyColors } from './actors';
+import { firework } from './fireworks';
 import { GIANT_PLACE, Finale, TREE_AHEAD } from './finale';
 import { GiantView } from './giantView';
 import { Ghost } from './ghost';
@@ -9,7 +10,7 @@ import { CARS } from '../game/express';
 import { Giant } from '../game/giant';
 import type { Rival } from '../game/trace';
 import { landAt } from '../game/nights';
-import { landBetween, type LandLook } from './lands';
+import { landBetween, LANDS, type LandLook } from './lands';
 import { shared } from './materials';
 import { SLEIGHS, type SleighLook } from '../game/sleighs';
 import { TEAMS, type Team } from '../game/teams';
@@ -96,6 +97,8 @@ export class Stage {
   private hurry = 0;
   /** In the workshop the camera looks at the sleigh from the side. */
   portrait: { x: number; y: number; width: number; height: number; team: boolean } | null = null;
+  /** Seconds until the next firework in the far sky. */
+  private untilFirework = 1;
   /** Called when the train greets the sleigh. */
   onWhistle: () => void = () => undefined;
   /** No shaking, leaning or speed blur. */
@@ -136,6 +139,7 @@ export class Stage {
     shadow.normalBias = 0.05;
     this.scene.fog = new THREE.Fog('#000000', 10, 100);
     this.scene.add(this.sky.mesh, this.moonlight, this.moonlight.target, this.ambient, this.sparks.points, this.snowfall.points, this.actors.group, this.sleigh.group, this.lamp, this.treeGlow, this.heartGlow);
+    this.actors.onRocket = (x, y, s) => firework(this.sparks, { x, y, z: -s, size: 1.1, force: 10, sparks: 60 });
     this.setQuality(quality);
   }
 
@@ -411,6 +415,7 @@ export class Stage {
     this.magpie?.update(flight, time, dt);
     if (this.train?.update(flight.express!, flight.s, dt, this.sparks)) this.onWhistle();
     this.trailSnowballs(flight, dt);
+    if (land === LANDS.newyear) this.celebrateFarAway(flight, dt);
     this.playFountains(dt);
     this.playRockets(flight, dt);
     this.sparks.update(dt);
@@ -500,6 +505,15 @@ export class Stage {
     const z = Math.round((-flight.s - 30) / texel) * texel;
     this.moonlight.target.position.set(0, 0, z);
     this.moonlight.position.copy(SKY_LIGHT).multiplyScalar(100).add(this.moonlight.target.position);
+  }
+
+  /** The whole town lets off fireworks. They stay high and at the sides, where nobody has to steer. */
+  private celebrateFarAway(flight: Flight, dt: number): void {
+    this.untilFirework -= dt;
+    if (this.untilFirework > 0 || this.finale?.running) return;
+    this.untilFirework = this.still ? 2.6 : 0.5 + Math.random() * 0.8;
+    const side = Math.random() < 0.5 ? -1 : 1;
+    firework(this.sparks, { x: side * (22 + Math.random() * 75), y: 62 + Math.random() * 26, z: -flight.s - 150 - Math.random() * 50, force: 24, size: 3.4, sparks: 70, carry: flight.speed * 0.5 });
   }
 
   private trailSnowballs(flight: Flight, dt: number): void {

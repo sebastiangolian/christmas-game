@@ -534,3 +534,16 @@ test('a family plays together on one computer', async ({ page }) => {
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
 });
+
+test("New Year's Eve counts down to midnight", async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('newyear');
+    const { flight } = window.sleigh;
+    while (flight.finish - flight.s > flight.speed * 5) window.sleigh.skip(0.1);
+  });
+  await expect(page.locator('.float-count', { hasText: /^[1-5]$/ }).first()).toBeVisible();
+  await expect(page.locator('.float-count', { hasText: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole('heading', { name: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
+});

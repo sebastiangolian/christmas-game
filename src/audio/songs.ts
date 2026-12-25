@@ -136,6 +136,18 @@ const comeAllYe: Song = {
   chords: 'G G D G G Em D A D G C D D G G G G Am D D G',
 };
 
+const auldLangSyne: Song = {
+  title: 'Auld Lang Syne (Scottish folk tune)',
+  tempo: 138,
+  meter: 4,
+  melody: `
+    -:3 C4 | F4:1.5 F4:.5 F4 A4 | G4:1.5 F4:.5 G4 A4 | F4:1.5 F4:.5 A4 C5 | D5:3 D5 |
+    C5:1.5 A4:.5 A4 F4 | G4:1.5 F4:.5 G4 A4 | F4:1.5 D4:.5 D4 C4 | F4:3 D5 |
+    C5:1.5 A4:.5 A4 F4 | G4:1.5 F4:.5 G4 D5 | C5:1.5 A4:.5 A4 C5 | D5:3 F5 |
+    C5:1.5 A4:.5 A4 F4 | G4:1.5 F4:.5 G4 A4 | F4:1.5 D4:.5 D4 C4 | F4:4`,
+  chords: 'F F C F Bb F C Bb F F C F Bb F C Bb F',
+};
+
 export const SONGS: Record<Land, Song> = {
   hollow: jingleBells,
   pines: christmasTree,
@@ -146,6 +158,7 @@ export const SONGS: Record<Land, Song> = {
   candy: sugarPlum,
   clouds: angels,
   pole: comeAllYe,
+  newyear: auldLangSyne,
 };
 
 export interface Note {

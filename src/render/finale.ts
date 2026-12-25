@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { Builder } from './builder';
+import { firework } from './fireworks';
 import { shared, solidMaterial, BEND_GLSL } from './materials';
 import type { Land } from '../game/nights';
-import { santasHome } from './models/toys';
+import { midnightClock, santasHome } from './models/toys';
 import { floatingGround } from './models/clouds';
 import { fir, present, star, villager } from './models/props';
 import { pointScale, type Sparks } from './points';
@@ -55,7 +56,7 @@ export class Finale {
   private readonly places: { x: number; z: number; turn: number; phase: number; mesh: number; slot: number }[] = [];
 
   /** `glow` belongs to the scene: a light that comes and goes would make every material compile again. */
-  constructor(private readonly glow: THREE.PointLight, land: Land = 'hollow') {
+  constructor(private readonly glow: THREE.PointLight, private readonly land: Land = 'hollow') {
     const tree = new THREE.Mesh(treeShape(), this.tree);
     tree.castShadow = tree.receiveShadow = true;
     const b = new Builder();
@@ -71,6 +72,16 @@ export class Finale {
       const mesh = new THREE.Mesh(home.build().geometry, this.people);
       mesh.position.set(37, -0.2, -24);
       mesh.rotation.y = -0.5;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    }
+    if (land === 'newyear') {
+      const clock = new Builder();
+      midnightClock(clock);
+      const mesh = new THREE.Mesh(clock.build().geometry, this.people);
+      mesh.position.set(-31, -0.2, -30);
+      mesh.rotation.y = 0.35;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       this.group.add(mesh);
@@ -146,7 +157,7 @@ export class Finale {
     this.crowd.forEach((mesh) => (mesh.instanceMatrix.needsUpdate = true));
     // Fireworks: none, a few, or a sky full of them.
     if (this.running && this.rating > 0 && this.clock > 2.4) {
-      this.rockets += dt * [0, 0.7, 1.5, 3][this.rating]!;
+      this.rockets += dt * [0, 0.7, 1.5, 3][this.rating]! * (this.land === 'newyear' ? 1.8 : 1);
       for (; this.rockets > 1; this.rockets--) this.firework(sparks);
     }
   }
@@ -161,23 +172,7 @@ export class Finale {
   }
 
   private firework(sparks: Sparks): void {
-    const x = (Math.random() - 0.5) * 80;
-    const y = 30 + Math.random() * 18;
-    const z = -this.s - 12 - Math.random() * 30;
-    const hue = Math.random();
-    const color = new THREE.Color().setHSL(hue, 0.95, 0.62);
-    const fade = new THREE.Color().setHSL((hue + 0.12) % 1, 0.95, 0.5);
-    const round = Math.random() < 0.6;
-    for (let i = 0; i < 80; i++) {
-      const up = 1 - (2 * (i + 0.5)) / 80;
-      const angle = i * 2.39996;
-      const force = round ? 13 : 7 + (i % 3) * 5;
-      const flat = Math.sqrt(1 - up * up);
-      sparks.add({
-        x, y, z, vx: Math.cos(angle) * flat * force, vy: up * force, vz: Math.sin(angle) * flat * force,
-        life: 1.3 + Math.random() * 0.7, size: 1.5, grow: 0.3, color, fade, strength: 1.6, gravity: 4.5, drag: 1.1,
-      });
-    }
+    firework(sparks, { x: (Math.random() - 0.5) * 80, y: 30 + Math.random() * 18, z: -this.s - 12 - Math.random() * 30 });
   }
 
   private makeBulbs(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {

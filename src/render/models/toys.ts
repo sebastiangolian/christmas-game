@@ -4,7 +4,7 @@ import type { Builder } from '../builder';
 import { present, star } from './props';
 
 /** Decorations of the North Pole, where Santa and the elves live and work. */
-export type ToyKind = 'workshop' | 'nutcracker' | 'northPole' | 'teddy' | 'blocks' | 'bauble' | 'elves' | 'penguins';
+export type ToyKind = 'workshop' | 'nutcracker' | 'northPole' | 'teddy' | 'blocks' | 'bauble' | 'elves' | 'penguins' | 'skyLanterns';
 
 const FAIRY = ['#ff4b4b', '#ffd34d', '#58e07c', '#5aa8ff', '#ff7ae0'];
 const SNOW: [string, string] = ['#c9d9ff', '#ffffff'];
@@ -74,7 +74,41 @@ export const santasHome = (b: Builder): void => {
   b.halo([0, 6, 8], '#ffb45e', 26);
 };
 
+/** The clock of the town at midnight, behind the tree of New Year's Eve. */
+export const midnightClock = (b: Builder): void => {
+  b.box(9, 40, 9, { paint: ['#3a2a5c', '#7a5f9c'], at: [0, 20, 0], snow: 0 });
+  for (const y of [6, 14, 22, 37.5]) b.box(10, 0.7, 10, { paint: GOLD, at: [0, y, 0], snow: 0.6, glow: 0.12 });
+  for (const y of [9.5, 17.5]) for (const x of [-2.5, 0, 2.5]) arched(b, x, y, 4.5, 1.1, 2.6);
+  b.tube(5, 5, 0.6, { paint: GOLD, at: [0, 30, 4.5], turn: [Math.PI / 2, 0, 0], snow: 0, glow: 0.3 }, 36);
+  b.tube(4.4, 4.4, 0.7, { paint: ['#ffe9b0', '#fff8e0'], at: [0, 30, 4.6], turn: [Math.PI / 2, 0, 0], glow: 0.85 }, 36);
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    b.box(i % 3 ? 0.25 : 0.45, i % 3 ? 0.7 : 1.1, 0.2, { paint: '#2a1a3c', at: [Math.sin(angle) * 3.6, 30 + Math.cos(angle) * 3.6, 5], turn: [0, 0, -angle], glow: 0.001 });
+  }
+  // Both hands are at the top.
+  b.box(0.5, 2.6, 0.2, { paint: '#2a1a3c', at: [0, 31.1, 5.05], glow: 0.001 });
+  b.box(0.26, 3.7, 0.2, { paint: '#c01d38', at: [0, 31.6, 5.15], glow: 0.001 });
+  b.add(new THREE.ConeGeometry(7.6, 12, 4), { paint: ['#2c1c50', '#5a3f86'], at: [0, 44, 0], turn: [0, Math.PI / 4, 0], snow: 0.7 });
+  star(b, [0, 51, 0], 1.6, '#ffe27a', 2);
+  b.halo([0, 51, 0], '#ffe27a', 10).halo([0, 30, 6], '#ffd98a', 17);
+  for (const side of [-1, 1]) b.lights([[side * 4.8, 38, 4.8], [0, 50, 0.4]], 12, FAIRY, 0.22);
+};
+
 export const TOYS: Record<ToyKind, { variants: number; make: (b: Builder, random: Random) => void }> = {
+  /** Paper lanterns that rise into the sky on New Year's Eve. */
+  skyLanterns: {
+    variants: 4,
+    make: (b, r) => {
+      for (let i = 0; i < 6; i++) {
+        const at: [number, number, number] = [r.range(-9, 9), r.range(13, 42), r.range(-9, 9)];
+        const paper = r.pick([['#ff7a2e', '#ffd98a'], ['#ff5a4a', '#ffc08a'], ['#ffb03c', '#fff0b8']] as const);
+        b.tube(0.95, 0.7, 1.9, { paint: [paper[0], paper[1]], at, glow: 1.05, sway: 0.7, snow: 0 }, 10);
+        b.ball(0.95, { paint: paper[1], at: [at[0], at[1] + 0.95, at[2]], scale: [1, 0.45, 1], glow: 0.9, sway: 0.7, snow: 0 }, 10);
+        b.ring(0.7, 0.07, { paint: '#5b2a1c', at: [at[0], at[1] - 0.95, at[2]], turn: [Math.PI / 2, 0, 0], sway: 0.7, snow: 0 }, 10);
+        b.halo(at, '#ff9a3c', 5.5);
+      }
+    },
+  },
   /** Where the presents are made. */
   workshop: {
     variants: 3,

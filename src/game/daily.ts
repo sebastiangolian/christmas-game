@@ -36,8 +36,9 @@ export const dailyFlight = (day: string): { night: Night; twist: Twist } => {
   const n = number(day);
   const random = Random.for(n, 24);
   // Neighbouring days never share the land or the twist.
-  const lands = NIGHTS.filter(({ giantAt }) => giantAt === undefined);
-  const base = lands[(n * 3) % lands.length]!;
+  const lands = NIGHTS.filter(({ giantAt, land }) => giantAt === undefined && land !== 'newyear');
+  // Fireworks belong to the last day of the year.
+  const base = day.endsWith('-12-31') ? NIGHTS.find(({ land }) => land === 'newyear')! : lands[(n * 3) % lands.length]!;
   const twist = TWISTS[n % TWISTS.length]!;
   const { ending: _, ...calm } = base;
   const night = { ...calm, id: 'daily', name: "Today's flight", hint: twist.text, seed: random.int(1, 1e6), length: 1800 };

@@ -186,7 +186,7 @@ test('arrow keys move through the map', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('button', { name: /Whispering Pines/ })).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('button', { name: /Endless Night/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /Today/ })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeFocused();
 });

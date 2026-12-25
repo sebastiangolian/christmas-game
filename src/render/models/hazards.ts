@@ -193,6 +193,40 @@ const bolt = (b: Builder): void => {
   b.halo([0, -6, 0], '#ffe45c', 9);
 };
 
+/** Paper and stick of a rocket. The ground is the origin. */
+const rocket = (b: Builder): void => {
+  b.tube(0.55, 0.55, 2.2, { paint: ['#c01d38', '#ff5a6e'], at: [0, 2.7, 0], snow: 0, glow: 0.35 }, 12);
+  for (const y of [2.1, 2.9]) b.tube(0.58, 0.58, 0.3, { paint: '#ffd45c', at: [0, y, 0], snow: 0, glow: 0.6 }, 12);
+  b.add(new THREE.ConeGeometry(0.85, 1.4, 12), { paint: ['#ffd45c', '#fff3b0'], at: [0, 4.5, 0], snow: 0, glow: 0.6 });
+  b.tube(0.08, 0.08, 3.6, { paint: '#c98a4a', at: [0.35, 1.5, 0], snow: 0 }, 5);
+  b.halo([0, 3, 0], '#ff6a4a', 6);
+};
+
+/** The crate that rockets start from, with warning lights like every obstacle. */
+const launcher = (b: Builder): void => {
+  b.box(2.6, 1.1, 2.6, { paint: ['#5b3a24', '#a9764c'], at: [0, 0.55, 0], snow: 0.5 });
+  for (const side of [-1, 1]) b.box(0.16, 1.2, 2.7, { paint: '#e2304a', at: [side * 0.9, 0.56, 0], snow: 0 });
+  b.lights([[-1.4, 1.2, 1.4], [1.4, 1.2, 1.4]], 6, ['#ff4b4b', '#ffd34d'], 0.15);
+};
+
+/** Shows where a rocket will fly, one metre high; instances stretch it. */
+const sight = (b: Builder): void => {
+  b.tube(1, 1, 1, { paint: '#ffb45e', at: [0, 0.5, 0], glow: 0.8 }, 6);
+};
+
+/** Sparks that a rocket leaves behind, all the way up. Many small ones around a dim core: a bright column would dazzle. */
+const trail = (b: Builder): void => {
+  const random = Random.for(12, 31);
+  b.tube(0.3, 0.5, 26, { paint: ['#ff7a3c', '#ffc86b'], at: [0, 13, 0], glow: 0.6, snow: 0 }, 8);
+  for (let i = 0; i < 150; i++) {
+    const angle = i * 2.4;
+    const far = random.range(0.25, 1);
+    b.add(new THREE.OctahedronGeometry(random.range(0.18, 0.4), 0), {
+      paint: random.pick(['#ffd45c', '#ff9a3c', '#ff6a7a', '#fff0b8']), at: [Math.cos(angle) * far, (i / 150) * 26, Math.sin(angle) * far], turn: [angle, i, 0], glow: 1.05, snow: 0,
+    });
+  }
+};
+
 /** A dark goose, so it stands out over clouds and snow, with a red scarf. It flies to the right. The wings are apart, so they can beat. */
 const goose = (b: Builder): void => {
   b.ball(0.62, { paint: ['#e9ecfa', '#27305f'], at: [0, 0, 0], scale: [1.5, 0.85, 0.85], snow: 0, glow: 0.05 }, 12);
@@ -279,7 +313,7 @@ const plane = (b: Builder): void => {
   }
 };
 
-const MODELS = { jack, spring, box, plane, thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
+const MODELS = { rocket, launcher, sight, trail, jack, spring, box, plane, thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
 
 export type HazardModel = keyof typeof MODELS;
 

@@ -299,6 +299,7 @@ export class Game {
     } else if (action === 'postcard') {
       this.state = 'postcard';
       document.body.dataset.state = 'postcard';
+      this.greeting = GREETINGS.indexOf(this.night.land === 'newyear' ? 'Happy New Year!' : 'Merry Christmas!');
       this.photo = this.stage.photo(PHOTO.width, PHOTO.height);
       const probe = { files: [new File([''], 'card.jpg', { type: 'image/jpeg' })] };
       this.menus.postcard(navigator.canShare?.(probe) ?? false, this.saved.signature);
@@ -349,7 +350,7 @@ export class Game {
   private showCard(): void {
     const { night, flight } = this;
     this.card = drawCard(this.photo!, {
-      greeting: GREETINGS[this.greeting]!, from: this.saved.signature.trim(), place: `${night.land === 'pole' ? 'at' : 'in'} ${NIGHTS.find(({ land }) => land === night.land)!.name.replace(/^The /, 'the ')}`,
+      greeting: GREETINGS[this.greeting]!, from: this.saved.signature.trim(), place: `${night.land === 'pole' ? 'at' : night.land === 'newyear' ? 'on' : 'in'} ${NIGHTS.find(({ land }) => land === night.land)!.name.replace(/^The /, 'the ')}`,
       delivered: flight.delivered, rating: rate(flight).rating, date: new Date(),
     });
     // Half the size is enough on the screen and quick to make while somebody types.

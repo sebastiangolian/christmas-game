@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Hazard } from '../src/game/course';
-import { distanceTo, geeseAt, GEYSER, geyserHeight, hazardShapes, JACK, jackHeight, planeAt, thunderAt, THUNDER_PERIOD } from '../src/game/hazards';
+import { distanceTo, geeseAt, GEYSER, geyserHeight, hazardShapes, JACK, jackHeight, planeAt, thunderAt, THUNDER_PERIOD, ROCKET, rocketAt } from '../src/game/hazards';
 
 const geyser: Hazard = { id: 1, kind: 'geyser', x: 3, y: 0, s: 100, phase: 1 };
 const moments = Array.from({ length: 200 }, (_, i) => (i / 200) * GEYSER.period);
@@ -51,4 +51,29 @@ it('a jack rests in his box for a while and a toy plane never leaves its circle'
     const { x, s } = planeAt(plane, time);
     expect(Math.hypot(x - 2, s - 100)).toBeCloseTo(4.2, 5);
   }
+});
+
+it('a rocket warns for a second before it flies, and its sparks go out', () => {
+  const hazard: Hazard = { id: 5, kind: 'rocket', x: 0, y: 0, s: 100, phase: 1 };
+  let warned = 0;
+  let starts = 0;
+  let hot = 0;
+  for (let time = 0; time < ROCKET.period * 4; time += 1 / 60) {
+    const { warn, height } = rocketAt(hazard, time);
+    const dangerous = hazardShapes(hazard, time).length > 0;
+    if (warn > 0.05) warned += 1 / 60;
+    if (dangerous) {
+      hot += 1 / 60;
+      if (warned) {
+        starts++;
+        expect(warned).toBeGreaterThan(1);
+      }
+      warned = 0;
+      expect(warn).toBe(0);
+      expect(height).toBeGreaterThan(0);
+    }
+  }
+  expect(starts).toBeGreaterThanOrEqual(3);
+  // Most of the time the way is free.
+  expect(hot / (ROCKET.period * 4)).toBeLessThan(0.35);
 });
