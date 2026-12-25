@@ -5,14 +5,14 @@ import { PadMenu } from '../src/menuKeys';
 
 type Handler = (event: unknown) => void;
 
-const setup = () => {
+const setup = (onTap?: (x: number, y: number) => { x: number; y: number } | null) => {
   const page: Record<string, Handler> = {};
   const scene: Record<string, Handler> = {};
   vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), addEventListener: (type: string, handler: Handler) => (page[type] = handler) });
   vi.stubGlobal('HTMLInputElement', class {});
   const surface = { dataset: { active: 'true' }, clientWidth: 390, clientHeight: 844, addEventListener: (type: string, handler: Handler) => (scene[type] = handler), setPointerCapture: () => undefined };
   const onPause = vi.fn();
-  const input = new Input(surface as unknown as HTMLElement, () => ({ x: 0, y: 14 }), onPause);
+  const input = new Input(surface as unknown as HTMLElement, () => ({ x: 0, y: 14 }), onPause, onTap);
   const finger = (type: 'down' | 'move' | 'up', pointerId: number, clientX: number, timeStamp: number) =>
     scene[`pointer${type}`]!({ pointerType: 'touch', pointerId, clientX, clientY: 400, timeStamp });
   const key = (type: 'down' | 'up', code: string, more = {}) =>
@@ -40,6 +40,52 @@ describe('fingers', () => {
     expect(input.read().goal!.x).toBeGreaterThan(4);
     finger('up', 2, 150, 710);
     expect(input.read().throwing).toBe(false);
+  });
+
+  it('steer when they move, whatever rests on the glass', () => {
+    const { input, finger } = setup();
+    // The thumb that holds the tablet.
+    finger('down', 1, 14, 0);
+    finger('down', 2, 200, 3000);
+    expect(input.read().throwing).toBe(false);
+    finger('move', 2, 240, 3100);
+    expect(input.read().goal!.x).toBeGreaterThan(4);
+    finger('up', 2, 240, 3200);
+    // It trembles a little.
+    finger('move', 1, 17, 3300);
+    finger('down', 2, 300, 3400);
+    finger('move', 2, 260, 3500);
+    expect(input.read().goal!.x).toBeLessThan(-4);
+  });
+
+  it('give the steering back to a child who lets go for a moment, while the parent throws', () => {
+    const { input, finger } = setup();
+    finger('down', 1, 200, 0);
+    finger('move', 1, 230, 300);
+    finger('down', 2, 350, 400);
+    expect(input.read().throwing).toBe(true);
+    finger('up', 1, 230, 500);
+    finger('move', 2, 352, 600);
+    finger('down', 1, 200, 700);
+    expect(input.read().throwing).toBe(false);
+    finger('move', 1, 150, 800);
+    expect(input.read().goal!.x).toBeLessThan(-4);
+    // A throw that slips a little steers nothing.
+    finger('up', 2, 352, 900);
+    finger('down', 2, 350, 1000);
+    const { x } = input.read().goal!;
+    finger('move', 2, 380, 1900);
+    expect(input.read().goal!.x).toBe(x);
+  });
+
+  it('send the sleigh somewhere with a tap where Santa throws', () => {
+    const { input, finger } = setup((x) => (x > 100 ? { x: 7, y: 14 } : null));
+    finger('down', 1, 200, 0);
+    finger('up', 1, 203, 90);
+    expect(input.read()).toMatchObject({ goal: { x: 7, y: 14 }, throwing: false });
+    finger('down', 1, 50, 200);
+    finger('up', 1, 50, 290);
+    expect(input.read().throwing).toBe(true);
   });
 
   it('turn back at once after going past the edge', () => {

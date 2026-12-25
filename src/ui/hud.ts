@@ -13,7 +13,7 @@ import { escape } from './text';
 
 const HINTS: Record<Device, { steer: string; throw: string }> = {
   keys: { steer: 'Arrow keys steer the sleigh', throw: 'Space throws a present' },
-  mouse: { steer: 'Move the mouse to steer', throw: 'Click to throw a present' },
+  mouse: { steer: 'Steer with the mouse or the arrow keys', throw: 'Click to throw a present' },
   touch: { steer: 'Drag anywhere to steer', throw: 'Tap to throw' },
   pad: { steer: 'The left stick steers', throw: 'Press A to throw a present' },
 };
@@ -55,6 +55,8 @@ export class Hud {
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
   private expressHint = 0;
+  /** The player has moved the sleigh to the side on this flight. */
+  private steered = false;
 
   constructor(
     onPause: () => void,
@@ -84,6 +86,7 @@ export class Hud {
       <div class="powers" data-slot="powers"></div>
       <div class="post" data-post></div>
       <div class="hint" data-slot="hint"></div>
+      <div class="hand" aria-hidden="true">${icons.hand}</div>
       <button type="button" class="throw" data-throw aria-label="Throw a present">${icons.gift}</button>
       <div class="floats" aria-hidden="true"></div>
       <div class="hurt" aria-hidden="true"></div>`;
@@ -112,6 +115,7 @@ export class Hud {
     this.countdown = 11;
     this.set('lead', '');
     this.expressHint = 0;
+    this.steered = false;
     this.score = 0;
     this.floats.splice(0).forEach((item) => item.remove());
     this.element.classList.remove('is-hurt');
@@ -196,6 +200,8 @@ export class Hud {
     const read = flight.time > READING;
     this.post.classList.toggle('is-read', read);
     this.set('goals', read && flight.phase === 'flying' ? this.wishes.map((wish) => this.goal(wish, flight)).join('') : '');
+    this.steered ||= Math.abs(flight.x) > 2;
+    this.element.classList.toggle('shows-hand', !this.steered && !this.knowsHow && device === 'touch' && flight.phase === 'flying' && flight.time > 1.2);
     this.set('hint', this.hint(flight, device, dt));
     this.element.dataset.device = device;
     this.element.classList.toggle('is-gentle', flight.rules.autoThrow);
@@ -293,7 +299,7 @@ export class Hud {
   private hint(flight: Flight, device: Device, dt: number): string {
     const { giant } = flight;
     if (giant && !giant.warm && giant.warmth < 2) {
-      return giant.ready && flight.rules.autoThrow ? 'Fly in front of his heart' : 'He is only lonely. Throw presents at his heart!';
+      return `He is only lonely. ${flight.rules.autoThrow ? 'Fly in front of' : 'Throw presents at'} his heart!`;
     }
     const { theft } = flight;
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
@@ -305,8 +311,10 @@ export class Hud {
     // Whoever has finished the first night knows how to throw.
     if (this.knowsHow || flight.delivered > 1 || flight.phase !== 'flying') return '';
     const hints = HINTS[device];
-    if (flight.s < 75) return hints.steer;
-    if (flight.rules.autoThrow) return 'Fly over the glowing chimneys';
+    const tap = flight.rules.autoThrow && device === 'touch';
+    // Whoever has not steered yet has not found out how.
+    if (flight.s < 75 || !this.steered) return tap ? `${hints.steer}, or tap a chimney` : hints.steer;
+    if (flight.rules.autoThrow) return `Fly over the glowing chimneys${tap ? ', or tap them' : ''}`;
     return flight.aim.target ? `<b>Now!</b> ${hints.throw}` : `Put the ring on a glowing chimney. ${hints.throw}`;
   }
 
