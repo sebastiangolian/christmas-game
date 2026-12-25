@@ -274,6 +274,16 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .card-choices input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 /* Several players, one sleigh */
+.menus[data-open='gather'] .evening { width: min(58rem, 100%); }
+.evening { display: grid; gap: 0.4rem 1.6rem; align-items: start; }
+.evening > :is(header, .resume, p) { grid-column: 1 / -1; }
+.evening .resume { justify-self: center; }
+.evening h3 { margin-top: 0.4rem; text-align: left; }
+.evening .players { margin-top: 0.5rem; }
+.evening .two { margin-top: 0.5rem; }
+.evening .two[data-focus] { border-color: var(--gold); }
+.evening .courses { display: flex; margin: 0.4rem 0 0 auto; min-height: 2.6rem; font-size: 0.95rem; }
+@media (min-width: 700px) { .evening { grid-template-columns: 1fr 1.15fr; } }
 .menus[data-open='gather'] { pointer-events: auto; background: rgb(6 12 38 / 0.35); }
 .menus[data-open='gather'] .panel { margin: auto; }
 .gather header { display: flex; align-items: center; gap: 0.9rem; }
@@ -377,13 +387,13 @@ body[data-state='ending'] .duel :is(.round, .duel-middle p) { opacity: 0; }
 .wraps button { min-height: 2.75rem; padding: 0.3rem 0.9rem; font-size: 0.95rem; }
 .wraps img { width: 1.9rem; height: 1.9rem; margin-left: -0.45rem; border-radius: 50%; object-fit: cover; }
 .wrap [aria-pressed='true'] { border-color: var(--gold); background: rgb(255 212 92 / 0.2); }
-.wrap .words { flex: 1 1 18rem; }
+.wrap .words { flex: 1 1 15rem; }
 .wrap .words input { width: 100%; }
 .wrap .link:empty { display: none; }
 /* Above the buttons, which stay at the lower edge. */
 .wrap .link { margin-bottom: 1.4rem; scroll-margin-bottom: 6rem; }
 @media (max-width: 359px) { .wrap .link { scroll-margin-bottom: 9.5rem; } }
-.menus .wrap { width: min(46rem, 100%); }
+.menus[data-open='wrap'] .wrap, .menus .wrap { width: min(58rem, 100%); }
 .parcel { position: relative; overflow: hidden; border-radius: 0.9rem; }
 .parcel img { filter: blur(5px) saturate(1.2); scale: 1.08; }
 .parcel::before, .parcel i { content: ''; position: absolute; z-index: 1; background: linear-gradient(90deg, #b81f3a, #f0485f 50%, #b81f3a); }

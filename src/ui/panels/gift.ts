@@ -35,9 +35,9 @@ export const wrap = (progress: Progress, { land, surprise, gentle, words }: Parc
     <h3 id="wrap-surprise">With a surprise?</h3>
     <div class="wraps" role="group" aria-labelledby="wrap-surprise">${['No surprise', ...TWISTS.map(({ name }) => name)].map((name, i) => choice('surprise', i, i === surprise, name)).join('')}</div>
     <div class="card-choices">
+      ${choice('gentle', '', gentle, `${icons.gentle} For a small child`)}
       <label>From <input type="text" maxlength="${NAME_LENGTH}" autocomplete="off" value="${escape(from)}" placeholder="Your name" /></label>
       <label class="words">Words <input type="text" data-words maxlength="${WORDS_LENGTH}" autocomplete="off" value="${escape(words)}" placeholder="Merry Christmas!" /></label>
-      ${choice('gentle', '', gentle, `${icons.gentle} For a small child`)}
     </div>
     <p class="link" aria-live="polite"></p>
     <div class="buttons">

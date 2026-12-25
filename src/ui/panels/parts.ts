@@ -62,13 +62,16 @@ export interface WishState {
   progress?: string;
 }
 
-export const letters = (nightId: string, states: readonly WishState[]): string => {
+/** `news`: only what is open or has just been granted. What is still open comes first: that is what the next flight is for. */
+export const letters = (nightId: string, states: readonly WishState[], news = false): string => {
   const wishes = wishesOf(nightId);
   // A flight that is only for fun has no letters.
   if (!wishes.length || !states.length) return '';
-  return `<ul class="letters" aria-label="Letters">${wishes
-    .map(({ from, text, measure }, i) => {
-      const { done, fresh, lost, progress } = states[i]!;
+  const shown = wishes.map((wish, i) => ({ ...wish, ...states[i]! })).filter(({ done, fresh }) => !news || !done || fresh);
+  if (!shown.length) return '';
+  return `<ul class="letters" aria-label="Letters">${shown
+    .sort((a, b) => Number(a.done) - Number(b.done))
+    .map(({ from, text, measure, done, fresh, lost, progress }) => {
       return `<li class="${done ? 'is-done' : ''}${fresh ? ' is-fresh' : ''}${lost ? ' is-lost' : ''}">${done ? icons.check : wishIcon(measure)}<span><b>${from}</b>${text}</span><span class="${done ? 'sr' : 'letters-count'}">${done ? 'Granted' : lost ? '<small>Not on this flight</small>' : (progress ?? '')}</span></li>`;
     })
     .join('')}</ul>`;

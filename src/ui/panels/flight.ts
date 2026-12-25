@@ -166,7 +166,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
         <div><dt>Best row</dt><dd>${details.bestCombo}</dd></div>
         <div><dt>Wreaths</dt><dd>${details.wreaths[0]}${details.wreaths[1] === null ? '' : `/${details.wreaths[1]}`}</dd></div>
       </dl>
-      ${letters(night.id, details.wishes)}
+      ${letters(night.id, details.wishes, true)}
       <div class="buttons">
         ${details.triumph ? `<button type="button" class="main-button" data-focus data-action="home">${icons.tree} Home to your tree</button>` : details.gentleFirst ? `<button type="button" class="main-button" data-focus data-action="gentle">${icons.gentle} Gentle flight</button>` : more ? `<button type="button" class="main-button" data-focus data-action="calendar">${icons.calendar} Calendar</button>` : ''}
         ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
