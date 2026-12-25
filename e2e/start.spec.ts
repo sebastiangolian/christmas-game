@@ -798,6 +798,53 @@ test('a flight can be sent as a challenge, and the friend races it', async ({ pa
   expect(friend.url()).not.toContain('#');
 });
 
+test('an endless flight can be a challenge too: who flies further?', async ({ page, browser }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":3,"score":9}},"distance":10,"signature":"Maja"}'));
+  await open(page);
+  const seed = await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.start('endless');
+    window.sleigh.skip(60);
+    window.sleigh.flight.hearts = 0;
+    window.sleigh.flight.phase = 'lost';
+    window.sleigh.flight.events.push({ type: 'lost' });
+    window.sleigh.skip(8);
+    return window.sleigh.flight.night.seed;
+  });
+  await page.getByRole('button', { name: 'Send to a friend' }).click();
+  await expect(page.getByRole('img', { name: /postcard/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Send a challenge' }).click();
+  const link = await page.getByRole('textbox', { name: 'Link to the challenge' }).inputValue();
+  expect(link).toContain(`#race=2.endless-${seed}-`);
+
+  // A friend who has not opened Endless Night yet.
+  const friend = await (await browser.newContext()).newPage();
+  await friend.goto(link.replace('/#', '/?test&quality=minimal#'));
+  await expect(friend.getByRole('dialog', { name: 'Maja challenges you!' })).toContainText(/[\d,]+ metres/);
+  await friend.getByRole('button', { name: 'Take off' }).click();
+  expect(await friend.evaluate(() => window.sleigh.flight.night.seed)).toBe(seed);
+  await expect(friend.locator('.lead-by')).toContainText(/▼ [\d,]+ m to Maja/);
+  await friend.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(70);
+  });
+  await expect(friend.locator('.lead-by')).toContainText('m further than Maja');
+  await friend.evaluate(() => {
+    window.sleigh.flight.phase = 'lost';
+    window.sleigh.flight.events.push({ type: 'lost' });
+    window.sleigh.skip(8);
+  });
+  const result = friend.getByRole('dialog', { name: 'You beat Maja!' });
+  await expect(result).toContainText(/[\d,]+ metres against [\d,]+\./);
+  await expect(result).toContainText('Only for fun');
+  await result.getByRole('button', { name: 'Send it back' }).click();
+  await expect(friend.getByRole('heading', { name: 'Send it back to Maja' })).toBeVisible();
+  // Once more over the same course.
+  await friend.keyboard.press('Escape');
+  await friend.getByRole('button', { name: 'Fly again' }).click();
+  expect(await friend.evaluate(() => window.sleigh.flight.night.seed)).toBe(seed);
+});
+
 test('a challenge over a locked night is only for fun', async ({ page }) => {
   await page.goto(`/?test&quality=minimal#${sealed('2.city.0.bears.AAAABBBB.')}`);
   await expect(page.getByRole('dialog', { name: 'A friend challenges you!' })).toBeVisible();

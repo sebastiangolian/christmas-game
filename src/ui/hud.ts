@@ -179,7 +179,7 @@ export class Hud {
       this.set('distance', `${number.format(Math.floor(flight.s / 10) * 10)} m${this.record ? `<small>record ${number.format(this.record)} m</small>` : ''}`);
       if (this.record && flight.s > this.record && flight.phase === 'flying') {
         this.record = 0;
-        this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, 'Further than ever before!', 'perfect');
+        this.float({ x: window.innerWidth / 2, y: Math.max(window.innerHeight * 0.34, this.firstLine() + this.line) }, 'Further than ever before!', 'perfect');
         this.say('Further than ever before');
       }
       if (this.ahead && flight.s >= this.ahead.metres && flight.phase === 'flying') {
@@ -229,6 +229,10 @@ export class Hud {
     const mark = Math.floor(flight.s / MARK);
     if (!rival || mark === this.compared || mark % 2 || flight.phase !== 'flying') return;
     this.compared = mark;
+    if (rival.metres !== undefined) {
+      const further = Math.floor(flight.s) - rival.metres;
+      return this.set('lead', `<span class="is-${further > 0 ? 'ahead' : 'behind'}">${further > 0 ? `▲ ${number.format(further)} m further than` : `▼ ${number.format(-further)} m to`} ${escape(rival.name)}</span>`);
+    }
     const lead = flight.score - rival.trace.scoreAt(flight.s);
     if (!flight.score && !lead) return;
     const [tone, words] = lead > 0 ? ['ahead', `▲ ${number.format(lead)} ahead of`] : lead < 0 ? ['behind', `▼ ${number.format(-lead)} behind`] : ['even', 'Level with'];

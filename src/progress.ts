@@ -1,5 +1,5 @@
 import type { Level } from './game/flight';
-import { NIGHTS, type Night } from './game/nights';
+import { ENDLESS, NIGHTS, type Night } from './game/nights';
 import { sleighById, SLEIGHS, type SleighLook } from './game/sleighs';
 import { RATING_STEPS, type Result } from './game/rating';
 import { TEAMS, teamById, type Team } from './game/teams';
@@ -25,6 +25,7 @@ export type Progress = Record<string, NightRecord>;
 
 /** The first night is always open; the others need one star on the night before. */
 export const isOpen = (progress: Progress, night: Night): boolean => {
+  if (night === ENDLESS) return totalStars(progress) >= ENDLESS_STARS;
   const index = NIGHTS.indexOf(night);
   return index === 0 || (progress[NIGHTS[index - 1]!.id]?.rating ?? 0) >= 1;
 };

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { NIGHTS } from '../src/game/nights';
+import { ENDLESS, NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
 import { SLEIGHS } from '../src/game/sleighs';
 import { bestOf, currentSleigh, isOpen, isUnlocked, needOf, newSleighs, nextNight, record, stillOpen, suggested, totalStars, triumphOf, type Progress } from '../src/progress';
@@ -164,4 +164,9 @@ it('tells about everything great that is complete, one after another and once', 
   expect(triumphOf(full, ['stars'])).toBe('everything');
   // Whoever has heard of everything does not hear of its parts.
   expect(triumphOf(full, ['everything'])).toBeNull();
+});
+
+it('opens Endless Night with enough stars', () => {
+  expect(isOpen({ [first.id]: { rating: 3, score: 1 } }, ENDLESS)).toBe(false);
+  expect(isOpen({ [first.id]: { rating: 3, score: 1 }, [second.id]: { rating: 1, score: 1 } }, ENDLESS)).toBe(true);
 });
