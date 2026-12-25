@@ -5,13 +5,13 @@ import { Sound } from './audio/sound';
 import { isDay, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dayName, monthOf, openCount } from './game/calendar';
 import { dailyFlight, dayOf, isNewYear } from './game/daily';
-import { HALF_WIDTH } from './game/course';
+import { HALF_WIDTH, type Target } from './game/course';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
 import { daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
-import { autopilot } from './game/pilot';
+import { autopilot, Errands } from './game/pilot';
 import { rate } from './game/rating';
 import { sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
@@ -68,6 +68,8 @@ export class Game {
   private day = '';
   /** The day from the calendar when it is not today. */
   private past: string | null = null;
+  /** The chimneys that a small child has tapped on this flight. */
+  private errands: Errands | null = null;
   /** What the last flight has completed. */
   private triumph: Triumph | null = null;
   /** The day that the open panel is about. */
@@ -273,21 +275,26 @@ export class Game {
   }
 
   /** Where Santa throws by himself, a tap has another meaning: fly there. A chimney near the finger is meant. */
-  private flyTo(px: number, py: number): { x: number; y: number } | null {
+  private flyTo(px: number, py: number): (() => { x: number; y: number } | null) | null {
     const { flight, stage } = this;
     if (!flight.rules.autoThrow) return null;
+    if (this.errands?.flight !== flight) this.errands = new Errands(flight);
+    const { errands } = this;
     const { s, y } = flight;
     let nearest = Math.max(70, Math.min(window.innerWidth, window.innerHeight) * 0.14);
-    let x: number | null = null;
+    let meant: Target | null = null;
     for (const { target } of flight.course.targetsUpTo(s + 190)) {
-      const at = target!.s > s + 12 && !flight.deliveredIds.has(target!.id) && stage.project(target!.x, target!.y + 3, target!.s);
+      const at = target!.s > s + 12 && !flight.isServed(target!) && stage.project(target!.x, target!.y + 3, target!.s);
       const away = at ? Math.hypot(at.x - px, at.y - py) : Infinity;
-      if (away < nearest) [nearest, x] = [away, target!.x];
+      if (away < nearest) [nearest, meant] = [away, target!];
     }
-    if (x !== null) return { x, y };
-    // Somewhere else: as far to the side as the finger is, a little ahead of the sleigh.
-    const [left, right] = [-HALF_WIDTH, HALF_WIDTH].map((edge) => stage.project(edge, y, s + 25)?.x ?? 0) as [number, number];
-    return { x: clamp(((px - left) / (right - left)) * 2 - 1, -1, 1) * HALF_WIDTH, y };
+    if (meant) errands.visit(meant);
+    else {
+      // Somewhere else: as far to the side as the finger is, a little ahead of the sleigh.
+      const [left, right] = [-HALF_WIDTH, HALF_WIDTH].map((edge) => stage.project(edge, y, s + 25)?.x ?? 0) as [number, number];
+      errands.go(clamp(((px - left) / (right - left)) * 2 - 1, -1, 1) * HALF_WIDTH);
+    }
+    return () => errands.goal();
   }
 
   /** Another land to begin in than last time. The first flight without an end begins at home. */

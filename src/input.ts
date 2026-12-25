@@ -39,6 +39,8 @@ export class Input {
   private readonly held = new Set<string>();
   private wantsThrow = false;
   private goal: { x: number; y: number } | null = null;
+  /** Where to fly while nobody steers. */
+  private guide: (() => { x: number; y: number } | null) | null = null;
   private readonly fingers = new Map<number, Finger>();
   /** The finger that steers: where it began, and where the sleigh was then. */
   private drag: { id: number; x: number; y: number; from: { x: number; y: number } } | null = null;
@@ -50,8 +52,8 @@ export class Input {
     /** Where the sleigh is, so a finger moves it from its place. */
     private readonly position: () => { x: number; y: number },
     private readonly onPause: () => void,
-    /** Where a tap sends the sleigh; without a place it throws. */
-    private readonly onTap: (x: number, y: number) => { x: number; y: number } | null = () => null,
+    /** What a tap asks for: somebody who knows where to fly from then on. Without anybody it throws. */
+    private readonly onTap: (x: number, y: number) => (() => { x: number; y: number } | null) | null = () => null,
   ) {
     // Also before the flight: the first words to a player are about what is in the hands.
     window.addEventListener('pointerdown', ({ pointerType }) => (this.device = pointerType === 'mouse' ? 'mouse' : 'touch'), { capture: true });
@@ -69,6 +71,7 @@ export class Input {
   reset(): void {
     this.held.clear();
     this.goal = null;
+    this.guide = null;
     this.drag = null;
     this.fingers.clear();
     this.wantsThrow = false;
@@ -88,7 +91,8 @@ export class Input {
     const on = (action: string): number => Number([...this.held].some((code) => KEYS[code] === action));
     const x = on('right') - on('left') + pad.x;
     const y = on('up') - on('down') + pad.y;
-    if (x || y) this.goal = null;
+    if (x || y) this.goal = this.guide = null;
+    if (this.guide) this.goal = this.guide();
     return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), goal: this.goal, throwing };
   }
 
@@ -182,6 +186,9 @@ export class Input {
     finger.way = Math.max(finger.way, Math.hypot(event.clientX - finger.start.x, event.clientY - finger.start.y));
     finger.last = event.timeStamp;
     const drag = this.drag!;
+    // A finger that trembles during a tap does not steer yet.
+    if (this.guide && finger.way < TAP_MOVE) return;
+    this.guide = null;
     // About a third of the short side of the screen crosses the valley.
     const reach = (HALF_WIDTH * 2) / (Math.min(width, height) * 0.62);
     const x = drag.from.x + (event.clientX - drag.x) * reach;
@@ -198,9 +205,8 @@ export class Input {
     this.fingers.delete(event.pointerId);
     if (this.drag?.id === event.pointerId) this.drag = null;
     if (event.type === 'pointercancel' || finger.done || event.timeStamp - finger.at >= TAP_TIME || finger.way >= TAP_MOVE) return;
-    const there = this.onTap(event.clientX, event.clientY);
-    if (there) this.goal = there;
-    else this.wantsThrow = true;
+    this.guide = this.onTap(event.clientX, event.clientY);
+    if (!this.guide) this.wantsThrow = true;
   };
 
   private readPad(): { x: number; y: number; throwing: boolean } {
