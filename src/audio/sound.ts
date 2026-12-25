@@ -132,6 +132,10 @@ export class Sound {
       case 'dared':
         this.ping(now, starPitch(this.chord(now), event.count + 3), 0.12);
         break;
+      case 'crown':
+        if (event.hit) this.chime(now, 79, 7, 0.2, 1.4);
+        else this.ping(now, 62, 0.08);
+        break;
       case 'dare':
         this.chime(now, 76, 5, 0.18, 0.9);
         break;

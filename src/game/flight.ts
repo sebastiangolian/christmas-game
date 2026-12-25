@@ -2,6 +2,7 @@ import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
 import { CHUNK, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target, type Wreath } from './course';
 import { Express, EXPRESS_X, WAGONS } from './express';
+import { Crown, CROWN, TREE_AHEAD } from './crown';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night, type HazardKind } from './nights';
@@ -86,6 +87,8 @@ export interface Present {
   forGiant: boolean;
   /** Car of the express it will fall into, and the trip it was thrown on. */
   wagon: { index: number; trip: number } | null;
+  /** For the star of the tree: whether it will get there. */
+  crown: boolean | null;
 }
 
 export interface Snowball {
@@ -115,6 +118,8 @@ export interface Aim {
   giant: boolean | null;
   /** Open car of the express under the ring. */
   wagon: number | null;
+  /** The ring stands upright in front of the tree; true when the last present would reach the star. */
+  crown: boolean | null;
 }
 
 /** What was wrong with a throw next to a chimney. */
@@ -144,6 +149,8 @@ export type FlightEvent =
   | { type: 'giant' }
   | { type: 'heart'; warmth: number; points: number; x: number; y: number; s: number }
   | { type: 'warm' }
+  /** The last present of the night has reached the star of the tree, or gone past it. */
+  | { type: 'crown'; hit: boolean; points: number; x: number; y: number; s: number }
   | { type: 'multiplier'; value: number; up: boolean }
   | { type: 'arrived' }
   | { type: 'lost' };
@@ -188,7 +195,7 @@ export class Flight {
   safe = 0;
   comet = 0;
   magnet = 0;
-  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false, giant: null, wagon: null };
+  aim: Aim = { x: 0, y: 0, s: 40, target: null, perfect: false, giant: null, wagon: null, crown: null };
   readonly express: Express | null;
   /** Presents for the express, and how often all its open cars were full. */
   loaded = 0;
@@ -197,6 +204,8 @@ export class Flight {
   theft: Theft | null;
   readonly caughtLoot = new Set<number>();
   giant: Giant | null = null;
+  /** The star that waits for the last present. The giant is an ending of his own. */
+  readonly crown: Crown | null;
   /** Where the night ends. The meeting with the giant moves it. */
   finish: number;
   readonly presents: Present[] = [];
@@ -236,6 +245,7 @@ export class Flight {
     this.hearts = rules.hearts;
     this.finish = night.length;
     this.express = hasTrack(night, 1) ? new Express(night) : null;
+    this.crown = Number.isFinite(night.length) && !night.giantAt ? new Crown(seed) : null;
     this.theft = theftFor(this.course, 0);
     this.updateAim();
   }
@@ -281,10 +291,11 @@ export class Flight {
     this.fly(controls, dt);
     this.meetGiant(dt);
     this.express?.step(this.s, dt);
+    if (this.crown && this.isDelivered) this.crown.step(dt, this.speed, this.finish - this.s);
     this.updateAim();
     // Where Santa throws, a press at the wrong moment is no mistake.
-    const { target, giant, wagon } = this.aim;
-    const wanted = controls.throwing && (!this.rules.autoThrow || target !== null || giant === true || wagon !== null);
+    const { target, giant, wagon, crown } = this.aim;
+    const wanted = controls.throwing && (!this.rules.autoThrow || target !== null || giant === true || wagon !== null || crown === true);
     if (wanted || ((this.rules.autoThrow || this.comet > 0) && this.wellAimed())) this.throwPresent();
     this.movePresents(dt);
     this.passTargets();
@@ -328,6 +339,11 @@ export class Flight {
     return this.night.wind * noise1(this.time * 0.35, 3);
   }
 
+  /** Every chimney is behind the sleigh. */
+  private get isDelivered(): boolean {
+    return this.passed >= this.course.targetCount;
+  }
+
   private upcoming(): Target | null {
     const houses = this.course.targetsUpTo(this.s + 250);
     for (let i = this.nextTarget; i < houses.length; i++) {
@@ -357,7 +373,14 @@ export class Flight {
     const { giant } = this;
     if (giant && !giant.warm) {
       const on = giant.ready && giant.reached(this.x, GIANT_FLIGHT);
-      this.aim = { x: this.x, y: HEART_Y, s: this.s + giant.ahead - 5, target: null, perfect: false, giant: on, wagon: null };
+      this.aim = { x: this.x, y: HEART_Y, s: this.s + giant.ahead - 5, target: null, perfect: false, giant: on, wagon: null, crown: null };
+      return;
+    }
+    if (this.crown?.state === 'open') {
+      // From the line in the middle a small child reaches the star nearly all the time.
+      const reach = this.rules.reach.x * (this.rules.autoThrow ? 1.3 : 0.8);
+      const on = Math.abs(this.x - this.crown.x(this.time + CROWN.flight)) <= reach;
+      this.aim = { x: this.x, y: CROWN.y, s: this.finish + TREE_AHEAD - CROWN.before, target: null, perfect: false, giant: null, wagon: null, crown: on };
       return;
     }
     const target = this.upcoming();
@@ -377,6 +400,7 @@ export class Flight {
       perfect: inside && dx <= PERFECT.x && ds <= PERFECT.s,
       giant: null,
       wagon: null,
+      crown: null,
     };
     if (!inside) this.aimAtExpress();
   }
@@ -392,8 +416,9 @@ export class Flight {
 
   /** For automatic throws: wait for the best moment, but do not let the chimney get away. */
   private wellAimed(): boolean {
-    const { target, perfect, s, giant, wagon } = this.aim;
+    const { target, perfect, s, giant, wagon, crown } = this.aim;
     if (giant !== null) return giant;
+    if (crown !== null) return crown;
     if (wagon !== null) return true;
     return target !== null && (perfect || s >= target.s);
   }
@@ -401,6 +426,12 @@ export class Flight {
   private throwPresent(): void {
     if (this.reload > 0) return;
     const { aim } = this;
+    if (aim.crown !== null) {
+      this.throwToCrown(aim.crown);
+      return;
+    }
+    // One present is left, and it is for the star.
+    if (this.crown && this.isDelivered && aim.wagon === null) return;
     const forGiant = aim.giant !== null;
     if (forGiant && !this.giant!.ready) return;
     this.reload = forGiant ? GIANT_RELOAD : RELOAD;
@@ -423,12 +454,43 @@ export class Flight {
       fault: this.faultOf(aim),
       forGiant,
       wagon: aim.wagon === null ? null : { index: aim.wagon, trip: this.express!.trip },
+      crown: null,
     };
     if (aim.target) this.promised.add(aim.target.id);
     if (aim.wagon !== null) this.express!.promised.add(aim.wagon);
     this.presents.push(present);
     this.events.push({ type: 'throw', present });
     this.lastThrow = this.s;
+  }
+
+  private throwToCrown(hit: boolean): void {
+    const { x, y, s } = this.aim;
+    this.crown!.state = 'thrown';
+    const from = { x: this.x, y: this.y - 0.6, s: this.s };
+    const present: Present = {
+      id: this.nextId++,
+      ...from,
+      age: 0,
+      fallTime: CROWN.flight,
+      from,
+      to: { x: hit ? this.crown!.x(this.time + CROWN.flight) : x, y, s },
+      target: null,
+      perfect: false,
+      fault: null,
+      forGiant: false,
+      wagon: null,
+      crown: hit,
+    };
+    this.presents.push(present);
+    this.events.push({ type: 'throw', present });
+  }
+
+  /** No row and no star depends on it. */
+  private arriveAtCrown({ x, y, s, crown }: Present): void {
+    this.crown!.state = crown ? 'hit' : 'missed';
+    const points = crown ? CROWN.points * this.delivered : 0;
+    this.score += points;
+    this.events.push({ type: 'crown', hit: crown!, points, x, y, s });
   }
 
   private faultOf({ x, s, target, giant, wagon }: Aim): Fault | null {
@@ -466,6 +528,16 @@ export class Flight {
         if (t >= 1) {
           this.presents.splice(i, 1);
           this.arriveAtGiant(present);
+        }
+        continue;
+      }
+      if (present.crown !== null) {
+        present.x = from.x + (to.x - from.x) * t;
+        present.s = from.s + (to.s - from.s) * t;
+        present.y = from.y + (to.y - from.y) * t + Math.sin(t * Math.PI) * 4;
+        if (t >= 1) {
+          this.presents.splice(i, 1);
+          this.arriveAtCrown(present);
         }
         continue;
       }

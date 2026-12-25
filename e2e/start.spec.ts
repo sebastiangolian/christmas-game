@@ -277,9 +277,15 @@ test('a picture can be taken in a pause, from any side', async ({ page }) => {
   const place = await page.evaluate(() => window.sleigh.flight.s);
   await page.getByRole('button', { name: 'Take a picture' }).click();
   const camera = () => page.evaluate(() => window.sleigh.camera);
+  // It glides, and without a graphics card slowly: two pictures from the same place mean that it has arrived.
   const settled = async () => {
-    await page.waitForTimeout(700);
-    return camera();
+    for (let before = await camera(); ; ) {
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await page.waitForTimeout(250);
+      const now = await camera();
+      if (Math.hypot(now.x - before.x, now.y - before.y) < 0.02) return now;
+      before = now;
+    }
   };
   const first = await settled();
   await page.keyboard.press('ArrowLeft');
@@ -916,7 +922,10 @@ test("New Year's Eve counts down to midnight", async ({ page }) => {
   await expect(page.locator('.float-midnight', { hasText: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
   // The words fit on the smallest phone, also at the moment when they are largest.
   expect(await page.locator('.float-midnight').evaluate((item) => (item as HTMLElement).offsetWidth)).toBeLessThan(320 / 1.12);
-  await expect(page.getByRole('heading', { name: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
+  await page.evaluate(() => {
+    for (let i = 0; i < 60 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(0.5);
+  });
+  await expect(page.getByRole('heading', { name: 'Happy New Year!' })).toBeVisible();
 });
 
 test('a link opened in the middle of a flight waits until the player leaves', async ({ page }) => {
@@ -1278,4 +1287,32 @@ test('a long endless flight brings a name', async ({ page }) => {
   await expect(page.getByText('From now on you are a Night Owl!')).toBeVisible();
   await page.getByRole('button', { name: 'Journey' }).click();
   await expect(page.getByRole('button', { name: /Endless Night/ })).toContainText('6 km make you a Star Wanderer.');
+});
+
+test('the last present lights the star, and without it the tree lights up too', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.waitForFunction(() => 'sleigh' in window);
+  const comeToTheStar = (throws: boolean) =>
+    page.evaluate((auto) => {
+      window.sleigh.auto = true;
+      window.sleigh.start('hollow');
+      for (let i = 0; i < 4000 && window.sleigh.flight.crown!.state === 'coming'; i++) window.sleigh.skip(0.05);
+      window.sleigh.auto = auto;
+      // The next picture, before a slow computer is already past the star.
+      return new Promise<string>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('.hint')!.textContent!))));
+    }, throws);
+  const result = () =>
+    page.evaluate(() => {
+      for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(0.2);
+      return window.sleigh.state;
+    });
+
+  expect(await comeToTheStar(true)).toContain('The last present is for the star!');
+  expect(await result()).toBe('result');
+  expect(await page.evaluate(() => window.sleigh.flight.crown!.state)).toBe('hit');
+
+  await comeToTheStar(false);
+  expect(await result()).toBe('result');
+  expect(await page.evaluate(() => window.sleigh.flight.crown!.state)).toBe('missed');
+  expect(await page.evaluate(() => window.sleigh.flight.phase)).toBe('arrived');
 });

@@ -1,6 +1,7 @@
 import { clamp } from '../src/core/math';
 import { Random } from '../src/core/random';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
+import { CROWN } from '../src/game/crown';
 import type { Controls, Flight } from '../src/game/flight';
 import { GIANT_FLIGHT } from '../src/game/giant';
 import { hazardPosition } from '../src/game/hazards';
@@ -37,6 +38,7 @@ export const human = (skill: Skill, seed: number): ((flight: Flight) => Controls
     if (!missed.has(id)) missed.set(id, random.chance(skill.lapse));
     return missed.get(id)!;
   };
+  let green = -1;
   let target = -1;
   let error = 0;
   let pressed = 0;
@@ -47,6 +49,7 @@ export const human = (skill: Skill, seed: number): ((flight: Flight) => Controls
       .find(({ target: chimney }) => chimney!.s > flight.aim.s - 6 && !flight.deliveredIds.has(chimney!.id))?.target;
     const { giant } = flight;
     if (giant && !giant.warm) wanted.x = giant.x(0.35);
+    else if (flight.aim.crown !== null) wanted.x = flight.crown!.x(flight.time + CROWN.flight * 0.7);
     else if (next) wanted.x = next.x;
     // A detour around the first danger on the line, back to the line when it is behind.
     for (const index of [0, 1]) {
@@ -72,6 +75,11 @@ export const human = (skill: Skill, seed: number): ((flight: Flight) => Controls
     if (flight.aim.giant !== null) {
       throwing = flight.time > pressed + 0.75 && Math.abs(flight.x - flight.giant!.x(GIANT_FLIGHT)) < 4.5;
       if (throwing) pressed = flight.time + spread() * 0.2;
+    } else if (flight.aim.crown !== null) {
+      // Waits for the ring to turn green and is late by the reaction.
+      if (!flight.aim.crown) green = -1;
+      else if (green < 0) green = flight.time + skill.reaction + spread() * skill.timing;
+      throwing = green > 0 && flight.time >= green;
     } else if (next) {
       if (next.id !== target) {
         target = next.id;

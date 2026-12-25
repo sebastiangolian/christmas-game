@@ -3,10 +3,11 @@ import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { Flight, FlightEvent } from '../game/flight';
 import { Actors, partyColors } from './actors';
 import { firework } from './fireworks';
-import { GIANT_PLACE, Finale, TREE_AHEAD } from './finale';
+import { GIANT_PLACE, Finale } from './finale';
 import { GiantView } from './giantView';
 import { Ghost } from './ghost';
 import { CARS } from '../game/express';
+import { TREE_AHEAD } from '../game/crown';
 import { Giant } from '../game/giant';
 import type { Rival } from '../game/trace';
 import type { Keepsake } from '../game/keepsakes';
@@ -41,6 +42,7 @@ interface Rocket {
   colors: readonly THREE.Color[];
 }
 
+const CROWN_COLORS = [new THREE.Color('#ffe27a'), new THREE.Color('#ffffff'), new THREE.Color('#ffb13c')];
 const DARE_COLORS = [new THREE.Color('#3f8dff'), new THREE.Color('#ffffff')];
 const HEART_COLORS = ['#ff4d6d', '#ff9ab0', '#ffd98a'].map((color) => new THREE.Color(color));
 
@@ -404,6 +406,11 @@ export class Stage {
       this.shake = 0.7;
       const { giant } = flight;
       for (let i = 0; i < 5; i++) this.burst(giant!.x() + (i - 2) * 5, 14 + (i % 2) * 9, flight.s + giant!.ahead - 6, i % 2 ? HEART_COLORS : partyColors(i * 11), 90, 19, 1.1, flight.speed);
+    } else if (event.type === 'crown') {
+      if (event.hit) {
+        this.sleigh.celebrate();
+        for (let i = 0; i < 3; i++) this.burst(event.x, event.y, event.s - 2, CROWN_COLORS, 60, 9 + i * 5, 0.9);
+      } else this.burst(event.x, event.y, event.s, [new THREE.Color('#dfe9ff')], 22, 5, 0.6);
     } else if (event.type === 'loaded') {
       this.sleigh.celebrate();
       const colors = partyColors(event.count * 13 + 5);
@@ -435,7 +442,7 @@ export class Stage {
     if (finale) {
       if (!finale.running) finale.place(flight.finish + TREE_AHEAD);
       finale.group.visible = finale.s - flight.s < 330 && (!flight.giant || flight.giant.warm) && (!flight.night.giantAt || flight.giant !== null);
-      if (finale.group.visible) finale.update(time, dt, this.sparks);
+      if (finale.group.visible) finale.update(time, dt, this.sparks, flight.crown, flight.time);
     }
     this.sleigh.update(
       finale?.running ? finale.sleigh(flight, flight.speed) : { x: flight.x, y: flight.y, z: -flight.s, vx: flight.vx, vy: flight.vy, speed: flight.speed },
