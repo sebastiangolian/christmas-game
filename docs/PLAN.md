@@ -51,17 +51,25 @@ they will do before they do it. Later nights place them closer to the good line.
 | 7 | Candy Canyon | Pink dawn, slopes of cake | Geysers that come and go |
 | 8 | Cloud Kingdom | Islands above clouds at sunrise | Lightning with a warning, flocks that cross the way |
 | 9 | The North Pole | Red carpet, strong aurora | Toys: a jack-in-the-box, planes. The giant waits at Santa's home |
+| 10 | New Year's Eve | Purple town, paper lanterns, fireworks | Rockets that start under the way. A countdown to midnight |
 
 Nights 7 to 9 are the way home after the storm. They look warm and bright, because six nights in a row were blue.
+Night 10 is an encore, a week later.
+
+In the middle of nights 5, 7 and 9 and of Endless Night a magpie drops stolen presents beside the good line: a
+chase for points in between the chimneys. No star depends on it.
 
 ## Reasons to come back
 
 | What | How it works |
 |---|---|
-| Letters | Three wishes per night, each a different way to fly it. 27 in all; they open teams of huskies, unicorns and polar bears |
+| Letters | Three wishes per night, each a different way to fly it. 30 in all; they open teams of huskies, unicorns and polar bears |
 | Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A bonus that never costs a star |
-| Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row |
+| Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row. New Year's Eve on 31 December |
 | Endless Night | Survive as long as you can. Every land brings its own houses and obstacles |
+| Ghost | The best flight over every night flies along, with the lead in points at the same place |
+| Challenge | A link that holds a flight: place and points every 20 metres in about 500 letters behind the `#`. Same course, same rules, no server |
+| Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is |
 | Workshop | Twelve sleighs for stars, one for wreaths |
 | Postcard | A picture of the lit tree with a greeting and a name, to save or share |
 
@@ -117,11 +125,12 @@ Each step was one pull request that left the game working.
 16. The way home: Candy Canyon, Cloud Kingdom, the North Pole
 17. Reasons to come back: the express, letters and teams, a flight for every day, postcards
 18. Fresh eyes: reviews and playtests by somebody who had not seen the game, and what they found
+19. Company: a ghost to race, challenges by link, an evening with one sleigh, a magpie, New Year's Eve
 
 ## Done means
 
 - 60 frames per second on a laptop, 30 on a mid-range phone.
 - Playable with a keyboard, a mouse, a finger or a gamepad.
-- A child can finish night 1; night 9 takes an adult a few tries.
+- A child can finish night 1; night 10 takes an adult a few tries.
 - No light flickers fast enough to be dangerous, not even lightning.
 - Reduced-motion setting respected, no information given by colour alone.

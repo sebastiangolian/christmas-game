@@ -11,6 +11,7 @@ ring and drop every present down its chimney before dawn.
 |---|---|
 | ![A Christmas tree lit by the delivered presents](docs/pictures/tree.jpg) | ![The Snow Giant](docs/pictures/giant.jpg) |
 | ![Candy Canyon with cupcake houses](docs/pictures/candy.jpg) | ![Islands above the clouds](docs/pictures/clouds.jpg) |
+| ![New Year's Eve with rockets over the roofs](docs/pictures/newyear.jpg) | ![The podium after an evening together](docs/pictures/together.jpg) |
 | ![The map of the journey](docs/pictures/map.jpg) | ![A postcard from the North Pole](docs/pictures/postcard.jpg) |
 
 ## How to play
@@ -27,10 +28,13 @@ ring and drop every present down its chimney before dawn.
 - At the right edge of the valley the ring jumps to the open cars of the Christmas express. A full train is worth a lot.
 - Cocoa gives back a heart, the magnet pulls stars in, a comet makes you fast and safe and throws by itself.
 - Fly through the wreaths. Catching every one on six nights opens a sleigh that stars cannot buy.
+- A magpie comes by with stolen presents and loses them on her way. Fly through them; none of them costs a star.
 - Three children write to Santa from every land. Their wishes can come true on different flights, and bring new animals to pull the sleigh.
 - 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.
 - **Today's flight** is a new course with a surprise for every day, the same for everybody.
-- The result of a night offers a **postcard** with its tree, to sign and to send.
+- The second flight over a night is a race: the ghost of your best one flies along, and the score says who is ahead.
+- **Send to a friend** on the result makes a postcard of the tree, or a **challenge**: a link that holds your flight, so a friend can race your sleigh. No account and no server.
+- **Play together** on the title: two to six people take turns with one sleigh, small children on a gentle flight, and meet on the podium.
 - **Gentle flight** on the map is for children: five hearts, and Santa throws by himself.
 
 Music and sounds have their own volume on the title screen and in the pause.
@@ -47,7 +51,7 @@ are taken by the game itself.
 | Folder | What is in it |
 |---|---|
 | `src/core` | Seeded random numbers, maths |
-| `src/game` | The rules: courses, flight, presents, hazards, the giant. No screen, no Three.js |
+| `src/game` | The rules: courses, flight, presents, hazards, the giant, races and parties. No screen, no Three.js |
 | `src/render` | The scene, which only reads the state of the rules |
 | `src/audio` | Synthesiser and songs |
 | `src/ui` | Display and menus in HTML and CSS |
