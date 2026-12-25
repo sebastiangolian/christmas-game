@@ -478,3 +478,17 @@ for (const [width, height] of [[1280, 720], [390, 844], [844, 390]] as const) {
     }
   });
 }
+
+test('a larger text chosen in the browser makes the words larger, and they still fit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '{"nights":{"hollow":{"rating":2,"score":900}}}');
+  const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  const usual = await size();
+  await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: 24 } });
+  await page.reload();
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  expect(await size()).toBeGreaterThan(usual * 1.2);
+  await page.getByRole('button', { name: 'Workshop' }).click();
+  // Whole names, not cut at the edge.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.sleigh, .panel')].filter((item) => item.scrollWidth > item.clientWidth + 1).length)).toBe(0);
+});
