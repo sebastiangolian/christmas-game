@@ -2,7 +2,7 @@ import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { HOUSES, type HouseKind } from './houses';
 import { CURTAIN, distanceTo, hazardShapes, PLANE, rocketPhase } from './hazards';
-import { arrival, difficulty, landAt, madeOf, ramp, rhythmAt, type HazardKind, type Night, NIGHTS } from './nights';
+import { arrival, difficulty, landAt, madeOf, ramp, rhythmAt, type HazardKind, type Land, type Night, NIGHTS } from './nights';
 
 /** Distances are in metres: x to the right, y up, s forward along the flight. */
 export const CHUNK = 80;
@@ -70,6 +70,8 @@ export interface Hazard {
   s: number;
   /** Shifts the movement, so neighbours do not move together. */
   phase: number;
+  /** It stands in the middle of the way, and the stars lead around it. */
+  blocks?: boolean;
 }
 
 /** Five special stars that lead past something dangerous, within an arm's length of it. */
@@ -104,6 +106,24 @@ const CURTAIN_ROOM = 40;
 /** Heights of the good line at a curtain. */
 const UNDER = 12.4;
 const OVER = 19.4;
+
+/** What stands in the middle of the way in every land: something that is seen from far away and does not come and go. */
+const BLOCKER: Partial<Record<Land, HazardKind>> = { harbour: 'balloon', peaks: 'cloud', blizzard: 'pine', candy: 'lollipop', clouds: 'balloon', pole: 'pine', newyear: 'balloon' };
+const FIRST_BLOCKER = 480;
+const BLOCKER_ROOM = 34;
+const BLOCKERS_APART = 200;
+/** Metres from its middle to the good line. */
+const AROUND = 5.5;
+
+interface Blocker {
+  s: number;
+  x: number;
+  kind: HazardKind;
+  /** Where the good line passes, and over how many metres it leads there and back. */
+  way: number;
+  before: number;
+  behind: number;
+}
 
 /** Metres of the countdown, with a breath before it. */
 const COUNT_LENGTH = COUNTDOWN.reduce((sum, [, rows]) => sum + rows, 0) * ROW - 3 * ROW;
@@ -151,6 +171,7 @@ export class Course {
   private complete = false;
   private contents: Contents | null = null;
   private hung: { s: number; high: boolean }[] | null = null;
+  private standing: Blocker[] | null = null;
   /** Where the last arch of a part stands, for the part behind it. */
   private readonly lastArch = new Map<number, number>();
 
@@ -249,6 +270,17 @@ export class Course {
 
   /** The line a careful pilot flies: over each chimney when it is time to throw. */
   guide(s: number): { x: number; y: number } {
+    const line = this.straight(s);
+    for (const { s: at, way, before, behind } of this.blockers) {
+      if (s <= at - before || s >= at + behind) continue;
+      const bend = s < at ? before : behind;
+      line.x += (way - line.x) * smoothstep(bend, bend * 0.35, Math.abs(at - s));
+    }
+    return line;
+  }
+
+  /** The same without anything that stands in the way. */
+  private straight(s: number): { x: number; y: number } {
     const houses = this.targetsUpTo(s + 200);
     // The first one that is still ahead of a throw. An endless night has hundreds of houses, so no search from the start.
     let index = 0;
@@ -319,6 +351,48 @@ export class Course {
     return (this.hung = hung);
   }
 
+  /** Between two throws, in front of the next chimney. Whoever looks only at the chimneys flies into them. */
+  get blockers(): readonly Blocker[] {
+    if (this.standing) return this.standing;
+    const { night, openFrom } = this;
+    const count = night.blockers ?? 0;
+    this.standing = [];
+    if (!count) return this.standing;
+    const kind = BLOCKER[night.land] ?? 'cloud';
+    const houses = this.targetsUpTo(openFrom);
+    const throws = houses.map(({ s }) => s - throwLead(night, s));
+    const last = Math.min(openFrom - LAST_CURTAIN, this.countFrom - 60);
+    const isFree = (s: number): boolean =>
+      this.curtains.every((curtain) => Math.abs(curtain.s - s) > CURTAIN_ROOM + 22) && !(night.magpieAt && s > night.magpieAt - 60 && s < night.magpieAt + 360);
+    const places = throws.slice(1).flatMap((next, n) => {
+      const s = Math.round((throws[n]! + (next - throws[n]!) * 0.56) / ROW) * ROW;
+      const [from, to] = [houses[n]!.target!.x, houses[n + 1]!.target!.x];
+      const x = from + (to - from) * 0.92;
+      // Wait beside it, and then in front of the chimney.
+      const back = Math.sign(from - to) || 1;
+      const way = Math.abs(x + back * AROUND) < HALF_WIDTH - 0.5 ? x + back * AROUND : x - back * AROUND;
+      const stands = FLOATING.has(kind) || houses.every((house) => Math.abs(house.s - s) > ROW || Math.abs(house.x - x) > HOUSES[house.kind].width / 2 + 2.6);
+      // A present for a high roof leaves the sleigh much later.
+      const isLow = houses[n]!.target!.y < 9;
+      return stands && isLow && isFree(s) && Math.abs(to - from) < 14 ? [{ s, x, kind, way, before: Math.min(42, s - throws[n]! - 5), behind: Math.min(42, next - s - 6), room: next - throws[n]! }] : [];
+    });
+    // Where there is most time for it, but not all of them at once.
+    const chosen: Blocker[] = [];
+    for (const place of places.sort((a, b) => b.room - a.room || a.s - b.s)) {
+      if (chosen.length < count && Math.min(place.before, place.behind) > 13 && place.s > FIRST_BLOCKER && place.s < last && chosen.every(({ s }) => Math.abs(s - place.s) > BLOCKERS_APART)) chosen.push(place);
+    }
+    return (this.standing = chosen.sort((a, b) => a.s - b.s));
+  }
+
+  private addBlockers(chunk: Chunk, start: number, end: number): void {
+    if (!this.blockers.length) return;
+    chunk.hazards = chunk.hazards.filter(({ s }) => this.blockers.every((blocker) => Math.abs(blocker.s - s) > BLOCKER_ROOM));
+    this.blockers.forEach(({ s, x, kind }, i) => {
+      const y = kind === 'pine' ? 19 : clamp(this.guide(s).y, 13, 17);
+      if (s >= start && s < end) chunk.hazards.push({ id: chunk.index * 100 + 80 + i, kind, x, y, s, phase: i, blocks: true });
+    });
+  }
+
   private build(index: number): Chunk {
     const { night, seed } = this;
     const start = index * CHUNK;
@@ -328,6 +402,7 @@ export class Course {
     const targets = this.targetsUpTo(end + 200).filter((house) => house.s >= start && house.s < end);
     chunk.houses.push(...targets);
     this.addHazards(chunk, start, end);
+    this.addBlockers(chunk, start, end);
     this.addHouses(chunk, start, Random.for(seed, 211, index));
     this.addCurtains(chunk, start, end);
     this.addStars(chunk, start, end);
@@ -482,6 +557,7 @@ export class Course {
     const [start, end] = [index * CHUNK, (index + 1) * CHUNK];
     const chunk: Chunk = { index, houses: this.targetsUpTo(end + 200).filter(({ s }) => s >= start && s < end), stars: [], pickups: [], hazards: [], wreaths: [], dares: [] };
     this.addHazards(chunk, start, end);
+    this.addBlockers(chunk, start, end);
     this.addCurtains(chunk, start, end);
     return chunk.hazards;
   }

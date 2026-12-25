@@ -60,7 +60,8 @@ export const human = (skill: Skill, seed: number): ((flight: Flight) => Controls
         if (ahead < -2 || ahead > flight.speed * skill.sight || hazard.kind === 'snowman' || isCurtain(hazard) || misses(hazard.id)) continue;
         const { x } = hazardPosition(hazard, flight.time);
         if (hazard.kind === 'arch') wanted.x = clamp(wanted.x, x - 4, x + 4);
-        else if (Math.abs(x - wanted.x) < 5.2) wanted.x = x + (wanted.x >= x ? 5.2 : -5.2);
+        // When it stands right in front of the chimney, nobody crosses its way: they wait on the side where they are.
+        else if (Math.abs(x - wanted.x) < 5.2) wanted.x = x + ((hazard.blocks ? flight.x : wanted.x) >= x ? 5.2 : -5.2);
       }
     }
     for (const ball of flight.snowballs) {

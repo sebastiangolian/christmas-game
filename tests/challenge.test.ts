@@ -68,7 +68,7 @@ it('still leads to the houses of the day when a link was sent', () => {
     expect(before.seed).toBe(night.seed);
     // Daring flights have courses of their own, and those have not moved.
     expect(new Course(daringNight(before), 7).targetsUpTo(2000)).toEqual(new Course(daringNight(now), 7).targetsUpTo(2000));
-    const what = (course: Course) => ({ houses: course.targetsUpTo(2000), curtains: course.curtains });
+    const what = (course: Course) => ({ houses: course.targetsUpTo(2000), curtains: course.curtains, blockers: course.blockers });
     expect(what(new Course(before, night.seed))).not.toEqual(what(new Course(now, night.seed)));
   }
   // The first three chimneys of Candy Canyon on Christmas Day.

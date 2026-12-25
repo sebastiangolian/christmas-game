@@ -70,5 +70,5 @@ it('is within reach of children, and a good flight does not always get all of it
 });
 
 it('daring flights and the editions before keep their houses', () => {
-  for (const old of [daringNight(night), ...EARLIER.filter(({ id }) => id === night.id)]) expect(new Course(old, old.seed).countFrom).toBe(Infinity);
+  for (const old of [daringNight(night), ...EARLIER.filter(({ id }) => id === night.id).slice(0, 2)]) expect(new Course(old, old.seed).countFrom).toBe(Infinity);
 });

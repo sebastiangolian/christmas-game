@@ -3,7 +3,7 @@ import { CHUNK, HALF_WIDTH, MAX_Y, MIN_Y } from './course';
 import type { Target } from './course';
 import { crossing, type Controls, type Flight } from './flight';
 import { GIANT_FLIGHT } from './giant';
-import { distanceTo, hazardShapes } from './hazards';
+import { distanceTo, hazardShapes, isForBigOnes } from './hazards';
 
 /** Turns a goal aside from everything that would hit the sleigh on the way there. */
 const avoid = (flight: Flight, goal: { x: number; y: number }): { x: number; y: number } => {
@@ -11,7 +11,7 @@ const avoid = (flight: Flight, goal: { x: number; y: number }): { x: number; y: 
   const lookAhead = flight.s + flight.speed * 0.9;
   for (const index of [0, 1]) {
     for (const hazard of flight.course.chunk(Math.floor(flight.s / 80) + index).hazards) {
-      if (hazard.s < flight.s - 3 || hazard.s > lookAhead) continue;
+      if (hazard.s < flight.s - 3 || hazard.s > lookAhead || (flight.rules.calm && isForBigOnes(hazard))) continue;
       for (const shape of hazardShapes(hazard, flight.time + 0.4)) {
         // The good line has the height for it.
         if (shape.type === 'curtain') continue;

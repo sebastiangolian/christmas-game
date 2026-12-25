@@ -7,7 +7,7 @@ export interface Rules {
   autoThrow: boolean;
   /** A hit right in the middle earns nothing extra: against others, Santa's sure hand would beat every person. */
   noBonus?: boolean;
-  /** For a small child: no stars that lead close to something dangerous, and no curtains to fly over or under. */
+  /** For a small child: no stars that lead close to something dangerous, no curtains to fly over or under, and nothing in the middle of the way. */
   calm?: boolean;
 }
 
