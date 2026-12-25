@@ -41,7 +41,7 @@ const LADDER: Record<string, readonly (readonly [leaves: number, sure: boolean, 
   city: [[8, false, 20820], [7, true, 31370], [9, true, 41000]],
   blizzard: [[6, true, 16250], [7, true, 21700], [11, true, 29930]],
   candy: [[7, false, 21500], [9, true, 34200], [9, true, 45630]],
-  clouds: [[8, false, 19340], [11, true, 34390], [7, true, 44300]],
+  clouds: [[8, false, 19340], [11, true, 33890], [7, true, 44850]],
   pole: [[9, false, 22950], [7, true, 32350], [7, true, 43830]],
   newyear: [[7, false, 22800], [8, true, 37150], [14, true, 53060]],
 };

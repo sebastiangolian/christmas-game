@@ -51,7 +51,8 @@ export type Fault = 'early' | 'late' | 'left' | 'right';
 
 export type FlightEvent =
   | { type: 'throw'; present: Present }
-  | { type: 'delivered'; target: Target; points: number; perfect: boolean; combo: number }
+  /** `x`: where the chimney was, it may stand on an island that drifts. */
+  | { type: 'delivered'; target: Target; x: number; points: number; perfect: boolean; combo: number }
   | { type: 'loaded'; points: number; count: number; x: number; y: number; s: number }
   | { type: 'express'; points: number }
   | { type: 'wasted'; x: number; y: number; s: number; fault: Fault | null }

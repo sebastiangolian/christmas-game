@@ -44,6 +44,23 @@ export const buildIsland = (radius: number, variant: number, simple = false): Mo
   return b.build();
 };
 
+/** Tells from far away that an island drifts: a striped sail on each side, and a flag. */
+export const buildSails = (simple = false): Model => {
+  const b = new Builder(simple);
+  for (const side of [-1, 1]) {
+    const x = side * 4.8;
+    b.tube(0.12, 0.18, 9.6, { paint: ['#6d4630', '#b98a5c'], at: [x, 4.7, 0.8], snow: 0.2 }, 7);
+    // Three corners in stripes: wide at the bottom and nothing at the top.
+    for (let i = 0; i < 5; i++) {
+      const [low, high] = [i, i + 1].map((step) => ({ y: 1.9 + step * 1.36, wide: 3.5 * (1 - step / 5) + 0.05 }));
+      const stripe = new THREE.Shape([[0, low!.y], [low!.wide, low!.y], [high!.wide, high!.y], [0, high!.y]].map(([dx, y]) => new THREE.Vector2(side * (dx! + 0.12), y)));
+      b.add(new THREE.ExtrudeGeometry(stripe, { depth: 0.16, bevelEnabled: false }), { paint: i % 2 ? '#fff6e8' : '#1c86a8', at: [x, 0, 0.7], snow: 0, glow: 0.2, sway: 0.12 });
+    }
+    b.box(1.3, 0.55, 0.08, { paint: '#ff5a5f', at: [x + side * 0.7, 9.2, 0.8], snow: 0, glow: 0.3, sway: 0.4 });
+  }
+  return b.build();
+};
+
 const tower = (b: Builder, x: number, z: number, width: number, height: number, roof: string): void => {
   b.tube(width, width * 1.08, height, { paint: ['#e8c3cf', '#fff4ec'], at: [x, height / 2, z], snow: 0 }, 14);
   b.tube(width * 1.25, width, 0.7, { paint: '#ffe9d8', at: [x, height, z], snow: 0.4 }, 14);

@@ -27,13 +27,25 @@ const THIN_AIR = 7000;
 /** Before the giant hangs a cup of cocoa, this far from his plain. */
 const COCOA_BEFORE_GIANT = 30;
 
+export interface Drift {
+  /** Metres to each side, with the sign of the way it goes when a present is due. */
+  reach: number;
+  /** So far before the chimney a present is due. */
+  lead: number;
+}
+
 export interface Target {
   id: number;
   x: number;
   y: number;
   s: number;
   gold: boolean;
+  /** Its island drifts. `x` is where it is when a present is due, so the good line leads there. */
+  drift?: Drift;
 }
+
+/** Where a chimney is, across the valley, for a sleigh at a distance. It depends on the way and not on the time, so everybody meets the same. */
+export const xOf = ({ x, s, drift }: Pick<Target, 'x' | 's' | 'drift'>, from: number): number => (drift ? x + drift.reach * Math.sin((from - s + drift.lead) / DRIFT.pace) : x);
 
 export interface House {
   kind: HouseKind;
@@ -116,6 +128,9 @@ const BLOCKERS_APART = 200;
 /** Metres from its middle to the good line. */
 const AROUND = 5.5;
 
+/** Metres to each side, metres of the flight for a radian of the way there and back, and the first one at the earliest. */
+const DRIFT = { reach: 3, pace: 40, first: 380 };
+
 interface Blocker {
   s: number;
   x: number;
@@ -173,6 +188,7 @@ export class Course {
   private readonly chunks = new Map<number, Chunk>();
   private complete = false;
   private contents: Contents | null = null;
+  private afloat = false;
   private hung: { s: number; high: boolean }[] | null = null;
   private standing: Blocker[] | null = null;
   /** Where the last arch of a part stands, for the part behind it. */
@@ -187,6 +203,7 @@ export class Course {
 
   /** Marked houses in order, at least up to the given distance. */
   targetsUpTo(s: number): readonly House[] {
+    if (this.night.drifting && !this.afloat) this.letDrift();
     const { night, random, targetHouses } = this;
     const last = this.openFrom - OUTRO - (night.countdown ? COUNT_LENGTH : 0);
     while (!this.complete && (targetHouses.at(-1)?.s ?? 0) <= s) {
@@ -214,6 +231,22 @@ export class Course {
       targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold } });
     }
     return targetHouses;
+  }
+
+  /** Not where something else already asks for all the attention. */
+  private letDrift(): void {
+    this.afloat = true;
+    const { night, seed } = this;
+    const houses = this.targetsUpTo(this.openFrom);
+    const busy = [...this.curtains, ...this.blockers].map(({ s }) => s);
+    for (const { target } of houses) {
+      const { id, x, s } = target!;
+      const lead = throwLead(night, s);
+      const random = Random.for(seed, 613, id);
+      const isCalm = busy.every((at) => at < s - lead - 45 || at > s - lead + 20);
+      // First towards the middle, so that nobody has to look for it at the edge.
+      if (s > DRIFT.first && isCalm && Math.abs(x) < 12.5 && random.chance(night.drifting!)) target!.drift = { reach: DRIFT.reach * (random.chance(0.7) ? Math.sign(x) : -Math.sign(x)), lead };
+    }
   }
 
   /** Ten, nine, eight: one chimney for every second to midnight. */
@@ -464,7 +497,7 @@ export class Course {
         const wanted = random.chance(density);
         const width = HOUSES[kind].width / 2;
         const free =
-          chunk.houses.every((other) => other.s !== s || Math.abs(other.x - x) > width + HOUSES[other.kind].width / 2 + 0.8) &&
+          chunk.houses.every((other) => other.s !== s || Math.abs(other.x - x) > width + HOUSES[other.kind].width / 2 + 0.8 + (other.target?.drift ? DRIFT.reach + 1.5 : 0)) &&
           chunk.hazards.every((hazard) => Math.abs(hazard.s - s) > 7 || Math.abs(hazard.x - x) > width + 3);
         if (wanted && free) chunk.houses.push({ kind, x, s, facing, look });
       }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { smoothstep } from '../core/math';
 import { Random } from '../core/random';
-import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
+import { CHUNK, xOf, type Hazard, type Pickup, type PickupKind, type Star, type Target } from '../game/course';
 import type { Aim } from '../game/events';
 import { crossing, type Flight } from '../game/flight';
 import { WAGONS } from '../game/express';
@@ -364,7 +364,7 @@ export class Actors {
       if (target.s >= flight.s + 230) continue;
       const present = flight.presents.find((item) => item.target === target);
       // A thrown present is as good as delivered. Back to red would look like a miss.
-      this.placeBeam(target, present !== undefined || flight.aim.target === target, time, target.s - flight.s, present ? present.age / present.fallTime : null, target.gold ? GOLD : this.wish);
+      this.placeBeam(target.drift ? { ...target, x: xOf(target, flight.s) } : target, present !== undefined || flight.aim.target === target, time, target.s - flight.s, present ? present.age / present.fallTime : null, target.gold ? GOLD : this.wish);
     }
     const { express } = flight;
     if (express?.inView(flight.s) && flight.phase === 'flying') {

@@ -1,6 +1,6 @@
 import { clamp } from '../src/core/math';
 import { Random } from '../src/core/random';
-import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
+import { HALF_WIDTH, MAX_Y, MIN_Y, xOf } from '../src/game/course';
 import type { Controls, Flight } from '../src/game/flight';
 import { GIANT_FLIGHT } from '../src/game/giant';
 import { hazardPosition, isCurtain } from '../src/game/hazards';
@@ -49,7 +49,7 @@ export const human = (skill: Skill, seed: number): ((flight: Flight) => Controls
     const { giant } = flight;
     if (giant && !giant.warm) wanted.x = giant.x(0.35);
     else if (flight.aim.crown !== null) wanted.x = flight.crown!.x(flight.time);
-    else if (next) wanted.x = next.x;
+    else if (next) wanted.x = xOf(next, flight.s);
     // The arrows say over or under.
     const curtain = flight.rules.calm ? undefined : flight.course.curtains.find(({ s }) => s > flight.s - 3 && s < flight.s + flight.speed * skill.sight * 1.4);
     if (curtain) wanted.y = curtain.high ? 12 : 19.5;
@@ -90,7 +90,7 @@ export const human = (skill: Skill, seed: number): ((flight: Flight) => Controls
         pressed = 0;
       }
       // Knows roughly when the ring will be there, but only throws when the line looks right.
-      if (!pressed && flight.aim.s >= next.s + error * flight.speed && Math.abs(next.x - flight.x) < 3) {
+      if (!pressed && flight.aim.s >= next.s + error * flight.speed && Math.abs(xOf(next, flight.s) - flight.x) < 3) {
         throwing = true;
         pressed = 1;
       }
