@@ -25,7 +25,7 @@ it('cuts names that are too long or try to hide something', () => {
   expect(readChallenge(writeChallenge(challenge({ name: '  Ma\n\u202e\u200bja  K ' })))!.name).toBe('Maja K');
 });
 
-it.each(['', '#', '#race=', '#race=1.hollow.0.reindeer.AAAA', '#race=1.moon.0.reindeer.AAAABBBB.x.go', '#race=2.hollow.0.reindeer.AAAABBBB.x.go', '#race=1.2026-02-31.0.reindeer.AAAABBBB.x.go', '#race=1.hollow.0.reindeer.AAAABBBB.%E0%A4%A.go', '#race=1.hollow.0.reindeer.AAAAAAAA.x.go'])('ignores the damaged link %j', (hash) => {
+it.each(['', '#', '#race=', '#race=1.hollow.0.reindeer.AAAA', '#race=1.moon.0.reindeer.AAAABBBB.x.go', '#race=1.1950-01-01.0.reindeer.AAAABBBB.x.go', '#race=1.0000-01-01.0.reindeer.AAAABBBB.x.go', '#race=2.hollow.0.reindeer.AAAABBBB.x.go', '#race=1.2026-02-31.0.reindeer.AAAABBBB.x.go', '#race=1.hollow.0.reindeer.AAAABBBB.%E0%A4%A.go', '#race=1.hollow.0.reindeer.AAAAAAAA.x.go'])('ignores the damaged link %j', (hash) => {
   expect(readChallenge(hash)).toBeNull();
 });
 

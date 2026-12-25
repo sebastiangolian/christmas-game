@@ -49,7 +49,8 @@ export interface WishState {
 
 const letters = (nightId: string, states: readonly WishState[]): string => {
   const wishes = wishesOf(nightId);
-  if (!wishes.length) return '';
+  // A flight that is only for fun has no letters.
+  if (!wishes.length || !states.length) return '';
   return `<ul class="letters" aria-label="Wishes">${wishes
     .map(({ from, text }, i) => {
       const { done, fresh, progress } = states[i]!;
