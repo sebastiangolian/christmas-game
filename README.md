@@ -12,6 +12,7 @@ ring and drop every present down its chimney before dawn.
 | ![A Christmas tree lit by the delivered presents](docs/pictures/tree.jpg) | ![The Snow Giant](docs/pictures/giant.jpg) |
 | ![Candy Canyon with cupcake houses](docs/pictures/candy.jpg) | ![Islands above the clouds](docs/pictures/clouds.jpg) |
 | ![New Year's Eve with rockets over the roofs](docs/pictures/newyear.jpg) | ![The podium after an evening together](docs/pictures/together.jpg) |
+| ![A picture taken in a pause, over Frozen Harbour](docs/pictures/picture.jpg) | ![The player's own tree with its keepsakes](docs/pictures/keepsakes.jpg) |
 | ![The map of the journey](docs/pictures/map.jpg) | ![A postcard from the North Pole](docs/pictures/postcard.jpg) |
 
 ## How to play
