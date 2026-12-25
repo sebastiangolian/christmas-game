@@ -1,8 +1,8 @@
 import type { PickupKind } from './course';
 import type { HouseKind } from './houses';
 
-export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy' | 'clouds' | 'pole';
-export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese' | 'jack' | 'plane';
+export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy' | 'clouds' | 'pole' | 'newyear';
+export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese' | 'jack' | 'plane' | 'rocket';
 
 /** A value that changes from the start of a night to its end. */
 export type Ramp = readonly [start: number, end: number];
@@ -184,6 +184,23 @@ export const NIGHTS: readonly Night[] = [
     hazards: { jack: 4, plane: 3, pine: 2, snowman: 1 },
     houses: { elfhouse: 4, giftbox: 3 },
     magpieAt: 1250,
+    wind: 1,
+  },
+  // One more flight, a week later.
+  {
+    id: 'newyear',
+    name: "New Year's Eve",
+    seed: 14,
+    land: 'newyear',
+    hint: 'Rockets over the roofs. Be there at midnight!',
+    length: 2600,
+    ending: 'Happy New Year!',
+    speed: [27, 31],
+    gap: [57, 41],
+    hazardGap: [62, 35],
+    daring: 2.1,
+    hazards: { rocket: 6, balloon: 2, tower: 1 },
+    houses: { townhouse: 3, highrise: 3, cottage: 2 },
     wind: 1,
   },
 ];

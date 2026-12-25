@@ -30,6 +30,8 @@ export class Hud {
   private readonly spoken: HTMLElement;
   private readonly words: string[] = [];
   private knowsHow = false;
+  /** Seconds to midnight that were shown last. */
+  private countdown = 11;
   /** The mark at which the points were compared last. */
   private compared = -1;
   private readonly post: HTMLElement;
@@ -88,6 +90,7 @@ export class Hud {
     this.knowsHow = knowsHow;
     this.shown.clear();
     this.compared = -1;
+    this.countdown = 11;
     this.set('lead', '');
     this.expressHint = 0;
     this.score = 0;
@@ -130,6 +133,7 @@ export class Hud {
     this.score = Math.abs(gap) < 1 ? flight.score : this.score + gap * Math.min(1, dt * 9);
     this.set('score', number.format(Math.round(this.score)));
     this.compare(flight, rival);
+    this.countDown(flight);
     this.set('stars', String(flight.stars));
     if (Number.isFinite(flight.night.length)) {
       this.set('gifts', `${flight.delivered}<small>/${flight.presentCount}</small>`);
@@ -155,6 +159,16 @@ export class Hud {
     this.set('hint', this.hint(flight, device, dt));
     this.element.dataset.device = device;
     if (this.words.length) this.spoken.textContent = `${this.words.splice(0).join('. ')}.`;
+  }
+
+  /** New Year's Eve ends at midnight, exactly when the sleigh arrives. */
+  private countDown(flight: Flight): void {
+    if (flight.night.land !== 'newyear' || flight.phase !== 'flying') return;
+    const left = Math.ceil((flight.finish - flight.s) / flight.speed);
+    if (left >= this.countdown || left < 1) return;
+    this.countdown = left;
+    this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, String(left), 'count');
+    if (left === 10) this.say('Ten seconds to midnight');
   }
 
   /** Who is ahead at this place of the course. Looks only once in a while: a number that jumps all the time tells nothing. */
@@ -202,6 +216,9 @@ export class Hud {
     } else if (event.type === 'magpie-gone') {
       if (event.points) this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `All ${event.all} presents saved! +${number.format(event.points)}`, 'perfect');
       this.say(`The magpie is gone. ${event.count} of ${event.all} presents saved.`);
+    } else if (event.type === 'arrived' && this.countdown < 11) {
+      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.3 }, 'Happy New Year!', 'count');
+      this.say('Midnight. Happy New Year!');
     } else if (event.type === 'close') {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.45 }, `Close! +${event.points}`, 'good');
     } else if (event.type === 'wasted') {
@@ -259,7 +276,7 @@ export class Hud {
     return this.element.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
   }
 
-  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'bad'): void {
+  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'bad' | 'count'): void {
     if (!at) return;
     const item = document.createElement('span');
     item.className = `float float-${tone}`;

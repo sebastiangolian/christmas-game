@@ -34,6 +34,17 @@ export const planeAt = (hazard: Hazard, time: number): { x: number; y: number; s
   return { x: hazard.x + Math.cos(angle) * PLANE.radius, y: hazard.y + Math.sin(angle * 0.5) * 1.2, s: hazard.s + Math.sin(angle) * PLANE.radius, angle };
 };
 
+/** A rocket in front of a house: seconds from one start to the next, and how high it gets. */
+export const ROCKET = { period: 3.6, height: 27 };
+
+/** `warn` grows from 0 to 1 while the fuse burns. Then the rocket climbs to `height` and leaves a column of sparks that fades. */
+export const rocketAt = ({ phase }: Pick<Hazard, 'phase'>, time: number): { warn: number; height: number; fading: number; cycle: number } => {
+  const turns = time / ROCKET.period + phase / (Math.PI * 2);
+  const cycle = Math.floor(turns);
+  const t = turns - cycle;
+  return { warn: t < 0.62 ? smoothstep(0.24, 0.62, t) : 0, height: ROCKET.height * smoothstep(0.6, 0.76, t), fading: smoothstep(0.8, 0.94, t), cycle };
+};
+
 /** Lightning under a thundercloud: seconds from one flash to the next. */
 export const THUNDER_PERIOD = 3.2;
 
@@ -104,6 +115,10 @@ export const hazardShapes = (hazard: Hazard, time: number): Shape[] => {
     case 'geyser': {
       const height = geyserHeight(hazard, time);
       return height < 1 ? [] : [{ type: 'post', x, s, height, bottom: 1.5, top: 1.3 }];
+    }
+    case 'rocket': {
+      const { height, fading } = rocketAt(hazard, time);
+      return height < 1 || fading > 0.4 ? [] : [{ type: 'post', x, s, height, bottom: 1, top: 1 }];
     }
     case 'jack': {
       const height = jackHeight(hazard, time);

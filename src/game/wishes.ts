@@ -63,6 +63,11 @@ export const WISHES: Record<string, readonly [Wish, Wish, Wish]> = {
     { from: 'Sara, 8', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
     { from: 'Igor, 6', text: 'Collect 220 stars.', measure: 'stars', goal: 220 },
   ],
+  newyear: [
+    { from: 'Iga, 9', text: 'Deliver 30 presents in a row.', measure: 'row', goal: 30 },
+    { from: 'Grandpa Joe', text: 'Reach all 9 golden chimneys.', measure: 'golds', goal: 9 },
+    { from: 'The Snow Giant', text: 'Fly between the rockets without a hit.', measure: 'unhurt', goal: 1 },
+  ],
   pole: [
     { from: 'Elf Pim', text: 'Fill the express twice. We work all year for this!', measure: 'trains', goal: 2 },
     { from: 'Elf Juna', text: 'Fly through 8 wreaths in a row.', measure: 'wreaths', goal: 8 },

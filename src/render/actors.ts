@@ -4,7 +4,7 @@ import { CHUNK, type Hazard, type Pickup, type PickupKind, type Star, type Targe
 import { crossing, type Aim, type Flight } from '../game/flight';
 import { WAGONS } from '../game/express';
 import { trackEnd } from '../game/track';
-import { geeseAt, geyserHeight, hazardPosition, jackHeight, planeAt, thunderAt } from '../game/hazards';
+import { geeseAt, geyserHeight, hazardPosition, jackHeight, planeAt, rocketAt, thunderAt } from '../game/hazards';
 import { landAt, type HazardKind, type Land } from '../game/nights';
 import { Builder } from './builder';
 import { LANDS } from './lands';
@@ -184,6 +184,13 @@ export class Actors {
   private readonly springs: Pool<THREE.Mesh>;
   private readonly bolts: Pool<THREE.Mesh>;
   private readonly wings: Pool<THREE.Mesh>;
+  private readonly launchers: Pool<THREE.Mesh>;
+  private readonly sights: Pool<THREE.Mesh>;
+  private readonly trails: Pool<THREE.Mesh>;
+  /** The last start of every rocket that has opened. */
+  private readonly opened = new Map<number, number>();
+  /** Called when a rocket opens over the way. */
+  onRocket: (x: number, y: number, s: number) => void = () => undefined;
   private readonly pickups = new Map<PickupKind, Pool<THREE.Mesh>>();
   private readonly presents: Pool<THREE.Mesh>[];
   private readonly snowballs: Pool<THREE.Group>;
@@ -205,13 +212,16 @@ export class Actors {
       result.frustumCulled = false;
       return result;
     };
-    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser', 'thunder', 'geese', 'jack', 'plane'] as const) {
+    for (const kind of ['cloud', 'balloon', 'pine', 'tower', 'snowman', 'arch', 'lollipop', 'geyser', 'thunder', 'geese', 'jack', 'plane', 'rocket'] as const) {
       this.hazards.set(kind, new Pool(mesh(buildHazard(kind === 'geese' ? 'goose' : kind).geometry, kind === 'geyser' ? this.wet : this.snowy), this.group));
     }
     this.puddles = new Pool(mesh(buildHazard('puddle').geometry, this.snowy), this.group);
     this.boxes = new Pool(mesh(buildHazard('box').geometry, this.snowy), this.group);
     this.springs = new Pool(mesh(buildHazard('spring').geometry, this.snowy), this.group);
     this.bolts = new Pool(mesh(buildHazard('bolt').geometry, this.material, false), this.group);
+    this.launchers = new Pool(mesh(buildHazard('launcher').geometry, this.snowy), this.group);
+    this.sights = new Pool(mesh(buildHazard('sight').geometry, this.material, false), this.group);
+    this.trails = new Pool(mesh(buildHazard('trail').geometry, this.material, false), this.group);
     this.wings = new Pool(mesh(buildHazard('wing').geometry, this.material), this.group);
     for (const kind of ['cocoa', 'magnet', 'comet'] as const) {
       this.pickups.set(kind, new Pool(mesh(pickupShape(kind), this.material, false), this.group));
@@ -261,7 +271,7 @@ export class Actors {
   update(flight: Flight, time: number, dt: number, showAim: boolean, closeUp = false): void {
     const from = Math.max(0, Math.floor((flight.s - 25) / CHUNK));
     const to = Math.floor((flight.s + 260) / CHUNK);
-    const pools = [...this.hazards.values(), this.puddles, this.boxes, this.springs, this.bolts, this.wings, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
+    const pools = [...this.hazards.values(), this.puddles, this.boxes, this.springs, this.bolts, this.wings, this.launchers, this.sights, this.trails, ...this.pickups.values(), ...this.presents, this.snowballs, this.beams, this.wreaths, this.warnings];
     pools.forEach((pool) => pool.begin());
     this.wish.set(LANDS[landAt(flight.night, flight.s).land].beam);
     let count = 0;
@@ -378,6 +388,29 @@ export class Actors {
         spring.position.set(at.x, lid, -hazard.s);
         spring.rotation.z = lean;
         spring.scale.set(1, (height + 0.6 - lid) / SPRING, 1);
+      }
+    }
+    if (hazard.kind === 'rocket') {
+      const { warn, height, fading, cycle } = rocketAt(hazard, flight.time);
+      this.launchers.take().position.set(at.x, -0.1, -hazard.s);
+      // It trembles while the fuse burns, and a thin line shows its way.
+      mesh.position.set(at.x + Math.sin(flight.time * 60) * warn * 0.1, 1 + height, -hazard.s);
+      mesh.visible = height < 26.9;
+      if (warn > 0.1) {
+        const sight = this.sights.take();
+        sight.position.set(at.x, 1.2, -hazard.s);
+        sight.scale.set(0.04 + warn * 0.06, 26, 0.04 + warn * 0.06);
+      } else if (height > 1 && fading < 1) {
+        const trail = this.trails.take();
+        trail.position.set(at.x, 1.2, -hazard.s);
+        trail.rotation.y = flight.time * 3;
+        // It spreads and goes out.
+        trail.scale.set(1 + fading, height / 27, 1 + fading);
+        trail.visible = fading < 0.7;
+      }
+      if (height > 26.5 && this.opened.get(hazard.id) !== cycle) {
+        this.opened.set(hazard.id, cycle);
+        this.onRocket(at.x, 29, hazard.s);
       }
     }
     if (hazard.kind === 'thunder') {

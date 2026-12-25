@@ -181,6 +181,22 @@ export const LANDS: Record<Land, LandLook> = {
     beam: '#ff5a78',
     props: { nutcracker: 5, workshop: 1.7, northPole: 0.45, teddy: 1.8, blocks: 2.2, bauble: 2.4, elves: 3.2, penguins: 1.8, pine: 13, pineLit: 3, candyCane: 3, gifts: 2.4, lamp: 3, carousel: 0.25 },
   },
+  newyear: {
+    sky: { zenith: '#04041a', middle: '#1c1250', horizon: '#8a3f9c' },
+    fog: { color: '#3d2a72', near: 65, far: 300 },
+    moon: { color: '#d8ccff', intensity: 1.1, size: 0.7, sun: 0 },
+    ambient: { sky: '#a493f0', ground: '#46306a', intensity: 0.56 },
+    aurora: { strength: 0.06, low: '#ffd36b', high: '#ff5fd0' },
+    mountains: { near: '#241850', far: '#3d2a72', height: 0.06 },
+    rim: '#c9b0ff',
+    ground: { snow: '#ebe6fb', shade: '#a99bdc', road: '#5c4f86', roadWidth: 4, ice: 0, cake: 0 },
+    hills: 6,
+    snowfall: { amount: 0.3, fall: 1.7, side: 0.6, sugar: 1 },
+    storm: 0,
+    lamps: '#ffcf5a',
+    beam: '#ff5a78',
+    props: { skyscraper: 8, skyLanterns: 3.4, lamp: 9, stall: 3, pineLit: 4, banner: 5, people: 6, elves: 1, ferrisWheel: 0.6, carousel: 0.5, gifts: 1.6, snowmanCute: 1.4, pine: 3 },
+  },
 };
 
 const mixColor = (a: string, b: string, t: number): string => `#${new Color(a).lerp(new Color(b), t).getHexString()}`;

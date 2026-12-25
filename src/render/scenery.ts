@@ -178,6 +178,9 @@ export const decorate = (night: Night, seed: number, chunk: Chunk): { props: Pla
       } else if (kind === 'airship') {
         x = side * random.range(28, 58);
         scale = 1;
+      } else if (kind === 'skyLanterns') {
+        x = side * random.range(27, 66);
+        scale = 1;
       } else if (kind === 'iceCream') {
         x = side * random.range(27, 60);
         scale *= 1.25;

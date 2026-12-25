@@ -21,6 +21,12 @@ describe("today's flight", () => {
     });
   });
 
+  it('lets off fireworks on the last day of the year, and only then', () => {
+    const festive = Array.from({ length: 400 }, (_, i) => dayOf(new Date(2026, 11, 1 + i))).filter((day) => dailyFlight(day).night.land === 'newyear');
+    expect(festive).toEqual(['2026-12-31', '2027-12-31']);
+    expect(dailyFlight('2026-12-31').night.ending).toBeUndefined();
+  });
+
   it('visits every land and every twist in two months', () => {
     const flights = days.map(dailyFlight);
     expect(new Set(flights.map(({ twist }) => twist)).size).toBe(TWISTS.length);
