@@ -86,6 +86,13 @@ it('goes on after a break, and forgets an evening that makes no sense', () => {
   for (const bad of [null, 7, {}, { ...good, players: [] }, { ...good, courses: [['moon', 3]] }, { ...good, courses: [['city', 'x']] }, { ...good, points: ['a'] }, { ...good, points: Array(6).fill(1) }]) expect(Party.read(bad)).toBeNull();
 });
 
+it('an evening from before courses had a rhythm ends on the same houses', () => {
+  const night = (courses: unknown) => Party.read({ players: [{ name: 'A' }, { name: 'B' }], courses, points: [100], leader: null })!.nights[0]!;
+  const seeds = Array.from({ length: 12 }, (_, i) => i + 1);
+  expect(seeds.every((seed) => night([['city', seed]]).rhythm === undefined)).toBe(true);
+  expect(seeds.some((seed) => night([['city', seed, 1]]).rhythm)).toBe(true);
+});
+
 it('only those who have flown are on the podium of an evening that ends early', () => {
   const party = new Party(players, partyNights(NIGHTS, 1, 5));
   party.land(points(0));

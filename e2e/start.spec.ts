@@ -1188,7 +1188,7 @@ test('the wishes of a night stay in sight, and one that is lost is crossed out',
   await expect(page.locator('.post')).toHaveClass(/is-read/);
   // The wreaths have been granted before.
   await expect(goals).toHaveCount(2);
-  await expect(goals.first()).toHaveAttribute('aria-label', 'Reach all 8 golden chimneys. 0/8');
+  await expect(goals.first()).toHaveAttribute('aria-label', 'Reach all 10 golden chimneys. 0/10');
   // Nobody throws until the first golden chimney is far behind.
   await page.evaluate(() => {
     window.sleigh.auto = false;
@@ -1197,7 +1197,7 @@ test('the wishes of a night stay in sight, and one that is lost is crossed out',
       window.sleigh.skip(0.5);
     }
   });
-  await expect(goals.first()).toHaveAttribute('aria-label', 'Reach all 8 golden chimneys. Not on this flight.');
+  await expect(goals.first()).toHaveAttribute('aria-label', 'Reach all 10 golden chimneys. Not on this flight.');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('listitem').filter({ hasText: 'Pola, 6' })).toContainText('Not on this flight');
   await expect(page.getByRole('listitem').filter({ hasText: 'Max, 8' })).toContainText('Granted');

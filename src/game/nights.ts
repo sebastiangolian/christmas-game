@@ -1,3 +1,4 @@
+import { Random } from '../core/random';
 import type { PickupKind } from './course';
 import type { HouseKind } from './houses';
 
@@ -23,6 +24,10 @@ export interface Night {
   speed: Ramp;
   /** Metres between marked chimneys. */
   gap: Ramp;
+  /** Gaps are longer and shorter in turn, as shares of the usual one: a quick volley and then a square to breathe. */
+  rhythm?: readonly number[];
+  /** Goes up when the course changes. A ghost or a challenge of the old one would fly through the new houses. */
+  edition?: number;
   /** Metres between hazards. */
   hazardGap: Ramp;
   /** How much closer than usual clouds and balloons float to the good line, metres at the hardest point. */
@@ -46,6 +51,15 @@ export interface Night {
   /** What a daring flight changes besides its pace: a course of its own, chosen because it can be won without a hit. */
   daringly?: Partial<Pick<Night, 'seed' | 'daring' | 'gap'>> & { edition?: number };
 }
+
+/** Volleys of three, a gallop, and one that starts slowly. All of them have about as many chimneys as an even course. */
+export const RHYTHMS = { threes: [0.6, 0.6, 1.8], gallop: [0.6, 1.2, 0.6, 1.6], fours: [0.6, 0.6, 0.6, 2.2] } as const;
+
+/** Arches and snowmen want a sleigh that has time to turn away. A volley there would only be harder. */
+const EVEN: ReadonlySet<Land> = new Set(['pines', 'peaks', 'blizzard']);
+
+/** For a course that nobody has chosen by hand: one of the rhythms, or an even one. */
+export const rhythmFor = (seed: number, land: Land): Night['rhythm'] => (EVEN.has(land) ? undefined : [undefined, ...Object.values(RHYTHMS)][Random.for(seed, 77).int(0, 3)]);
 
 export const NIGHTS: readonly Night[] = [
   {
@@ -157,6 +171,8 @@ export const NIGHTS: readonly Night[] = [
     length: 2400,
     speed: [26, 30],
     gap: [58, 42],
+    rhythm: RHYTHMS.threes,
+    edition: 2,
     hazardGap: [66, 36],
     daring: 2.1,
     hazards: { geyser: 4, lollipop: 4, cloud: 1 },
@@ -192,6 +208,8 @@ export const NIGHTS: readonly Night[] = [
     ending: 'Home for Christmas',
     speed: [27, 31],
     gap: [58, 41],
+    rhythm: RHYTHMS.gallop,
+    edition: 2,
     hazardGap: [62, 35],
     daring: 2.2,
     hazards: { jack: 4, plane: 3, pine: 2, snowman: 1 },
@@ -211,6 +229,8 @@ export const NIGHTS: readonly Night[] = [
     ending: 'Happy New Year!',
     speed: [27, 31],
     gap: [57, 41],
+    rhythm: RHYTHMS.fours,
+    edition: 2,
     hazardGap: [62, 35],
     daring: 2.1,
     hazards: { rocket: 6, balloon: 2, tower: 1 },
@@ -239,6 +259,12 @@ export const ENDLESS: Night = {
   wind: 1,
 };
 
+/** What a course is called in links and on the shelf of best flights. */
+export const courseId = ({ id, edition }: Night): string => (edition ? `${id}-${edition}` : id);
+
+/** Nights as they were before their houses moved. Links that people have sent still lead there. */
+export const FIRST_EDITIONS: readonly Night[] = NIGHTS.filter(({ edition }) => edition).map(({ rhythm: _, edition: __, ...night }) => night);
+
 /** Where the best flight over the second course of a night is kept. A course that has changed gets a new edition: a ghost of the old one would fly through its houses. */
 export const daringCourse = ({ id, daringly }: Night): string => `${id}!${daringly?.edition ?? ''}`;
 
@@ -253,7 +279,7 @@ export const endlessNight = (seed: number): Night => {
 export const daringNight = (night: Night): Night => {
   const scale = ([start, end]: Ramp, by: number): Ramp => [start * by, end * by];
   const { daring, seed, gap } = { ...night, ...night.daringly };
-  return { ...night, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
+  return { ...night, rhythm: undefined, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
 };
 
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };

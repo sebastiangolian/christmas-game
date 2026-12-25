@@ -2,7 +2,7 @@ import { isFull, monthName, monthOf, openCount, opened, starsOn } from './game/c
 import { longestOf, recordDaily, streakOn } from './game/daily';
 import type { Flight, Level } from './game/flight';
 import { keepsakeName, newKeepsakes } from './game/keepsakes';
-import { daringCourse, ENDLESS, type Night } from './game/nights';
+import { courseId, daringCourse, ENDLESS, type Night } from './game/nights';
 import { rankOf } from './game/ranks';
 import type { Result } from './game/rating';
 import { Trace } from './game/trace';
@@ -30,7 +30,7 @@ export interface Landing {
 
 /** One course for good, one for every day, and one of its own for a daring flight. */
 export const courseOf = (night: Night, day: string, level: Level): string =>
-  night.id === 'daily' ? day : level === 'daring' ? daringCourse(night) : night.id;
+  night.id === 'daily' ? day : level === 'daring' ? daringCourse(night) : courseId(night);
 
 const namesOf = (what: string, items: readonly { name: string }[]): string[] =>
   items.length ? [`${what}: ${items.map(({ name }) => name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`] : [];

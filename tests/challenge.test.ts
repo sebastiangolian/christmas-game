@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { endlessCourse, isDamaged, metresOf, nightOf, readChallenge, sealed, verdict, writeChallenge, type Challenge } from '../src/game/challenge';
+import { Course } from '../src/game/course';
 import { LEVELS } from '../src/game/flight';
-import { endlessNight, NIGHTS } from '../src/game/nights';
+import { courseId, daringNight, endlessNight, NIGHTS } from '../src/game/nights';
 import { TEAMS } from '../src/game/teams';
 import { Trace } from '../src/game/trace';
 
@@ -49,6 +50,20 @@ it('sends the same endless course, and the metres', () => {
   for (const id of ['hollow', '2026-12-25']) expect(metresOf(id)).toBeNull();
   for (const odd of ['endless', 'endless-1', 'endless-1-0', 'endless-1-1e9', 'endless-x-5', 'endless-1234567-5', 'endless-1-1234567', 'endless--1-5']) expect(nightOf(odd), odd).toBeNull();
   expect(verdict(5000, 'Maja', 4000, 'metres')).toMatchObject({ message: '5,000 metres against 4,000.', won: true });
+});
+
+it('still leads to the houses of the day when a link was sent', () => {
+  for (const night of NIGHTS.filter(({ edition }) => edition)) {
+    const [before, now] = [nightOf(night.id)!, nightOf(courseId(night))!];
+    expect(now).toBe(night);
+    expect(before.rhythm).toBeUndefined();
+    expect(before.seed).toBe(night.seed);
+    // Daring flights have courses of their own, and those have not moved.
+    expect(new Course(daringNight(before), 7).targetsUpTo(2000)).toEqual(new Course(daringNight(now), 7).targetsUpTo(2000));
+    expect(new Course(before, night.seed).targetsUpTo(2000)).not.toEqual(new Course(now, night.seed).targetsUpTo(2000));
+  }
+  // The first three chimneys of Candy Canyon on Christmas Day.
+  expect(new Course(nightOf('candy')!, 5).targetsUpTo(300).slice(0, 3).map(({ s }) => s)).toEqual([136, 184, 232]);
 });
 
 it('names the winner', () => {

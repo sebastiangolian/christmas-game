@@ -1,5 +1,5 @@
 import { Random } from '../core/random';
-import { NIGHTS, type Night } from './nights';
+import { NIGHTS, rhythmFor, type Night } from './nights';
 
 /** A calendar day where the player lives, such as `2026-12-24`. */
 export const dayOf = (date: Date): string =>
@@ -22,7 +22,9 @@ const scale = ([start, end]: Night['gap'], by: number): Night['gap'] => [start *
 export const TWISTS: readonly Twist[] = [
   { name: 'Golden night', text: 'Every chimney is a golden one.', change: () => ({ golds: 1 }) },
   { name: 'Comet rain', text: 'Comets are falling all over the valley.', change: () => ({ pickupChance: 0.85, pickups: { comet: 1 } }) },
-  { name: 'Snowball fight', text: 'Every snowman is up and has good aim.', change: ({ hazardGap }) => ({ hazards: { snowman: 3, cloud: 1 }, hazardGap: scale(hazardGap, 1.6) }) },
+  { name: 'Snowball fight', text: 'Every snowman is up and has good aim.',
+    // In a quick volley the sleigh flies straight on, and no snowball would miss it.
+    change: ({ hazardGap }) => ({ rhythm: undefined, hazards: { snowman: 3, cloud: 1 }, hazardGap: scale(hazardGap, 1.6) }) },
   { name: 'Flying start', text: 'Somebody has given the team too much sugar.', change: ({ speed, gap, hazardGap }) => ({ speed: scale(speed, 1.18), gap: scale(gap, 1.12), hazardGap: scale(hazardGap, 1.25) }) },
   { name: 'Strong wind', text: 'Hold on to your hat and steer against it.', change: () => ({ wind: 6 }) },
   { name: 'Busy night', text: 'Everybody has written a letter: more chimneys, close together.', change: ({ gap, hazardGap }) => ({ gap: scale(gap, 0.8), hazardGap: scale(hazardGap, 1.5) }) },
@@ -30,6 +32,9 @@ export const TWISTS: readonly Twist[] = [
 ];
 
 const number = (day: string): number => Math.round(Date.UTC(...(day.split('-').map((part, i) => Number(part) - (i === 1 ? 1 : 0)) as [number, number, number])) / 86_400_000);
+
+/** Flights of the days before keep their courses: their windows are open, and links lead there. */
+const RHYTHM_FROM = '2026-12-27';
 
 /** Everybody gets the same flight on the same day, and another one on the next. */
 export const dailyFlight = (day: string): { night: Night; twist: Twist } => {
@@ -40,8 +45,9 @@ export const dailyFlight = (day: string): { night: Night; twist: Twist } => {
   // Fireworks belong to the last day of the year.
   const base = day.endsWith('-12-31') ? NIGHTS.find(({ land }) => land === 'newyear')! : lands[(n * 3) % lands.length]!;
   const twist = TWISTS[n % TWISTS.length]!;
-  const { ending: _, ...calm } = base;
-  const night = { ...calm, id: 'daily', name: "Today's flight", hint: twist.text, seed: random.int(1, 1e6), length: 1800 };
+  const { ending: _, edition: __, ...calm } = base;
+  const rhythm = day < RHYTHM_FROM ? undefined : rhythmFor(n, base.land);
+  const night = { ...calm, rhythm, id: 'daily', name: "Today's flight", hint: twist.text, seed: random.int(1, 1e6), length: 1800 };
   return { night: { ...night, ...twist.change(night) }, twist };
 };
 

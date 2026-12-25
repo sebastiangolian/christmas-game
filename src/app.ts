@@ -9,7 +9,7 @@ import { HALF_WIDTH, type Target } from './game/course';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
-import { daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
+import { courseId, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot, Errands } from './game/pilot';
 import { rate } from './game/rating';
@@ -232,7 +232,7 @@ export class Game {
     const day = challenge && wanted === 'daily' ? challenge.course : (this.past ?? now);
     const today = dailyFlight(day);
     // Another try after midnight is already the flight of the new day.
-    const night = wanted === 'daily' ? { ...today.night, ...(day === now ? {} : { name: `The flight of ${dayName(day)}` }) } : wanted === 'endless' ? ENDLESS : typeof choice === 'string' ? NIGHTS.find(({ id }) => id === choice)! : choice;
+    const night = wanted === 'daily' ? { ...today.night, ...(day === now ? {} : { name: `The flight of ${dayName(day)}` }) } : wanted === 'endless' ? ENDLESS : (NIGHTS.find(({ id }) => id === wanted) ?? (choice as Night));
     this.day = day;
     this.night = night;
     const { level } = this.saved.settings;
@@ -240,12 +240,13 @@ export class Game {
     const wantedLevel = level === 'daring' && !NIGHTS.includes(night) ? 'classic' : level;
     this.level = challenge?.level ?? (party ? (party.players[party.turn]!.gentle ? 'gentle' : 'classic') : wantedLevel);
     // The first flight without an end begins at home.
-    const course = night === ENDLESS ? (challenge ? nightOf(challenge.course)! : this.nextEndless()) : this.level === 'daring' ? daringNight(night) : night;
+    const edition = challenge && wanted !== 'daily' ? nightOf(challenge.course)! : night === ENDLESS ? this.nextEndless() : night;
+    const course = this.level === 'daring' && night !== ENDLESS ? daringNight(edition) : edition;
     this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : RULES[this.level]);
     this.hud.pair = this.pair;
     this.trace = new Trace();
-    // A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun.
-    this.counts = !party && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
+    // A challenge may lead to a night that is not open yet, to the flight of another day or to houses that have moved since. Those are only for fun.
+    this.counts = !party && (this.level === 'daring' || course.edition === night.edition) && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
     const best = Trace.read(this.saved.traces[courseOf(night, day, this.level)]);
     const team = currentTeam(this.saved.nights, this.saved.team);
     this.rival = party
@@ -531,7 +532,7 @@ export class Game {
   private async sendChallenge(): Promise<void> {
     const { flight, saved, trace } = this;
     const metres = Math.floor(flight.s);
-    const course = this.night === ENDLESS ? endlessCourse(flight.night.seed, metres) : this.night.id === 'daily' ? this.day : this.night.id;
+    const course = this.night === ENDLESS ? endlessCourse(flight.night.seed, metres) : this.night.id === 'daily' ? this.day : courseId(flight.night);
     const link = writeChallenge({ course, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace });
     const text = this.night === ENDLESS ? `I have flown ${metres.toLocaleString('en-US')} metres through Endless Night. Can you fly further?` : `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name.replace(/^The /, 'the ')}. Can you beat that?`;
     await this.send(link, text, 'Link to the challenge', 'Paste it into a message.');

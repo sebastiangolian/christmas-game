@@ -57,6 +57,12 @@ they will do before they do it. Later nights place them closer to the good line.
 Nights 7 to 9 are the way home after the storm. They look warm and bright, because six nights in a row were blue.
 Night 10 is an encore, a week later.
 
+Chimneys in Candy Canyon, at the North Pole and on New Year's Eve come in a rhythm of their own: volleys of three, a
+gallop, volleys of four, nearly in line, and then two to five seconds to breathe. Today's flight (from 27 December 2026)
+and evenings together draw one of them. Pines, peaks, the blizzard, daring flights and snowball fights stay even: there a
+sleigh that flies straight on cannot get out of the way. A course that changes gets a new `edition`, so old links still
+lead to the old houses.
+
 From night 2 on, trails of five blue stars pass a cloud, a balloon, a tree, a tower, a lollipop, a toy, a geyser or a
 thundercloud at arm's length, away from the good line and from chimneys that wait. A whole trail raises the multiplier by
 one step and pays 250 points times the multiplier. However the danger sways, nobody is hit who flies through the middle of
@@ -146,7 +152,7 @@ Each step was one pull request that left the game working.
 23. More ways to play: two on one sleigh at the same time, a calendar with the flights of all days
 24. A second playtest, with a small child and over three weeks: any finger steers, a tap flies there, today's flight on the title, sleighs for the calendar
 25. Two on one sleigh, an ending, and one clear thing to do after it
-26. A reason to leave the good line: a miss forgives, close calls and the express pay, trails of blue stars dare, and the last present is for the star of the tree
+26. A reason to leave the good line: a miss forgives, close calls and the express pay, trails of blue stars dare, and the last present is for the star of the tree, and chimneys come in volleys
 
 ## Done means
 

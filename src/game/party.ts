@@ -1,5 +1,5 @@
 import { Random } from '../core/random';
-import { NIGHTS, type Night } from './nights';
+import { NIGHTS, rhythmFor, type Night } from './nights';
 import { Trace } from './trace';
 
 export const MOST_PLAYERS = 6;
@@ -17,7 +17,8 @@ export interface Player {
 export interface SavedParty {
   players: Player[];
   /** Land and seed of every course. */
-  courses: [land: string, seed: number][];
+  /** Evenings that began before courses had a rhythm end without one. */
+  courses: [land: string, seed: number, rhythm?: 1][];
   points: number[];
   leader: { player: number; trace: string } | null;
 }
@@ -32,7 +33,7 @@ export interface Standing {
 
 /** Courses for one evening, from easy to hard. Nobody has flown them before, not even the owner of the game. */
 /** A course over a land for one evening. */
-const partyNight = ({ ending: _, ...night }: Night, seed: number): Night => ({ ...night, id: 'party', seed, length: 1800 });
+const partyNight = ({ ending: _, edition: __, ...night }: Night, seed: number, even = false): Night => ({ ...night, rhythm: even ? undefined : rhythmFor(seed, night.land), id: 'party', seed, length: 1800 });
 
 export const partyNights = (open: readonly Night[], count: number, seed: number): Night[] => {
   const random = Random.for(seed, 61);
@@ -128,7 +129,7 @@ export class Party {
 
   toSaved(): SavedParty {
     return {
-      players: this.players.map((player) => ({ ...player })), courses: this.nights.map(({ land, seed }) => [land, seed]), points: [...this.points],
+      players: this.players.map((player) => ({ ...player })), courses: this.nights.map(({ land, seed, rhythm }) => (rhythm ? [land, seed, 1] : [land, seed])), points: [...this.points],
       leader: this.leader && { player: this.leader.player, trace: this.leader.trace.toString() },
     };
   }
@@ -140,9 +141,9 @@ export class Party {
     if (players.length < FEWEST_PLAYERS || players.length > MOST_PLAYERS || !courses.length || courses.length > 3) return null;
     if (!points.every((value) => Number.isFinite(value) && value >= 0)) return null;
     const nights = courses.flatMap((course: unknown) => {
-      const [land, seed] = Array.isArray(course) ? (course as unknown[]) : [];
+      const [land, seed, rhythm] = Array.isArray(course) ? (course as unknown[]) : [];
       const night = NIGHTS.find((item) => item.land === land && item.giantAt === undefined);
-      return night && Number.isInteger(seed) ? [partyNight(night, seed as number)] : [];
+      return night && Number.isInteger(seed) ? [partyNight(night, seed as number, !rhythm)] : [];
     });
     if (nights.length !== courses.length) return null;
     const party = new Party(players.map((player: Partial<Player> | null, i) => ({ name: (typeof player?.name === 'string' && player.name.slice(0, PLAYER_NAME)) || `Player ${i + 1}`, gentle: player?.gentle === true })), nights);
