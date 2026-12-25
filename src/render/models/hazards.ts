@@ -7,17 +7,21 @@ import { swirl } from './sweets';
 
 const SNOW: [string, string] = ['#c9d9ff', '#ffffff'];
 
+/** A grumpy face towards the player. */
+const face = (b: Builder, mx = 0, my = 0, mz = 0): void => {
+  for (const side of [-1, 1]) {
+    b.ball(0.3, { paint: '#fff6d8', at: [mx + side * 0.6, my + 0.35, mz + 1.68], scale: [1, 1.15, 0.5], glow: 0.9 }, 10);
+    b.ball(0.14, { paint: '#1a1c30', at: [mx + side * 0.54, my + 0.28, mz + 1.84], glow: 0.001 }, 8);
+    b.box(0.72, 0.16, 0.16, { paint: '#1f2440', at: [mx + side * 0.6, my + 0.78, mz + 1.78], turn: [0, 0, side * 0.45], snow: 0 });
+    b.ball(0.2, { paint: '#ff7a8a', at: [mx + side * 1.12, my - 0.12, mz + 1.55], scale: [1, 0.6, 0.4], glow: 0.35 }, 8);
+  }
+  b.ring(0.36, 0.08, { paint: '#1f2440', at: [mx, my - 0.52, mz + 1.78], snow: 0 }, 10, Math.PI);
+};
+
 const cloud = (b: Builder, tone: [string, string] = ['#4c5580', '#a9b4dc'], snow = 0.6): void => {
   const puffs = [[0, 0, 0, 1.75], [-1.5, -0.25, 0, 1.2], [1.5, -0.2, 0, 1.25], [-0.75, 0.95, -0.1, 1.15], [0.8, 0.9, -0.1, 1.2], [-2.35, -0.55, 0, 0.7], [2.4, -0.5, 0, 0.75], [0, -0.55, 0.5, 1.3]] as const;
   for (const [x, y, z, r] of puffs) b.ball(r, { paint: tone, at: [x, y, z], snow }, 14);
-  // A grumpy face towards the player.
-  for (const side of [-1, 1]) {
-    b.ball(0.3, { paint: '#fff6d8', at: [side * 0.6, 0.35, 1.68], scale: [1, 1.15, 0.5], glow: 0.9 }, 10);
-    b.ball(0.14, { paint: '#1a1c30', at: [side * 0.54, 0.28, 1.84], glow: 0.001 }, 8);
-    b.box(0.72, 0.16, 0.16, { paint: '#1f2440', at: [side * 0.6, 0.78, 1.78], turn: [0, 0, side * 0.45], snow: 0 });
-    b.ball(0.2, { paint: '#ff7a8a', at: [side * 1.12, -0.12, 1.55], scale: [1, 0.6, 0.4], glow: 0.35 }, 8);
-  }
-  b.ring(0.36, 0.08, { paint: '#1f2440', at: [0, -0.52, 1.78], snow: 0 }, 10, Math.PI);
+  face(b);
 };
 
 const balloon = (b: Builder): void => {
@@ -313,6 +317,11 @@ const plane = (b: Builder): void => {
   }
 };
 
+/** An arrow of light towards the open half. */
+const arrow = (b: Builder, x: number, y: number, z: number, down: boolean): void => {
+  for (const side of [-1, 1]) b.box(1.9, 0.5, 0.3, { paint: '#fff3c4', at: [x + side * 0.62, y, z], turn: [0, 0, side * (down ? 0.75 : -0.75)], glow: 1.7 });
+};
+
 /** Rows of paper lanterns between two poles. Large arrows of light point to the open half. */
 const lanterns = (b: Builder, high: boolean): void => {
   const wide = 16.8;
@@ -336,12 +345,30 @@ const lanterns = (b: Builder, high: boolean): void => {
       b.tube(0.2, 0.2, 0.16, { paint: '#3a2230', at: [x, y + 0.5, 0] }, 6);
     }
   }
-  for (const x of [-8, 0, 8]) for (const side of [-1, 1]) {
-    b.box(1.9, 0.5, 0.3, { paint: '#fff3c4', at: [x + side * 0.62, edge + step * (high ? 0.95 : 0.8), 0], turn: [0, 0, side * (high ? 0.75 : -0.75)], glow: 1.7 });
-  }
+  for (const x of [-8, 0, 8]) arrow(b, x, edge + step * (high ? 0.95 : 0.8), 0, high);
 };
 
-const MODELS = { lanternsHigh: (b: Builder) => lanterns(b, true), lanternsLow: (b: Builder) => lanterns(b, false), rocket, launcher, sight, trail, jack, spring, box, plane, thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
+/** A bank of dark cloud from one edge of the way to the other, with the same arrows of light. */
+const bank = (b: Builder, high: boolean): void => {
+  const { high: from, low: to } = CURTAIN;
+  const [edge, out] = high ? [from + 0.2, 1] : [to - 0.2, -1];
+  const random = Random.for(high ? 5 : 6, 3);
+  // From the edge inwards: puffs of every size, a little higher in the middle, the far ones darker. The last row of a low one is lost in the clouds of the land.
+  for (const [row, tone] of ([['#4a4388', '#c3b7ee'], ['#3f3a7c', '#a99fdc'], ['#383470', '#8f86c8'], ['#383470', '#8f86c8']] as [string, string][]).entries()) {
+    if (high && row === 3) break;
+    const wide = high ? 17.4 - row * 2.6 : 17.4;
+    for (let x = -wide; x < wide; ) {
+      const r = random.range(1.25, 2.1) + row * 0.55;
+      const y = row ? row * 3.1 + random.range(-0.7, 0.7) : r + random.range(0, 0.5);
+      b.ball(r, { paint: tone, at: [x + r * 0.7, edge + out * y, random.range(-0.9, 0.3) - row * 0.3], scale: [1.15, 0.95, 0.85], snow: high ? 0.25 : 0.6 }, 11);
+      x += r * random.range(1.15, 1.5);
+    }
+  }
+  for (const x of [-4.4, 4.4]) face(b, x, edge + out * 3.2, 0.7);
+  for (const x of [-9, 0, 9]) arrow(b, x, edge + out * 2.2, 1.9, high);
+};
+
+const MODELS = { bankHigh: (b: Builder) => bank(b, true), bankLow: (b: Builder) => bank(b, false), lanternsHigh: (b: Builder) => lanterns(b, true), lanternsLow: (b: Builder) => lanterns(b, false), rocket, launcher, sight, trail, jack, spring, box, plane, thunder, bolt, goose, wing, cloud: (b: Builder) => cloud(b), balloon, tower, pine, arch, lollipop, geyser, puddle, snowman: (b: Builder) => snowman(b, 1.15) };
 
 export type HazardModel = keyof typeof MODELS;
 

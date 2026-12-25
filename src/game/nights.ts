@@ -3,7 +3,7 @@ import type { PickupKind } from './course';
 import type { HouseKind } from './houses';
 
 export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy' | 'clouds' | 'pole' | 'newyear';
-export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese' | 'jack' | 'plane' | 'rocket' | 'lanternsHigh' | 'lanternsLow';
+export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese' | 'jack' | 'plane' | 'rocket' | 'lanternsHigh' | 'lanternsLow' | 'bankHigh' | 'bankLow';
 
 /** A value that changes from the start of a night to its end. */
 export type Ramp = readonly [start: number, end: number];
@@ -42,7 +42,7 @@ export interface Night {
   giantAt?: number;
   /** For people who know the way: arches close behind one another, a snowman at the beginning, no cocoa before the giant. */
   harsh?: boolean;
-  /** Curtains of lanterns across the whole street. The way on is above or below them. */
+  /** Curtains of lanterns across the whole street, or banks of cloud in the sky. The way on is above or below them. */
   curtains?: number;
   /** The magpie comes with stolen presents after this many metres, on an endless night again and again. */
   magpieAt?: number;
@@ -213,6 +213,9 @@ export const NIGHTS: readonly Night[] = [
     hazards: { thunder: 4, geese: 2, balloon: 3, cloud: 1 },
     houses: { cottage: 3, townhouse: 2, lodge: 1, cabin: 1 },
     wind: 2,
+    curtains: 4,
+    edition: 2,
+    earlier: [{ curtains: undefined }],
     daringly: { seed: 12 },
   },
   {

@@ -386,7 +386,7 @@ export class Hud {
     if (flight.crown?.state === 'open' && !this.known.crown) return flight.rules.autoThrow ? 'The last present is for the star! Fly towards it' : `The last present is for the star! ${flight.aim.crown ? `<b>Now!</b> ${this.throwing(device)}` : 'Steer until it is in the ring'}`;
     if (this.known.curtains < CURTAIN_HINTS && !flight.rules.calm && flight.phase === 'flying') {
       const next = flight.course.curtains.find(({ s }) => s > flight.s);
-      if (next && next.s < flight.s + 75) return next.high ? '<b>▼</b> Lanterns! Fly under them' : '<b>▲</b> Lanterns! Fly over them';
+      if (next && next.s < flight.s + 75) return `<b>${next.high ? '▼' : '▲'}</b> ${flight.night.land === 'clouds' ? 'A bank of cloud! Fly' : 'Lanterns! Fly'} ${next.high ? 'under' : 'over'} ${flight.night.land === 'clouds' ? 'it' : 'them'}`;
       if (flight.course.curtains.some(({ s }) => s <= flight.s && s > this.lastCurtain)) {
         this.lastCurtain = flight.s;
         this.known.curtains++;

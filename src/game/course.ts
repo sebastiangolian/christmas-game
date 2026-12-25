@@ -270,7 +270,7 @@ export class Course {
     return Math.sign(previous) * clamp(Math.abs(previous) + this.random.range(-3, 3), 5.5, 12.5);
   }
 
-  /** Curtains of lanterns, high and low in turn, in the longest gaps between two throws. */
+  /** Curtains of lanterns or banks of cloud, high and low in turn, in the longest gaps between two throws. */
   get curtains(): readonly { s: number; high: boolean }[] {
     if (this.hung) return this.hung;
     const { night, openFrom } = this;
@@ -323,8 +323,9 @@ export class Course {
   private addCurtains(chunk: Chunk, start: number, end: number): void {
     if (!this.curtains.length) return;
     chunk.hazards = chunk.hazards.filter(({ s }) => this.curtains.every((curtain) => Math.abs(curtain.s - s) > CURTAIN_ROOM));
+    const [above, below] = this.night.land === 'clouds' ? (['bankHigh', 'bankLow'] as const) : (['lanternsHigh', 'lanternsLow'] as const);
     this.curtains.forEach(({ s, high }, i) => {
-      if (s >= start && s < end) chunk.hazards.push({ id: chunk.index * 100 + 90 + i, kind: high ? 'lanternsHigh' : 'lanternsLow', x: 0, y: high ? CURTAIN.high : CURTAIN.low, s, phase: 0 });
+      if (s >= start && s < end) chunk.hazards.push({ id: chunk.index * 100 + 90 + i, kind: high ? above : below, x: 0, y: high ? CURTAIN.high : CURTAIN.low, s, phase: 0 });
     });
   }
 
