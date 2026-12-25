@@ -5,6 +5,7 @@ import { Flight, RULES, STEP, type Controls } from './game/flight';
 import { ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
 import { autopilot } from './game/pilot';
 import { rate } from './game/rating';
+import { Trace, type Rival } from './game/trace';
 import { Input } from './input';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
@@ -47,6 +48,9 @@ export class Game {
   private before: Progress = {};
   /** The day on which the flight began. It counts for that day, even when it ends after midnight. */
   private day = '';
+  private trace = new Trace();
+  /** The best flight so far on this course. */
+  private rival: Rival | null = null;
   private photo: HTMLCanvasElement | null = null;
   private greeting = 0;
   private card: HTMLCanvasElement | null = null;
@@ -124,13 +128,31 @@ export class Game {
     this.day = day;
     this.night = night;
     this.flight = new Flight(night, night === ENDLESS ? Date.now() % 1e6 : night.seed, RULES[this.saved.settings.gentle ? 'gentle' : 'classic']);
-    this.stage.show(this.flight);
+    this.trace = new Trace();
+    const best = Trace.read(this.saved.traces[this.courseId]);
+    this.rival = best && { name: 'your best', trace: best };
+    this.stage.show(this.flight, best);
     this.before = structuredClone(this.saved.nights);
     // New players have enough to read on their first night.
     this.hud.reset(this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0);
     if (night.id === 'daily') this.hud.announce(today.twist.name, today.twist.text);
     this.input.reset();
     this.enter('flying');
+  }
+
+  /** One course for good, and one for every day. */
+  private get courseId(): string {
+    return this.night.id === 'daily' ? this.day : this.night.id;
+  }
+
+  /** Keeps the best flight on a course, to fly against it. */
+  private keepTrace(): void {
+    const { traces } = this.saved;
+    this.trace.close(this.flight);
+    if (this.night === ENDLESS || (this.rival && this.trace.total <= this.rival.trace.total)) return;
+    traces[this.courseId] = this.trace.toString();
+    // The flights of past days never come back.
+    for (const id of Object.keys(traces)) if (/^\d/.test(id) && id !== this.day) delete traces[id];
   }
 
   pause(): void {
@@ -330,6 +352,7 @@ export class Game {
         ...namesOf('New in the stable', newTeams(before, this.saved.nights)),
         ...namesOf('New in the workshop', newSleighs(before, this.saved.nights)),
       ];
+      this.keepTrace();
       save(this.saved);
       const next = nightAfter(night);
       menus.result(night, result, {
@@ -439,7 +462,7 @@ export class Game {
     if (flying) this.sound.play(SONGS[landAt(this.flight.night, this.flight.s).land]);
     this.sound.air(flying ? this.flight.speed : 0, flying ? this.flight.gust : 0, flying ? this.stage.storm : 0);
     this.sound.energy = !flying ? 0 : this.flight.giant ? 1 : (this.flight.multiplier - 1) / 4;
-    if (!this.hud.element.hidden) this.hud.update(this.flight, this.input.device, dt);
+    if (!this.hud.element.hidden) this.hud.update(this.flight, this.input.device, dt, this.rival);
   }
 
   private step(dt: number): void {
@@ -453,6 +476,7 @@ export class Game {
     if (this.state === 'flying') {
       const controls: Controls = this.auto ? autopilot(flight) : this.input.read();
       flight.step(controls, dt);
+      this.trace.follow(flight);
       if (flight.events.length) this.grantWishes();
       for (const event of flight.drainEvents()) {
         this.stage.react(event);

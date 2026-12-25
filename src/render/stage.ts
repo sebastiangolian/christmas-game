@@ -4,8 +4,10 @@ import type { Flight, FlightEvent } from '../game/flight';
 import { Actors, partyColors } from './actors';
 import { GIANT_PLACE, Finale, TREE_AHEAD } from './finale';
 import { GiantView } from './giantView';
+import { Ghost } from './ghost';
 import { CARS } from '../game/express';
 import { Giant } from '../game/giant';
+import type { Trace } from '../game/trace';
 import { landAt } from '../game/nights';
 import { landBetween, type LandLook } from './lands';
 import { shared } from './materials';
@@ -77,6 +79,7 @@ export class Stage {
   private giant: GiantView | null = null;
   private readonly friend = Giant.friend();
   private train: Train | null = null;
+  private ghost: Ghost | null = null;
   private landKey = '';
   private landLook: LandLook | null = null;
   /** 0 the weather of the land, 1 a clear morning. */
@@ -152,8 +155,8 @@ export class Stage {
     this.resize();
   }
 
-  /** Puts a new flight on the stage. */
-  show(flight: Flight): void {
+  /** Puts a new flight on the stage, and an earlier one that flies along. */
+  show(flight: Flight, rival: Trace | null = null): void {
     this.flight = flight;
     this.farewell = 0;
     this.dawn = 0;
@@ -175,6 +178,9 @@ export class Stage {
     this.train?.dispose();
     this.train = flight.express ? new Train(flight.night) : null;
     if (this.train) this.scene.add(this.train.group);
+    this.ghost?.dispose();
+    this.ghost = rival ? new Ghost(rival) : null;
+    if (this.ghost) this.scene.add(this.ghost.group);
     this.giant?.dispose();
     this.giant = null;
     if (flight.night.giantAt || flight.night.land === 'pole') {
@@ -390,6 +396,7 @@ export class Stage {
       finale?.running ? finale.sleigh(flight, flight.speed) : { x: flight.x, y: flight.y, z: -flight.s, vx: flight.vx, vy: flight.vy, speed: flight.speed },
       time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying', flight.comet > 0,
     );
+    this.ghost?.update(flight, time, dt);
     if (this.train?.update(flight.express!, flight.s, dt, this.sparks)) this.onWhistle();
     this.trailSnowballs(flight, dt);
     this.playFountains(dt);
@@ -410,6 +417,7 @@ export class Stage {
     this.finale?.dispose();
     this.giant?.dispose();
     this.train?.dispose();
+    this.ghost?.dispose();
     this.post?.dispose();
     this.actors.dispose();
     this.sleigh.dispose();

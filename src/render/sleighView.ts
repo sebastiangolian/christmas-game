@@ -3,10 +3,8 @@ import { clamp, damp } from '../core/math';
 import { solidMaterial, plainMaterial } from './materials';
 import type { SleighLook } from '../game/sleighs';
 import { TEAMS, type Team } from '../game/teams';
-import { buildSleigh, buildTeam, PLACES } from './models/sleigh';
+import { buildSleigh, buildTeam, HIPS, PLACES } from './models/sleigh';
 import type { Sparks } from './points';
-
-const HIPS: readonly (readonly [number, number, number])[] = [[-0.2, -0.25, -0.55], [0.2, -0.25, -0.55], [-0.2, -0.25, 0.6], [0.2, -0.25, 0.6]];
 
 export interface Motion {
   x: number;
