@@ -1,7 +1,7 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target, type Wreath } from './course';
-import { Express, EXPRESS_X } from './express';
+import { Express, EXPRESS_X, WAGONS } from './express';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night, type HazardKind } from './nights';
@@ -30,6 +30,8 @@ const SNOWBALL_GRAVITY = 9;
 export const WREATH_REACH = 3.1;
 const COMBO_STEP = 3;
 const MAX_MULTIPLIER = 5;
+/** Points for flying past something dangerous within an arm's length, times the multiplier: as much as a present. */
+const CLOSE = 100;
 
 export interface Controls {
   /** -1..1, or a point to fly to when `goal` is set. */
@@ -138,7 +140,7 @@ export type FlightEvent =
   | { type: 'giant' }
   | { type: 'heart'; warmth: number; points: number; x: number; y: number; s: number }
   | { type: 'warm' }
-  | { type: 'multiplier'; value: number }
+  | { type: 'multiplier'; value: number; up: boolean }
   | { type: 'arrived' }
   | { type: 'lost' };
 
@@ -168,6 +170,8 @@ export class Flight {
   /** Marked chimneys already behind the sleigh. */
   passed = 0;
   combo = 0;
+  /** What the multiplier is made of. It outlives a miss, the row does not. */
+  private swing = 0;
   bestCombo = 0;
   /** Wreaths flown through, all in all and in a row. */
   wreaths = 0;
@@ -229,7 +233,7 @@ export class Flight {
   }
 
   get multiplier(): number {
-    return Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.combo / COMBO_STEP));
+    return Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.swing / COMBO_STEP));
   }
 
   /** 0..1 along the night; endless nights stay at 0. */
@@ -465,7 +469,7 @@ export class Flight {
         if (present.wagon) this.loadExpress(present);
         else if (present.target) this.deliver(present.target, present.perfect);
         else {
-          this.breakCombo();
+          this.miss();
           if (present.fault) this.mishaps.faults[present.fault] = (this.mishaps.faults[present.fault] ?? 0) + 1;
           this.events.push({ type: 'wasted', x: present.x, y: present.y, s: present.s, fault: present.fault });
         }
@@ -477,19 +481,16 @@ export class Flight {
     const giant = this.giant!;
     if (giant.warm) return;
     if (!giant.reached(x)) {
-      this.breakCombo();
+      this.miss();
       this.events.push({ type: 'wasted', x, y, s, fault: null });
       return;
     }
-    const before = this.multiplier;
-    this.combo++;
-    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.succeed();
     this.delivered++;
     const points = 200 * this.multiplier;
     this.score += points;
     const last = giant.give();
     this.events.push({ type: 'heart', warmth: giant.warmth, points, x: giant.x(), y: HEART_Y, s });
-    if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier });
     if (last) {
       this.finish = this.s + 230;
       this.snowballs.length = 0;
@@ -498,9 +499,7 @@ export class Flight {
   }
 
   private deliver(target: Target, perfect: boolean): void {
-    const before = this.multiplier;
-    this.combo++;
-    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.succeed();
     this.delivered++;
     if (perfect) this.perfects++;
     if (target.gold) this.golds++;
@@ -508,31 +507,52 @@ export class Flight {
     const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
     this.score += points;
     this.events.push({ type: 'delivered', target, points, perfect, combo: this.combo });
-    if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier });
   }
 
   private loadExpress({ wagon, x, y, s }: Present): void {
     const express = this.express!;
     // The train may have started its next trip in the meantime.
     if (wagon!.trip !== express.trip) return;
-    const before = this.multiplier;
-    this.combo++;
-    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.succeed();
     this.loaded++;
     const full = express.load(wagon!.index);
     const points = 200 * this.multiplier;
     this.score += points;
     this.events.push({ type: 'loaded', points, count: express.loaded.size, x, y, s });
-    if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier });
     if (!full) return;
     this.fullTrains++;
     this.score += FULL_TRAIN;
     this.events.push({ type: 'express', points: FULL_TRAIN });
   }
 
-  private breakCombo(): void {
-    if (this.multiplier > 1) this.events.push({ type: 'multiplier', value: 1 });
+  /** One more in the row. */
+  private succeed(): void {
+    this.combo++;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.swingUp();
+  }
+
+  private swingUp(): void {
+    const before = this.multiplier;
+    this.swing++;
+    if (this.multiplier > before) this.events.push({ type: 'multiplier', value: this.multiplier, up: true });
+  }
+
+  /** A present that went astray ends the row and costs one step of the multiplier. */
+  private miss(): void {
     this.combo = 0;
+    this.fall(Math.max(0, this.multiplier - 2) * COMBO_STEP);
+  }
+
+  private fall(to: number): void {
+    const before = this.multiplier;
+    this.swing = to;
+    if (this.multiplier < before) this.events.push({ type: 'multiplier', value: this.multiplier, up: false });
+  }
+
+  /** Beside the train nobody can throw at the chimneys too: those that go by meanwhile cost nothing. */
+  private get atExpress(): boolean {
+    return this.express !== null && this.x > EXPRESS_X - 3 && Math.abs(this.express.car(WAGONS[1]).s - this.s) < 60;
   }
 
   private passTargets(): void {
@@ -542,7 +562,7 @@ export class Flight {
       this.nextTarget++;
       this.passed++;
       if (!this.promised.has(target.id)) {
-        this.breakCombo();
+        if (!this.atExpress) this.miss();
         this.events.push({ type: 'passed', target });
         // A throw after the chimney before it was meant for this one, however early it came.
         const since = house.s - (houses[this.nextTarget - 2]?.s ?? 0);
@@ -691,10 +711,12 @@ export class Flight {
     const distance = this.closest.get(id)!;
     this.closest.delete(id);
     if (distance < 1.1 && this.safe === 0) {
-      this.score += 25;
+      this.swingUp();
+      const points = CLOSE * this.multiplier;
+      this.score += points;
       this.closeCalls++;
       this.closeTo[kind] = (this.closeTo[kind] ?? 0) + 1;
-      this.events.push({ type: 'close', points: 25 });
+      this.events.push({ type: 'close', points });
     }
   }
 
@@ -721,7 +743,9 @@ export class Flight {
     this.mishaps.hits[by] = (this.mishaps.hits[by] ?? 0) + 1;
     this.hearts--;
     this.safe = SAFE_TIME;
-    this.breakCombo();
+    // A hit costs all of it.
+    this.combo = 0;
+    this.fall(0);
     this.events.push({ type: 'hit', hearts: this.hearts, x: at.x, y: at.y, s: at.s });
     if (this.hearts <= 0) {
       this.phase = 'lost';

@@ -189,7 +189,7 @@ export class Hud {
       }
     }
     this.element.classList.toggle('is-endless', !Number.isFinite(flight.night.length));
-    this.set('combo', flight.combo > 1 ? `${flight.multiplier > 1 ? `<b>x${flight.multiplier}</b>` : ''}<span>${flight.combo} in a row</span>` : '');
+    this.set('combo', `${flight.multiplier > 1 ? `<b>x${flight.multiplier}</b>` : ''}${flight.combo > 1 ? `<span>${flight.combo} in a row</span>` : ''}`);
     const { giant } = flight;
     this.set('giant', giant && !giant.warm ? `<span class="giant-name">Snow Giant</span><span class="warmth" role="img" aria-label="His heart: ${giant.warmth} of ${HEART_SIZE}">${Array.from({ length: HEART_SIZE }, (_, i) => `<i class="${i < giant.warmth ? 'on' : ''}"></i>`).join('')}</span>` : '');
     this.element.classList.toggle('is-giant', giant !== null && !giant.warm);

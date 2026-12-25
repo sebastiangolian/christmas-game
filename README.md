@@ -28,8 +28,8 @@ ring and drop every present down its chimney before dawn.
 F, or the button on the title and in the pause, gives the game the whole screen.
 
 - The ring shows where a present thrown now would land. Over a marked chimney it closes and turns green.
-- Deliveries in a row raise the multiplier, up to x5. A miss or a hit resets it.
-- At the right edge of the valley the ring jumps to the open cars of the Christmas express. A full train is worth a lot.
+- Deliveries raise the multiplier, up to x5. A miss costs one step of it, a hit all of it. Flying past something dangerous within an arm's length pays as much as a present, and raises it too.
+- At the right edge of the valley the ring jumps to the open cars of the Christmas express. A full train is worth a lot, but the chimneys do not wait: more points, or more stars?
 - Cocoa gives back a heart, the magnet pulls stars in, a comet makes you fast and safe and throws by itself.
 - Fly through the wreaths. Catching every one on six nights opens a sleigh that stars cannot buy.
 - A magpie comes by with stolen presents and loses them on her way. Fly through them; none of them costs a star.

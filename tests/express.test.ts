@@ -4,7 +4,9 @@ import { Flight, RULES, type Controls } from '../src/game/flight';
 import { ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
+import { hasTrack } from '../src/game/track';
 import { fly } from './helpers';
+import { human, SKILLS } from './human';
 
 const calm: Night = { ...NIGHTS[0]!, hazards: { cloud: 1 }, hazardGap: [1e9, 1e9] };
 /** Stays at the right edge and throws whenever an open car is under the ring. */
@@ -18,6 +20,28 @@ describe('the Christmas express', () => {
     expect(events.filter(({ type }) => type === 'express').length).toBeGreaterThanOrEqual(1);
     // Every present that was meant for a car has reached it.
     expect(events.some(({ type }) => type === 'wasted')).toBe(false);
+  });
+
+  it('is a choice: about as many points as the chimneys, but fewer stars', () => {
+    for (const night of NIGHTS.filter((item) => hasTrack(item, 1))) {
+      const [plain, train] = [false, true].map((wantsTrain) => {
+        const all = [1, 2, 3, 4, 5, 6].map((seed) => {
+          const flight = new Flight(night, night.seed);
+          const pilot = human(SKILLS.regular, seed);
+          fly(flight, (now) => {
+            const { express } = now;
+            const isNear = express!.car(WAGONS[0]).s > now.s + 18 && express!.car(WAGONS[2]).s < now.s + 42;
+            const usual = pilot(now);
+            return wantsTrain && isNear && hasTrack(night, now.s + 60) && express!.loaded.size + express!.promised.size < WAGONS.length ? conductor(14)(now) : usual;
+          });
+          return rate(flight);
+        });
+        return { score: all.reduce((sum, { score }) => sum + score, 0), stars: all.reduce((sum, { rating }) => sum + rating, 0) };
+      }) as [{ score: number; stars: number }, { score: number; stars: number }];
+      expect(train.score / plain.score, night.id).toBeGreaterThan(0.8);
+      expect(train.score / plain.score, night.id).toBeLessThan(1.35);
+      expect(train.stars, night.id).toBeLessThan(plain.stars);
+    }
   });
 
   it('is a bonus: presents for it do not count as presents of the night', () => {

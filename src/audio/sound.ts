@@ -134,7 +134,7 @@ export class Sound {
         if (event.pickup.kind === 'comet') this.hiss(now, 1.4, 300, 4000, 0.22);
         break;
       case 'multiplier':
-        if (event.value > 1) this.chime(now + 0.1, 79, 3, 0.12, 0.8);
+        if (event.up) this.chime(now + 0.1, 79, 3, 0.12, 0.8);
         break;
       case 'hit':
         this.thump(now, 0.9, 160, 40);
