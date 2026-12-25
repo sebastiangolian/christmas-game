@@ -36,6 +36,8 @@ export interface Saved {
   traces: Record<string, string>;
   /** Who played together last time. */
   players: Player[];
+  /** Courses of an evening, as chosen last time. */
+  courses: number;
   /** An evening together that is not over. */
   party: SavedParty | null;
   /** Name on the postcards. It never leaves the browser by itself. */
@@ -51,7 +53,7 @@ const readDaily = (data: unknown): DailyRecord | null => {
   return { day, score, rating: stars, streak };
 };
 
-const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, traces: {}, players: [], party: null, signature: '' });
+const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, traces: {}, players: [], courses: 1, party: null, signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -63,6 +65,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       distance?: unknown;
       daily?: unknown;
       players?: unknown;
+      courses?: unknown;
       party?: unknown;
       traces?: Record<string, unknown> | null;
       signature?: unknown;
@@ -87,6 +90,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       const players = (data.players as (Partial<Record<keyof Player, unknown>> | null)[]).slice(0, MOST_PLAYERS).map((player) => ({ name: typeof player?.name === 'string' ? player.name.slice(0, PLAYER_NAME) : '', gentle: player?.gentle === true }));
       if (players.length >= FEWEST_PLAYERS) saved.players = players;
     }
+    saved.courses = ([1, 2, 3] as const).find((count) => count === data?.courses) ?? 1;
     saved.party = Party.read(data?.party)?.toSaved() ?? null;
     if (typeof data?.signature === 'string') saved.signature = data.signature.slice(0, NAME_LENGTH);
     for (const [id, night] of Object.entries(data?.nights ?? {})) {

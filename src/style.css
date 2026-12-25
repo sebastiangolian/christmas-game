@@ -48,7 +48,7 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 
 /* ---------- During the flight ---------- */
 
-.hud { --notch: max(0px, env(safe-area-inset-top) - 0.9rem); position: fixed; inset: 0; pointer-events: none; padding: max(0.9rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left)); display: grid; grid-template-columns: 1fr minmax(8rem, 26rem) 1fr; grid-template-rows: auto 1fr; gap: 0 1.2rem; text-shadow: 0 1px 6px rgb(5 10 35 / 0.75); }
+.hud { --notch: max(0px, env(safe-area-inset-top) - 0.9rem); position: fixed; inset: 0; pointer-events: none; padding: max(0.9rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(8rem, 26rem) 1fr; grid-template-rows: auto 1fr; gap: 0 1.2rem; text-shadow: 0 1px 6px rgb(5 10 35 / 0.75); }
 .hud button { pointer-events: auto; }
 .hearts { display: flex; gap: 0.2rem; color: #ff4d66; filter: drop-shadow(0 2px 4px rgb(5 10 35 / 0.6)); }
 .hearts svg { width: 1.7rem; height: 1.7rem; }
@@ -100,12 +100,13 @@ button[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .hint b { color: var(--pine); }
 .throw { display: none; position: absolute; right: max(1.2rem, env(safe-area-inset-right)); bottom: max(1.4rem, env(safe-area-inset-bottom)); width: 5.4rem; height: 5.4rem; padding: 0; background: var(--glass); touch-action: none; }
 .throw svg { width: 2.7rem; height: 2.7rem; }
-.hud[data-device='touch'] .throw { display: inline-flex; }
+.hud[data-device='touch']:not(.is-gentle) .throw { display: inline-flex; }
 /* The flight is over: nothing left to press, only the tree to look at. */
 .hud :is(.round, .throw, .hint, .powers) { transition: transform 0.15s, background 0.15s, opacity 0.5s; }
 body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0; }
 /* Between the left edge and the button for the thumb. */
 .hud[data-device='touch'] .hint { left: max(1rem, env(safe-area-inset-left)); right: 7.6rem; bottom: 2rem; translate: none; width: auto; max-width: none; border-radius: 1.4rem; padding: 0.6rem 1rem; }
+.hud.is-gentle[data-device='touch'] .hint { right: max(1rem, env(safe-area-inset-right)); }
 .float { position: absolute; translate: -50% -50%; font-weight: 800; font-size: 1.25rem; white-space: nowrap; animation: float 0.95s ease-out forwards; }
 .float-perfect { color: var(--gold); font-size: 1.5rem; }
 .float-count { color: #fff3c4; font-family: var(--display); font-size: clamp(3rem, 9vw, 6rem); animation-duration: 1.2s; }
@@ -371,7 +372,7 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
   .hud { grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; align-content: start; }
   .hud-middle { grid-column: 1 / -1; grid-row: 2; }
   .combo { grid-row: 3; }
-  .powers { top: calc(9.5rem + var(--notch)); }
+  .powers { top: calc(9.5rem + var(--notch)); left: auto; right: max(0.8rem, env(safe-area-inset-right)); translate: none; flex-direction: column; align-items: end; }
   .giant { top: calc(4.9rem + var(--notch)); }
   .panel { padding: 1.3rem 1rem; }
   .numbers { gap: 0.3rem; }

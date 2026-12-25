@@ -390,7 +390,8 @@ test('a wish that came true is kept when the player leaves the flight', async ({
     window.sleigh.auto = true;
     window.sleigh.skip(45);
   });
-  await expect(page.getByText('A wish came true: Mia, 6').first()).toBeAttached();
+  // Nobody has seen the letters yet, so nothing is said about them in the first night.
+  await expect(page.getByText('A wish came true')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Leave the flight' }).click();
   await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText(/[12]\/3/);
@@ -652,6 +653,40 @@ test('a link opened in the middle of a flight waits until the player leaves', as
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).nights.hollow.rating)).toBe(3);
   await page.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
+  expect(page.url()).not.toContain('#');
+});
+
+test('a night without a star offers a gentle flight', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.evaluate(() => {
+    window.sleigh.flight.hearts = 99;
+    window.sleigh.skip(150);
+  });
+  // Nothing was delivered, and the wishes of the first night are no riddle on the way.
+  await expect(page.getByText('A gentle flight has five hearts')).toBeVisible();
+  await page.getByRole('button', { name: 'Gentle flight' }).click();
+  expect(await page.evaluate(() => [window.sleigh.state, window.sleigh.flight.rules.hearts, window.sleigh.flight.night.id])).toEqual(['flying', 5, 'hollow']);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).settings.level)).toBe('gentle');
+  // Santa throws, so there is no button for it, and a star needs no offer.
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(150);
+  });
+  await expect(page.getByRole('button', { name: 'Next night' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gentle flight' })).toHaveCount(0);
+});
+
+test('after a won challenge the journey goes on', async ({ page }) => {
+  await page.goto(`/?test&quality=minimal#${sealed('2.hollow.0.bears.AAAABBBB.Ola')}`);
+  await page.getByRole('button', { name: 'Take off' }).click();
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    window.sleigh.skip(150);
+  });
+  await expect(page.getByText('Whispering Pines is open now.')).toBeVisible();
+  await page.getByRole('button', { name: 'Next night' }).click();
+  expect(await page.evaluate(() => [window.sleigh.state, window.sleigh.flight.night.id])).toEqual(['flying', 'pines']);
   expect(page.url()).not.toContain('#');
 });
 

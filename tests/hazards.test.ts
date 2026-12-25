@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import type { Hazard } from '../src/game/course';
+import { Flight, RULES } from '../src/game/flight';
 import { distanceTo, geeseAt, GEYSER, geyserHeight, hazardShapes, JACK, jackHeight, planeAt, thunderAt, THUNDER_PERIOD, ROCKET, rocketAt } from '../src/game/hazards';
+import { NIGHTS } from '../src/game/nights';
+import { autopilot } from '../src/game/pilot';
 
 const geyser: Hazard = { id: 1, kind: 'geyser', x: 3, y: 0, s: 100, phase: 1 };
 const moments = Array.from({ length: 200 }, (_, i) => (i / 200) * GEYSER.period);
@@ -76,4 +79,20 @@ it('a rocket warns for a second before it flies, and its sparks go out', () => {
   expect(starts).toBeGreaterThanOrEqual(3);
   // Most of the time the way is free.
   expect(hot / (ROCKET.period * 4)).toBeLessThan(0.35);
+});
+
+it("the rockets of New Year's Eve go up when the sleigh comes by, close but never on the good line", () => {
+  const night = NIGHTS.find(({ id }) => id === 'newyear')!;
+  const flight = new Flight(night, night.seed, { ...RULES.classic, hearts: 99 });
+  const passed = new Map<number, boolean>();
+  while (flight.phase === 'flying') {
+    flight.step(autopilot(flight));
+    for (const hazard of flight.course.chunk(Math.floor(flight.s / 80)).hazards) {
+      if (hazard.kind !== 'rocket' || hazard.s > flight.s || passed.has(hazard.id)) continue;
+      passed.set(hazard.id, hazardShapes(hazard, flight.time).length > 0);
+      expect(Math.abs(hazard.x - flight.course.guide(hazard.s).x)).toBeGreaterThan(3);
+    }
+  }
+  expect(passed.size).toBeGreaterThan(15);
+  expect([...passed.values()].filter(Boolean).length).toBeGreaterThan(passed.size / 2);
 });

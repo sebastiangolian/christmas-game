@@ -45,6 +45,9 @@ export const rocketAt = ({ phase }: Pick<Hazard, 'phase'>, time: number): { warn
   return { warn: t < 0.62 ? smoothstep(0.24, 0.62, t) : 0, height: ROCKET.height * smoothstep(0.6, 0.76, t), fading: smoothstep(0.8, 0.94, t), cycle };
 };
 
+/** The phase with which a rocket is at a moment of its cycle, 0 to 1, at a time of the flight. */
+export const rocketPhase = (time: number, moment: number): number => (moment - time / ROCKET.period) * Math.PI * 2;
+
 /** Lightning under a thundercloud: seconds from one flash to the next. */
 export const THUNDER_PERIOD = 3.2;
 

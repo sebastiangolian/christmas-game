@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
-import { crossing, Flight, RULES, STEP } from '../src/game/flight';
+import { crossing, Flight, RULES, STEP, type Rules } from '../src/game/flight';
 import { HEART_SIZE } from '../src/game/giant';
 import { daringNight, ENDLESS, NIGHTS, type Night } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
@@ -356,6 +356,31 @@ describe('the Snow Giant', () => {
 });
 
 describe('gentle rules', () => {
+  it('forgives a press at the wrong moment', () => {
+    const taps = (flight: Flight, often: boolean) => {
+      let step = 0;
+      while (flight.phase === 'flying') flight.step({ ...autopilot(flight), throwing: often && step++ % 40 === 0 });
+      return flight;
+    };
+    const quiet = taps(new Flight(NIGHTS[0]!, NIGHTS[0]!.seed, RULES.gentle), false);
+    const busy = taps(new Flight(NIGHTS[0]!, NIGHTS[0]!.seed, RULES.gentle), true);
+    expect(busy.bestCombo).toBe(quiet.bestCombo);
+    expect(busy.delivered).toBe(quiet.delivered);
+    expect(busy.score).toBeGreaterThan(quiet.score * 0.75);
+  });
+
+  it('gives no extra points for the sure hand of Santa in an evening together', () => {
+    const score = (rules: Rules) => {
+      const flight = new Flight(NIGHTS[0]!, NIGHTS[0]!.seed, rules);
+      fly(flight, autopilot);
+      return flight;
+    };
+    const alone = score(RULES.gentle);
+    const together = score({ ...RULES.gentle, noBonus: true });
+    expect(together.perfects).toBe(alone.perfects);
+    expect(together.score).toBeLessThan(alone.score * 0.8);
+  });
+
   it('throw for the player', () => {
     const flight = new Flight(NIGHTS[0]!, 4, RULES.gentle);
     fly(flight, (f) => ({ ...autopilot(f), throwing: false }));

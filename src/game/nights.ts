@@ -214,7 +214,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { rocket: 6, balloon: 2, tower: 1 },
     houses: { townhouse: 3, highrise: 3, cottage: 2 },
     wind: 1,
-    daringly: { seed: 47 },
+    daringly: { seed: 19 },
   },
 ];
 
@@ -254,6 +254,10 @@ export const difficulty = (night: Night, s: number): number =>
   Math.min(1, Math.max(0, s / (Number.isFinite(night.length) ? night.length : ENDLESS_RAMP)));
 
 export const ramp = ([start, end]: Ramp, t: number): number => start + (end - start) * t;
+
+/** Seconds until a sleigh that nothing slows down is at a place of a night that ends. */
+export const arrival = ({ speed: [start, end], length }: Night, s: number): number =>
+  end === start ? s / start : (length / (end - start)) * Math.log(1 + ((end - start) * s) / (length * start));
 
 /** Whole parts of the course, so a part always belongs to one pair of lands. */
 export const LAND_LENGTH = 1200;
