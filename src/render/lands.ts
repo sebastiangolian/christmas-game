@@ -10,7 +10,7 @@ import type { ToyKind } from './models/toys';
 export type PropKind =
   | SweetKind | CloudKind | ToyKind
   | 'pine' | 'pineTall' | 'pineLit' | 'birch' | 'lamp' | 'snowmanCute' | 'fence' | 'gifts' | 'candyCane'
-  | 'rock' | 'crystal' | 'spire' | 'chalet' | 'boat' | 'ship' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner'
+  | 'rock' | 'crystal' | 'spire' | 'chalet' | 'church' | 'deer' | 'bonfire' | 'boat' | 'ship' | 'lighthouse' | 'stall' | 'skyscraper' | 'peak' | 'igloo' | 'banner'
   | 'people' | 'skaters' | 'carousel' | 'ferrisWheel' | 'windmill';
 
 export interface LandLook {
@@ -51,7 +51,7 @@ export const LANDS: Record<Land, LandLook> = {
     storm: 0,
     lamps: '#ffb45e',
     beam: '#ff5a78',
-    props: { pine: 16, pineTall: 8, pineLit: 1.6, lamp: 5, snowmanCute: 1.2, fence: 3, gifts: 0.8, candyCane: 1.5, birch: 2, people: 2.5, windmill: 0.5, carousel: 0.15 },
+    props: { church: 0.75, pine: 16, pineTall: 8, pineLit: 1.6, lamp: 5, snowmanCute: 1.2, fence: 3, gifts: 0.8, candyCane: 1.5, birch: 2, people: 2.5, windmill: 0.5, carousel: 0.15 },
   },
   pines: {
     sky: { zenith: '#020c13', middle: '#08242d', horizon: '#30605b' },
@@ -67,7 +67,7 @@ export const LANDS: Record<Land, LandLook> = {
     storm: 0,
     lamps: '#ffc46b',
     beam: '#ff5a78',
-    props: { pine: 34, pineTall: 26, pineLit: 1, lamp: 2, snowmanCute: 0.6, rock: 4, birch: 4, fence: 1.5, people: 0.7, windmill: 0.25 },
+    props: { deer: 2.2, bonfire: 0.7, pine: 34, pineTall: 26, pineLit: 1, lamp: 2, snowmanCute: 0.6, rock: 4, birch: 4, fence: 1.5, people: 0.7, windmill: 0.25 },
   },
   harbour: {
     sky: { zenith: '#07141f', middle: '#1c3b47', horizon: '#509192' },
@@ -131,7 +131,7 @@ export const LANDS: Record<Land, LandLook> = {
     storm: 0.8,
     lamps: '#ff9d5c',
     beam: '#ff5a78',
-    props: { candyCane: 6, igloo: 1.6, pine: 14, crystal: 4, lamp: 5, gifts: 1.4, banner: 1.4, rock: 3, pineLit: 1, people: 0.7 },
+    props: { church: 0.4, candyCane: 6, igloo: 1.6, pine: 14, crystal: 4, lamp: 5, gifts: 1.4, banner: 1.4, rock: 3, pineLit: 1, people: 0.7 },
   },
   candy: {
     sky: { zenith: '#241a52', middle: '#8a4a96', horizon: '#ff9d8c' },
