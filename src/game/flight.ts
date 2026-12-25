@@ -160,8 +160,7 @@ export class Flight {
     readonly seed: number,
     readonly rules: Rules = RULES.classic,
   ) {
-    // For small children every house stays where it is.
-    this.course = new Course(rules.calm && night.drifting ? { ...night, drifting: undefined } : night, seed);
+    this.course = new Course(night, seed, rules.calm);
     this.speed = night.speed[0];
     this.hearts = rules.hearts;
     this.dawn = rules.dawn ? new Dawn(night) : null;

@@ -135,6 +135,8 @@ const AROUND = 5.5;
 
 /** Metres to each side, metres of the flight for a radian of the way there and back, and the first one at the earliest. */
 const DRIFT = { reach: 3, pace: 40, first: 380 };
+/** The first island that drifts comes after a long gap, so that there is time to see what is different, metres. */
+const TIME_TO_SEE = 58;
 
 interface Blocker {
   s: number;
@@ -202,11 +204,13 @@ export class Course {
   constructor(
     readonly night: Night,
     readonly seed: number,
+    /** For small children: islands drift only a little. */
+    private readonly calm = false,
   ) {
     this.random = Random.for(seed, 101);
   }
 
-  /** Marked houses in order, at least up to the given distance. */
+  /** Marked houses in order, at least up to the given distance, on some nights all of them at once. */
   targetsUpTo(s: number): readonly House[] {
     if ((this.night.drifting || this.night.feasts) && !this.marked) this.mark();
     const { night, random, targetHouses } = this;
@@ -244,13 +248,17 @@ export class Course {
     const { night, seed } = this;
     const houses = this.targetsUpTo(this.openFrom);
     const busy = [...this.curtains, ...this.blockers].map(({ s }) => s);
+    let islands = 0;
     houses.forEach(({ target }, i) => {
       const { id, x, s, gold } = target!;
       const lead = throwLead(night, s);
       const random = Random.for(seed, 613, id);
       const isCalm = busy.every((at) => at < s - lead - 45 || at > s - lead + 20);
       // First towards the middle, so that nobody has to look for it at the edge.
-      if (s > DRIFT.first && isCalm && Math.abs(x) < 12.5 && random.chance(night.drifting ?? 0)) target!.drift = { reach: DRIFT.reach * (random.chance(0.7) ? Math.sign(x) : -Math.sign(x)), lead };
+      if (s > DRIFT.first && isCalm && Math.abs(x) < 12.5 && night.drifting && (islands ? random.chance(night.drifting) : houses[i]!.s - (houses[i - 1]?.s ?? 0) >= TIME_TO_SEE)) {
+        target!.drift = { reach: DRIFT.reach * (islands < 2 || this.calm ? 0.5 : 1) * (random.chance(0.7) ? Math.sign(x) : -Math.sign(x)), lead };
+        islands++;
+      }
       const room = (houses[i + 1]?.s ?? s) - s;
       if (s > FEAST.first && s < this.countFrom && !gold && room > FEAST.room && !houses[i - 1]?.target!.feast && random.chance(night.feasts ?? 0)) target!.feast = true;
     });
