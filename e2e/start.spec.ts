@@ -152,58 +152,68 @@ test('stars open sleighs and Endless Night', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Evergreen' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+/** Shader programs in use after a few frames. */
+const programs = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    return window.sleigh.programs;
+  });
+
 for (const quality of ['minimal', 'medium']) {
-  test(`nothing has to be compiled in the middle of a night, ${quality} picture`, async ({ page }) => {
-    // A small picture, because a computer without a graphics card draws the glow slowly.
-    await page.setViewportSize({ width: 320, height: 180 });
-    await open(page, quality);
-    const programs = () =>
-      page.evaluate(async () => {
-        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-        return window.sleigh.programs;
-      });
-    await page.evaluate(() => {
-      window.sleigh.auto = true;
-      window.sleigh.start('blizzard');
+  test.describe(`nothing has to be compiled in the middle of a night, ${quality} picture`, () => {
+    test.beforeEach(async ({ page }) => {
+      // A small picture, because a computer without a graphics card draws the glow slowly.
+      await page.setViewportSize({ width: 320, height: 180 });
+      await open(page, quality);
+      await page.evaluate(() => (window.sleigh.auto = true));
     });
-    const before = await programs();
-    // The first snowballs, a hit that makes the sleigh blink, the giant, the end.
-    await page.evaluate(() => {
-      for (let i = 0; i < 900 && !window.sleigh.flight.snowballs.length; i++) window.sleigh.skip(1 / 60);
-    });
-    expect(await programs()).toBe(before);
-    for (let i = 0; i < 4; i++) {
+
+    test('snowballs, a hit, the giant, the end', async ({ page }) => {
+      await page.evaluate(() => window.sleigh.start('blizzard'));
+      const before = await programs(page);
       await page.evaluate(() => {
-        window.sleigh.flight.safe = 1;
-        window.sleigh.skip(0.05);
+        for (let i = 0; i < 900 && !window.sleigh.flight.snowballs.length; i++) window.sleigh.skip(1 / 60);
       });
-      expect(await programs()).toBe(before);
+      expect(await programs(page)).toBe(before);
+      for (let i = 0; i < 4; i++) {
+        await page.evaluate(() => {
+          window.sleigh.flight.safe = 1;
+          window.sleigh.skip(0.05);
+        });
+        expect(await programs(page)).toBe(before);
+      }
+      await page.evaluate(() => window.sleigh.skip(60));
+      expect(await programs(page)).toBe(before);
+      await page.evaluate(() => window.sleigh.skip(38));
+      expect(await programs(page)).toBe(before);
+    });
+
+    test('the ghost of an earlier flight', async ({ page }) => {
+      await page.evaluate(() => {
+        window.sleigh.start('hollow');
+        for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+        window.sleigh.start('hollow');
+      });
+      const before = await programs(page);
+      // It comes into view when the ways part.
+      await page.evaluate(() => {
+        window.sleigh.auto = false;
+        window.sleigh.skip(12);
+      });
+      await page.waitForTimeout(300);
+      expect(await programs(page)).toBe(before);
+    });
+
+    for (const [name, night, seconds] of [['the magpie and her parachutes', 'candy', 38], ['rockets', 'newyear', 12]] as const) {
+      test(name, async ({ page }) => {
+        await page.evaluate((id) => window.sleigh.start(id), night);
+        const before = await programs(page);
+        for (let i = 0; i < 4; i++) {
+          await page.evaluate((time) => window.sleigh.skip(time), i ? 1 : seconds);
+          expect(await programs(page)).toBe(before);
+        }
+      });
     }
-    await page.evaluate(() => window.sleigh.skip(60));
-    expect(await programs()).toBe(before);
-    await page.evaluate(() => window.sleigh.skip(38));
-    expect(await programs()).toBe(before);
-    // The next flight has the ghost of this one, which comes into view when the ways part.
-    await page.evaluate(() => {
-      for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
-      window.sleigh.start('blizzard');
-    });
-    const withGhost = await programs();
-    await page.evaluate(() => {
-      window.sleigh.auto = false;
-      window.sleigh.skip(8);
-    });
-    await page.waitForTimeout(300);
-    expect(await programs()).toBe(withGhost);
-    // The magpie and her parachutes.
-    await page.evaluate(() => {
-      window.sleigh.auto = true;
-      window.sleigh.start('candy');
-    });
-    const withMagpie = await programs();
-    await page.evaluate(() => window.sleigh.skip(38));
-    await page.waitForTimeout(300);
-    expect(await programs()).toBe(withMagpie);
   });
 }
 
