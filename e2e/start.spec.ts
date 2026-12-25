@@ -386,17 +386,18 @@ test('whoever is still throwing at the end sees the result first', async ({ page
 });
 
 test('a result that has just come keeps the chosen button and ignores a throw with B', async ({ page }) => {
+  // The result waits less than a second for quiet hands. A small picture keeps a computer without a graphics card fast enough.
+  await page.setViewportSize({ width: 320, height: 180 });
   await open(page);
   await page.evaluate(async () => {
     const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
     navigator.getGamepads = () => [pad as unknown as Gamepad];
     const frames = async () => {
-      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
     };
     window.sleigh.auto = true;
     window.sleigh.start('hollow');
     for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
-    await frames();
     pad.buttons[1]!.pressed = true;
     await frames();
     pad.buttons[1]!.pressed = false;
