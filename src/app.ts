@@ -439,9 +439,16 @@ export class Game {
     if (action === 'give-up') return this.enter('result');
     if (action === 'end-party' && this.party?.flown && !this.party.over) {
       this.party.stop();
+      return this.enter('turn');
+    }
+    // Nothing is lost: whoever flew is on turn again.
+    if (action === 'leave-turn') {
+      this.flight = this.demo();
+      return this.enter('turn');
+    }
+    if (action === 'end-party' && this.party?.over) {
       this.saved.party = null;
       save(this.saved);
-      return this.enter('turn');
     }
     if (action === 'unpack' && this.luggage) this.unpack(this.luggage);
     this.dropLink();
@@ -479,6 +486,14 @@ export class Game {
       this.party = Party.read(saved.party);
       // Finished in another tab in the meantime.
       if (!this.party) return this.enter('gather');
+      // Names and gentle flights that were changed meanwhile.
+      if (this.state === 'gather') {
+        const { players } = this.menus.evening;
+        this.party.rename(players.slice(0, this.party.players.length).map(({ name, gentle }, i) => ({ name: name || `Player ${i + 1}`, gentle })));
+        saved.party = this.party.toSaved();
+        saved.players = players;
+        save(saved);
+      }
       this.flight = this.demo();
       return this.enter('turn');
     }

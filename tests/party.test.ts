@@ -94,13 +94,25 @@ it('an evening from before courses had a rhythm ends on the same houses', () => 
   expect(seeds.some((seed) => night([['city', seed, 1]]).rhythm)).toBe(true);
 });
 
-it('only those who have flown are on the podium of an evening that ends early', () => {
+it('nobody has won while somebody has not flown yet', () => {
   const party = new Party(players, partyNights(NIGHTS, 1, 5));
-  party.land(points(0));
-  party.land(points(0));
+  party.land(points(1370));
   party.stop();
   expect(party.over).toBe(true);
-  expect(party.standings.map(({ player }) => player)).toEqual([0, 1]);
+  expect(party.isFair).toBe(false);
+  expect(party.winners).toEqual([]);
+  // Everybody is still there.
+  expect(party.standings).toHaveLength(players.length);
+  for (let i = 1; i < players.length; i++) party.land(points(i));
+  expect(party.winners).toEqual([0]);
+});
+
+it('takes over other names and gentle flights in the middle of an evening', () => {
+  const party = new Party(players, partyNights(NIGHTS, 1, 5));
+  party.land(points(10));
+  party.rename([{ name: 'Mama', gentle: true }]);
+  expect(party.players).toEqual([{ name: 'Mama', gentle: true }, ...players.slice(1)]);
+  expect(Party.read(JSON.parse(JSON.stringify(party.toSaved())))!.players[0]).toEqual({ name: 'Mama', gentle: true });
 });
 
 it('nobody wins an evening by having flown one course more', () => {

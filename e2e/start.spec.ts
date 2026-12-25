@@ -1008,7 +1008,8 @@ test('a damaged link does not end an evening together', async ({ page }) => {
   await page.waitForTimeout(200);
   await expect(page.getByRole('heading', { name: 'Player 1 begins' })).toBeVisible();
   // Said as soon as the evening is over.
-  await page.getByRole('button', { name: 'End the game' }).click();
+  await page.getByRole('button', { name: 'Change the players' }).click();
+  await page.getByRole('button', { name: 'Back to the title' }).click();
   await expect(page.getByRole('alert')).toContainText('This challenge is damaged');
 });
 
@@ -1042,7 +1043,7 @@ test('an evening that was finished in another tab cannot go on', async ({ page, 
   await page.goto('/?test&quality=minimal');
   await page.evaluate((saved) => localStorage.setItem('starlight-sleigh', JSON.stringify(saved)), { party });
   await page.reload();
-  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: "Go on together: Tata's turn" }).click();
   await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Zuza');
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
   const other = await context.newPage();
@@ -1069,18 +1070,26 @@ test('an evening together survives a reload and ends on the podium when somebody
     });
   };
   await turn('Ola');
+  // Nobody has won against somebody who has not flown, and an evening that was ended by mistake goes on.
+  await page.getByRole('button', { name: 'End the game' }).click();
+  await expect(page.getByRole('heading', { name: 'Nobody has won yet' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go on after all' }).click();
+  await expect(page.getByRole('button', { name: 'Tata is ready' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: "Go on together: Tata's turn" }).click();
   // Whoever presses Enter without looking does not lose the evening.
   await expect(page.getByRole('button', { name: "Go on: it is Tata's turn" })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: /^Ola: .* points$/ })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Mama');
+  await page.getByRole('button', { name: /^Go on/ }).click();
+  await expect(page.getByRole('heading', { name: /^Mama: .* points$/ })).toBeVisible();
   await turn('Tata');
   // Those points were won on the first course.
   await expect(page.getByText(/^Course 1 of 2/)).toBeVisible();
   await expect(page.getByText(/The next course is/)).toBeVisible();
-  await page.getByRole('button', { name: 'Ola is ready' }).click();
+  await page.getByRole('button', { name: 'Mama is ready' }).click();
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(page.getByRole('button', { name: 'Mama is ready' })).toBeVisible();
   await page.getByRole('button', { name: 'End the game' }).click();
   await expect(page.getByRole('heading', { name: / wins?!$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Finish' }).click();

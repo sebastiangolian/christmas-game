@@ -17,11 +17,12 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'two' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'two' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
 const PATIENCE = 3000;
+const TURN_PATIENCE = 12_000;
 
 /** The panels over the scene. One is open at a time. */
 export class Menus {
@@ -66,7 +67,7 @@ export class Menus {
    * The result comes while many players are still throwing. Its buttons wait until the hands are quiet,
    * otherwise a throw would start the next night before anybody has seen the result.
    */
-  private waitForQuiet(): void {
+  private waitForQuiet(patience = PATIENCE): void {
     const now = performance.now();
     const quiet = { since: now, last: now };
     this.quiet = quiet;
@@ -75,7 +76,7 @@ export class Menus {
     const look = () => {
       if (this.quiet !== quiet) return;
       const time = performance.now();
-      if (time - quiet.last < QUIET && time - quiet.since < PATIENCE) return void setTimeout(look, 60);
+      if (time - quiet.last < QUIET && time - quiet.since < patience) return void setTimeout(look, 60);
       this.quiet = null;
       for (const button of buttons) button.removeAttribute('aria-disabled');
       // Whoever has chosen a button in the meantime keeps it.
@@ -238,7 +239,8 @@ export class Menus {
   /** Between two flights of an evening together, and at its end. */
   turn(party: Party): void {
     this.open('result', together.turn(party));
-    this.waitForQuiet();
+    // The sleigh changes hands. An excited child that goes on pressing must not start the flight of the next one.
+    this.waitForQuiet(TURN_PATIENCE);
   }
 
   pause(night: Night, settings: Settings, wishes: readonly WishState[], player?: string): void {
