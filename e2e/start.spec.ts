@@ -151,7 +151,8 @@ test('stars open sleighs and Endless Night', async ({ page }) => {
     window.sleigh.skip(5);
   });
   await expect(page.getByRole('heading', { name: /metres$/ })).toBeVisible();
-  await expect(page.getByText('Your longest flight so far!')).toBeVisible();
+  // On some courses nobody has to steer for three kilometres, and that earns a name.
+  await expect(page.getByText(/^(Your longest flight so far|From now on you are a .*)!$/)).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Start flying' }).click();
   await page.getByRole('button', { name: 'Workshop' }).click();

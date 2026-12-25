@@ -5,7 +5,7 @@ import { PadMenu } from '../src/menuKeys';
 
 type Handler = (event: unknown) => void;
 
-const setup = (onTap?: (x: number, y: number) => { x: number; y: number } | null) => {
+const setup = (onTap?: (x: number, y: number) => (() => { x: number; y: number }) | null) => {
   const page: Record<string, Handler> = {};
   const scene: Record<string, Handler> = {};
   vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), addEventListener: (type: string, handler: Handler) => (page[type] = handler) });
@@ -79,7 +79,7 @@ describe('fingers', () => {
   });
 
   it('send the sleigh somewhere with a tap where Santa throws', () => {
-    const { input, finger } = setup((x) => (x > 100 ? { x: 7, y: 14 } : null));
+    const { input, finger } = setup((x) => (x > 100 ? () => ({ x: 7, y: 14 }) : null));
     finger('down', 1, 200, 0);
     finger('up', 1, 203, 90);
     expect(input.read()).toMatchObject({ goal: { x: 7, y: 14 }, throwing: false });

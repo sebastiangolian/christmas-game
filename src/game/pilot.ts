@@ -1,36 +1,81 @@
 import { clamp } from '../core/math';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from './course';
+import type { Target } from './course';
 import { crossing, type Controls, type Flight } from './flight';
 import { GIANT_FLIGHT } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 
-/** Flies by itself: for the scene behind the menu and to check that every night can be finished. */
-export const autopilot = (flight: Flight): Controls => {
-  const path = flight.course.guide(flight.s + flight.speed * 0.12);
-  const goal = { x: path.x - flight.gust / 5.5, y: path.y };
-  const { giant } = flight;
-  if (giant && !giant.warm) goal.x = giant.x(GIANT_FLIGHT + 0.15);
+/** Turns a goal aside from everything that would hit the sleigh on the way there. */
+const avoid = (flight: Flight, goal: { x: number; y: number }): { x: number; y: number } => {
+  let { x } = goal;
   const lookAhead = flight.s + flight.speed * 0.9;
   for (const index of [0, 1]) {
     for (const hazard of flight.course.chunk(Math.floor(flight.s / 80) + index).hazards) {
       if (hazard.s < flight.s - 3 || hazard.s > lookAhead) continue;
       for (const shape of hazardShapes(hazard, flight.time + 0.4)) {
-        const room = distanceTo(shape, goal.x, goal.y, hazard.s);
-        if (room < 2.4) goal.x += (goal.x >= shape.x ? 1 : -1) * (2.4 - room);
+        const room = distanceTo(shape, x, goal.y, hazard.s);
+        if (room < 2.4) x += (x >= shape.x ? 1 : -1) * (2.4 - room);
       }
     }
   }
   for (const ball of flight.snowballs) {
     const { eta, x: side } = crossing(ball, flight);
     if (eta < 0 || eta > 1) continue;
-    const room = Math.abs(side - goal.x);
-    if (room < 2.6) goal.x += (goal.x >= side && side < HALF_WIDTH - 2.6 ? 1 : -1) * (2.6 - room);
+    const room = Math.abs(side - x);
+    if (room < 2.6) x += (x >= side && side < HALF_WIDTH - 2.6 ? 1 : -1) * (2.6 - room);
   }
+  return { x: clamp(x, -HALF_WIDTH, HALF_WIDTH), y: clamp(goal.y, MIN_Y, MAX_Y) };
+};
+
+/** The line of a careful pilot a moment ahead, against the wind. */
+const line = (flight: Flight): { x: number; y: number } => {
+  const { x, y } = flight.course.guide(flight.s + flight.speed * 0.12);
+  return { x: x - flight.gust / 5.5, y };
+};
+
+/** In front of the giant while his heart is cold. */
+const giantX = ({ giant }: Flight): number | null => (giant && !giant.warm ? giant.x(GIANT_FLIGHT + 0.15) : null);
+
+/** Flies by itself: for the scene behind the menu and to check that every night can be finished. */
+export const autopilot = (flight: Flight): Controls => {
+  const { x, y } = line(flight);
   const { target, perfect, s } = flight.aim;
   return {
     x: 0,
     y: 0,
-    goal: { x: clamp(goal.x, -HALF_WIDTH, HALF_WIDTH), y: clamp(goal.y, MIN_Y, MAX_Y) },
+    goal: avoid(flight, { x: giantX(flight) ?? x, y }),
     throwing: flight.aim.giant ?? (target !== null && (perfect || s >= target.s)),
   };
 };
+
+/**
+ * Flies for a small child who only taps: to every chimney that was tapped, one after another, around what is in the way.
+ * Chimneys that nobody has tapped are left out.
+ */
+export class Errands {
+  private chimneys: Target[] = [];
+  private place: number | null = null;
+
+  constructor(readonly flight: Flight) {}
+
+  /** This chimney too. */
+  visit(target: Target): void {
+    if (!this.chimneys.includes(target)) this.chimneys.push(target);
+  }
+
+  /** Just there, when there is no chimney to visit. */
+  go(x: number): void {
+    this.place = x;
+  }
+
+  /** Where to fly now, or nothing when nobody has asked for anything. */
+  goal(): { x: number; y: number } | null {
+    const { flight } = this;
+    this.chimneys = this.chimneys.filter((target) => target.s > flight.s && !flight.isServed(target)).sort((a, b) => a.s - b.s);
+    const [next] = this.chimneys;
+    // On the way to a chimney the good line has the right height too.
+    if (next) this.place = next.x;
+    const x = giantX(flight) ?? this.place;
+    return x === null ? null : avoid(flight, { x: x - flight.gust / 5.5, y: line(flight).y });
+  }
+}

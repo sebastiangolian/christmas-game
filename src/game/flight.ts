@@ -242,6 +242,11 @@ export class Flight {
     return Number.isFinite(this.night.length) ? this.course.targetCount + (this.night.giantAt ? HEART_SIZE : 0) : this.passed;
   }
 
+  /** A present is on its way there, or it has one. */
+  isServed({ id }: Target): boolean {
+    return this.promised.has(id) || this.deliveredIds.has(id);
+  }
+
   /** Stolen presents that can still be caught. While nobody knows whether the magpie comes again there is no end to them. */
   get lootAhead(): number {
     if (this.theft) return this.theft.loot.filter(({ id, s }) => !this.caughtLoot.has(id) && s > this.s - CATCH_REACH).length;
