@@ -1,4 +1,6 @@
 import { WAGONS } from '../game/express';
+import { nextRank, type Rank } from '../game/ranks';
+import type { Known } from '../store';
 import { isLost, isSure, progressOf } from '../game/wishes';
 import { wishIcon } from './panels/parts';
 import { HEART_SIZE } from '../game/giant';
@@ -45,10 +47,12 @@ export class Hud {
   private score = 0;
   /** The longest endless flight, until this one is longer. */
   private record = 0;
-  /** Has thrown a present into the train before. */
-  private knowsExpress = false;
-  /** Has caught a stolen present before. */
-  private knowsMagpie = false;
+  /** The same, but it stays. */
+  private best = 0;
+  /** What nobody has to explain any more, also after a break of a year. */
+  known: Known = { express: false, magpie: false };
+  /** The next rank of Endless Night on this flight. */
+  private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
   private expressHint = 0;
 
@@ -99,6 +103,8 @@ export class Hud {
   /** `wishes`: letters to show for the first moments. `record`: metres of the longest endless flight. */
   reset(wishes: readonly Wish[] = [], knowsHow = false, record = 0): void {
     this.record = record;
+    this.best = record;
+    this.ahead = nextRank(0);
     this.knowsHow = knowsHow;
     this.shown.clear();
     this.wishes = wishes;
@@ -168,6 +174,13 @@ export class Hud {
         this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, 'Further than ever before!', 'perfect');
         this.say('Further than ever before');
       }
+      if (this.ahead && flight.s >= this.ahead.metres && flight.phase === 'flying') {
+        const { metres, name } = this.ahead;
+        const text = `${number.format(metres / 1000)} km!${metres > this.best ? ` ${name}` : ''}`;
+        this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.28 }, text, 'wish');
+        this.say(text);
+        this.ahead = nextRank(flight.s);
+      }
     }
     this.element.classList.toggle('is-endless', !Number.isFinite(flight.night.length));
     this.set('combo', flight.combo > 1 ? `${flight.multiplier > 1 ? `<b>x${flight.multiplier}</b>` : ''}<span>${flight.combo} in a row</span>` : '');
@@ -196,8 +209,10 @@ export class Hud {
     if (left >= this.countdown || left < 1) return;
     this.countdown = left;
     // With a comet the seconds run faster than a number fades.
-    this.element.querySelectorAll('.float-count').forEach((item) => item.remove());
-    this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.42 }, String(left), 'count');
+    this.element.querySelectorAll('.float-count, .float-tick').forEach((item) => item.remove());
+    // There are still chimneys to reach: only the last seconds stand in the middle of the way.
+    const last = left <= 3;
+    this.float({ x: window.innerWidth / 2, y: last ? window.innerHeight * 0.42 : this.firstLine() + this.line * 0.2 }, String(left), last ? 'count' : 'tick');
     if (left === 10) this.say('Ten seconds to midnight');
   }
 
@@ -229,7 +244,7 @@ export class Hud {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.36 }, 'His heart is warm!', 'perfect');
       this.say('The heart of the Snow Giant is warm. The storm is over.');
     } else if (event.type === 'loaded') {
-      this.knowsExpress = true;
+      this.known.express = true;
       this.float(project(event.x, event.y + 5, event.s), `${event.count}/${WAGONS.length} +${number.format(event.points)}`, 'good');
       this.say(`${event.count} of ${WAGONS.length} cars of the express are full.`);
     } else if (event.type === 'express') {
@@ -239,7 +254,7 @@ export class Hud {
     } else if (event.type === 'magpie') {
       this.say('A magpie has stolen presents. Fly through them to get them back.');
     } else if (event.type === 'caught') {
-      this.knowsMagpie = true;
+      this.known.magpie = true;
       const at = project(event.loot.x, event.loot.y + 3, event.loot.s);
       this.float(at, `${event.count} saved +${number.format(event.points)}`, 'good');
       this.say(`${event.count} presents saved.`);
@@ -281,9 +296,9 @@ export class Hud {
       return giant.ready && flight.rules.autoThrow ? 'Fly in front of his heart' : 'He is only lonely. Throw presents at his heart!';
     }
     const { theft } = flight;
-    if (theft && !this.knowsMagpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
+    if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
     const { express } = flight;
-    if (express && !this.knowsExpress && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
+    if (express && !this.known.express && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
       this.expressHint += dt;
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
@@ -314,7 +329,7 @@ export class Hud {
     return this.element.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
   }
 
-  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'wish' | 'bad' | 'count' | 'midnight'): void {
+  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'wish' | 'bad' | 'count' | 'tick' | 'midnight'): void {
     if (!at) return;
     const item = document.createElement('span');
     item.className = `float float-${tone}`;

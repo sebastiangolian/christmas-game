@@ -1,6 +1,7 @@
 import { dailyFlight, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/flight';
+import { nextRank, rankOf } from '../../game/ranks';
 import { ENDLESS_STARS, isComplete, isOpen, totalStars, type NightRecord } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
@@ -44,8 +45,8 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
     <img src="./lands/endless.jpg" alt="" width="960" height="270" />
     <span class="card-text">
       <span class="card-name">${ENDLESS.name}</span>
-      <span class="card-hint">${stars >= ENDLESS_STARS ? ENDLESS.hint : `Earn ${ENDLESS_STARS} stars on the journey to open it.`}</span>
-      ${distance ? `<span class="card-best"><span>Longest flight</span><b>${number.format(distance)} m</b></span>` : ''}
+      <span class="card-hint">${stars >= ENDLESS_STARS ? (distance && nextRank(distance) ? `${number.format(nextRank(distance)!.metres / 1000)} km make you a ${nextRank(distance)!.name}.` : ENDLESS.hint) : `Earn ${ENDLESS_STARS} stars on the journey to open it.`}</span>
+      ${distance ? `<span class="card-best"><span>${rankOf(distance)?.name ?? 'Longest flight'}</span><b>${number.format(distance)} m</b></span>` : ''}
     </span>`;
   const { night: flight, twist } = dailyFlight(today);
   const flown = daily?.day === today ? daily : null;

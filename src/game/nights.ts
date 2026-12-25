@@ -260,12 +260,16 @@ const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
 
 /** Endless Night reaches its top difficulty after this many metres. */
 const ENDLESS_RAMP = 7000;
+/** What is added to the top difficulty on the longest flights. */
+const ENDLESS_MORE = 0.15;
 
-/** 0 at the start of a night, 1 at its hardest. */
+/** 0 at the start of a night, 1 at its hardest, and a little more far out in Endless Night. */
 export const difficulty = (night: Night, s: number): number => {
   if (Number.isFinite(night.length)) return Math.min(1, Math.max(0, s / night.length));
   // Soon interesting, and then slowly harder: nobody wants to fly for minutes before it begins.
-  return 1 - (1 - Math.min(1, Math.max(0, s / ENDLESS_RAMP))) ** 2;
+  const usual = 1 - (1 - Math.min(1, Math.max(0, s / ENDLESS_RAMP))) ** 2;
+  // Very few come this far. For them it goes on growing, always more slowly.
+  return usual + ENDLESS_MORE * (1 - Math.exp(-Math.max(0, s - ENDLESS_RAMP) / 8000));
 };
 
 export const ramp = ([start, end]: Ramp, t: number): number => start + (end - start) * t;

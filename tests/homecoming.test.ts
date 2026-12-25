@@ -63,6 +63,9 @@ it('measures Endless Night in metres', () => {
   expect(land(saved, { night: ENDLESS, rating: 0, score: 9999, flight: { s: 1400, phase: 'lost' } }).newBest).toBe(false);
   expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 1600, phase: 'lost' } })).toEqual({ newBest: true, news: [] });
   expect(saved.traces).toEqual({});
+  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 6100, phase: 'lost' } }).news).toEqual(['From now on you are a Star Wanderer!']);
+  // A shorter one later brings no old name again.
+  expect(land(saved, { night: ENDLESS, rating: 0, flight: { s: 3100, phase: 'lost' } }).news).toEqual([]);
 });
 
 it('opens Endless Night with the fourth star', () => {

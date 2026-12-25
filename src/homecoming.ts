@@ -2,6 +2,7 @@ import { recordDaily } from './game/daily';
 import type { Flight, Level } from './game/flight';
 import { keepsakeName, newKeepsakes } from './game/keepsakes';
 import { daringCourse, ENDLESS, type Night } from './game/nights';
+import { rankOf } from './game/ranks';
 import type { Result } from './game/rating';
 import { Trace } from './game/trace';
 import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalStars, type Progress } from './progress';
@@ -42,9 +43,11 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   saved.distance = Math.max(saved.distance, distance);
   keepTrace(saved, landing);
   const now = saved.nights;
+  const rank = endless ? rankOf(distance) : null;
   return {
     newBest: endless ? landing.record > 0 && distance > landing.record : best.newBest,
     news: [
+      ...(rank && rank.metres > landing.record ? [`From now on you are a ${rank.name}!`] : []),
       ...(daily && daily.streak > 1 ? [`${daily.streak} days in a row!`] : []),
       ...(daily && flight.phase === 'arrived' ? [daily.newBest ? 'Your best flight today!' : 'Tomorrow brings another flight.'] : []),
       ...(best.opened ? [`${best.opened.name} is open now.`] : []),

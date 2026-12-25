@@ -133,6 +133,7 @@ Each step was one pull request that left the game working.
 19. Company: a ghost to race, challenges by link, an evening with one sleigh, a magpie, New Year's Eve
 20. More to come home to: daring flights with crowns, keepsakes for the own tree, pictures from any side
 21. For everybody, everywhere: the journey in a link to the next device, lights that need no colour, lists that say when they go on
+22. For people who play on: fairer nights 4 and 6, wishes that count along, the closest star, advice after a flight, names for long endless flights
 
 ## Done means
 

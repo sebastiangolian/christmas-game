@@ -24,7 +24,16 @@ export interface Settings {
 
 const KEY = 'starlight-sleigh';
 
+/** Things on the way that the player has understood. */
+export interface Known {
+  /** Has thrown a present into the train. */
+  express: boolean;
+  /** Has caught a stolen present. */
+  magpie: boolean;
+}
+
 export interface Saved {
+  known: Known;
   settings: Settings;
   nights: Progress;
   /** Id of the sleigh in use, and of the team that pulls it. */
@@ -71,13 +80,14 @@ export const readNights = (data: unknown): Progress => {
   return nights;
 };
 
-const fresh = (): Saved => ({ settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
+const fresh = (): Saved => ({ known: { express: false, magpie: false }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic' }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
   try {
     const data = JSON.parse(storage?.getItem(KEY) ?? '{}') as {
       settings?: Record<string, unknown>;
+      known?: Record<string, unknown> | null;
       sleigh?: unknown;
       team?: unknown;
       distance?: unknown;
@@ -103,6 +113,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     if (typeof data?.sleigh === 'string') saved.sleigh = data.sleigh;
     if (typeof data?.team === 'string') saved.team = data.team;
     saved.distance = readAmount(data?.distance);
+    saved.known = { express: data?.known?.express === true, magpie: data?.known?.magpie === true };
     saved.daily = readDaily(data?.daily);
     saved.logbook = readLogbook(data?.logbook);
     for (const [id, trace] of Object.entries(data?.traces ?? {})) if (Trace.read(trace)) saved.traces[id] = trace as string;
