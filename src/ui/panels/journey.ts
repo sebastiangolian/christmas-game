@@ -1,17 +1,19 @@
 import { dailyFlight, streakOn } from '../../game/daily';
 import { ENDLESS, NIGHTS } from '../../game/nights';
 import type { Level } from '../../game/flight';
-import { ENDLESS_STARS, isOpen, totalStars, type NightRecord } from '../../progress';
+import { ENDLESS_STARS, isComplete, isOpen, totalStars, type NightRecord } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
 import { levels, number, rating } from './parts';
+
+const presents = (count: number): string => `${count} ${count === 1 ? 'present' : 'presents'}`;
 
 /** What a night has brought so far. */
 const best = (record: NightRecord | undefined, level: Level): string => {
   const medal = (icon: string, label: string): string => `<span class="medal" role="img" aria-label="${label}">${icon}</span>`;
   const score = (points: number | undefined): string => (points ? `<b>${number.format(points)}</b>` : '');
   // On the courses for experts only their own results count.
-  if (level === 'daring') return `<span class="card-best">${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : '<span class="card-hint">No crown yet</span>'}${score(record?.daring)}</span>`;
+  if (level === 'daring') return `<span class="card-best">${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : `<span class="card-hint">${record?.missingCrown ? `Crown: ${record.missingCrown} more` : 'No crown yet'}</span>`}${score(record?.daring)}</span>`;
   const wishes = record?.wishes?.length ?? 0;
   return `<span class="card-best">${rating(record?.rating ?? 0)}${record?.wreaths ? medal(icons.wreath, 'All wreaths caught') : ''}${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : ''}${record?.rating || wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${wishes}/3</span><span class="sr">${wishes} of 3 wishes granted</span></span>` : ''}${score(record?.score)}</span>`;
 };
@@ -22,13 +24,18 @@ export const cards = ({ nights: progress, settings, distance, daily }: Saved, to
     open
       ? `<li${kind && ` class="${kind}"`}><button type="button" class="card${id === here ? ' is-next' : ''}" data-action="fly" data-id="${id}" ${id === focus ? 'data-focus' : ''}>${inner}</button></li>`
       : `<li${kind && ` class="${kind}"`}><div class="card is-locked">${inner}<span class="lock">${icons.lock}</span></div></li>`;
+  /** Why this card stands out when the way on is no longer a reason. */
+  const near = (id: string): string | null => {
+    const missing = id === here && isComplete(progress) && settings.level !== 'daring' ? progress[id]?.missing : undefined;
+    return missing ? `<b>Only ${presents(missing)} more for a star!</b>` : null;
+  };
   const journey = NIGHTS.map((night, i) => {
     const open = isOpen(progress, night);
     return card(night.id, open, `
       <img src="./lands/${night.land}.jpg" alt="" width="480" height="270" />
       <span class="card-text">
         <span class="card-name">${i + 1}. ${night.name}</span>
-        <span class="card-hint">${open ? night.hint : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`}</span>
+        <span class="card-hint">${near(night.id) ?? (open ? night.hint : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`)}</span>
         ${open ? best(progress[night.id], settings.level) : ''}
       </span>`);
   });

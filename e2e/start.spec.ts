@@ -972,3 +972,45 @@ test('the wishes of a night stay in sight, and one that is lost is crossed out',
   await expect(page.getByRole('listitem').filter({ hasText: 'Pola, 6' })).toContainText('Not on this flight');
   await expect(page.getByRole('listitem').filter({ hasText: 'Max, 8' })).toContainText('Granted');
 });
+
+test('after the last night the map leads to the closest star', async ({ page }) => {
+  const ids = ['hollow', 'pines', 'harbour', 'peaks', 'city', 'blizzard', 'candy', 'clouds', 'pole', 'newyear'];
+  const nights = Object.fromEntries(ids.map((id, i) => [id, { rating: 1, score: 5000, missing: i === 2 ? 2 : 9 }]));
+  await page.addInitScript((saved) => localStorage.setItem('starlight-sleigh', JSON.stringify(saved)), { nights });
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.start('newyear');
+    window.sleigh.auto = true;
+    for (let i = 0; i < 900 && window.sleigh.state !== 'result'; i++) {
+      // A flight with one star: from the middle on nobody throws any more.
+      if (window.sleigh.flight.delivered >= 28) window.sleigh.auto = false;
+      window.sleigh.flight.safe = 9;
+      window.sleigh.skip(0.25);
+    }
+  });
+  const result = page.getByRole('dialog', { name: 'Happy New Year!' });
+  await expect(result).toContainText('Frozen Harbour is only 2 presents away from another star.');
+  await expect(result).toContainText(/\d+ chimneys got no throw/);
+  await page.getByRole('button', { name: 'Journey' }).click();
+  const card = page.getByRole('button', { name: /Frozen Harbour/ });
+  await expect(card).toBeFocused();
+  await expect(card).toContainText('Only 2 presents more for a star!');
+});
+
+test('a daring flight counts the presents to the crown', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":1,"score":9}},"settings":{"level":"daring"}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    window.sleigh.auto = true;
+    for (let i = 0; i < 900 && window.sleigh.state !== 'result'; i++) {
+      if (window.sleigh.flight.delivered / window.sleigh.flight.presentCount >= 0.8) window.sleigh.auto = false;
+      window.sleigh.flight.safe = 9;
+      window.sleigh.skip(0.25);
+    }
+  });
+  await expect(page.getByRole('dialog')).toContainText(/\d+ more for the crown/);
+  await expect(page.getByRole('dialog')).toContainText('Your journey has another star.');
+  await page.getByRole('button', { name: 'Journey' }).click();
+  await expect(page.getByRole('button', { name: /Snowy Hollow/ })).toContainText(/Crown: \d+ more/);
+});

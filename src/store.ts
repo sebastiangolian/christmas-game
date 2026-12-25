@@ -64,7 +64,9 @@ export const readNights = (data: unknown): Progress => {
     const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
     const wishes = Array.isArray(night?.wishes) ? [0, 1, 2].filter((n) => (night.wishes as unknown[]).includes(n)) : [];
     const daring = readAmount(night?.daring);
-    nights[id] = { rating, score: readAmount(night?.score), ...(night?.wreaths === true ? { wreaths: true } : {}), ...(night?.crown === true ? { crown: true } : {}), ...(daring ? { daring } : {}), ...(wishes.length ? { wishes } : {}) };
+    // No night has more presents than this.
+    const [missing, missingCrown] = [night?.missing, night?.missingCrown].map(readAmount).map((count) => (count < 200 ? count : 0));
+    nights[id] = { rating, score: readAmount(night?.score), ...(night?.wreaths === true ? { wreaths: true } : {}), ...(night?.crown === true ? { crown: true } : {}), ...(daring ? { daring } : {}), ...(missing ? { missing } : {}), ...(missingCrown ? { missingCrown } : {}), ...(wishes.length ? { wishes } : {}) };
   }
   return nights;
 };

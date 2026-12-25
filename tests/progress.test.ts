@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
 import { SLEIGHS } from '../src/game/sleighs';
-import { currentSleigh, isOpen, isUnlocked, needOf, newSleighs, nextNight, record, suggested, totalStars, type Progress } from '../src/progress';
+import { bestOf, currentSleigh, isOpen, isUnlocked, needOf, newSleighs, nextNight, record, suggested, totalStars, type Progress } from '../src/progress';
 
 const [first, second] = NIGHTS as [(typeof NIGHTS)[number], (typeof NIGHTS)[number]];
 const result = (rating: Result['rating'], score: number): Result => ({ rating, score, delivered: 1, targets: 2, share: 0.5, allWreaths: false });
@@ -87,6 +87,44 @@ it('offers the way on first, and then the flight before or what is still missing
   expect(suggested(all, 'daring', first.id)).toBe(second.id);
   all[NIGHTS[4]!.id]!.rating = 3;
   expect(suggested(all, 'classic', NIGHTS[6]!.id)).toBe(NIGHTS[6]!.id);
+});
+
+it('remembers how close a night was, and leads to the closest one when every night has a star', () => {
+  const flown = (delivered: number, rating: Result['rating']): Result => ({ rating, score: 1, delivered, targets: 40, share: delivered / 40, allWreaths: false });
+  const progress: Progress = {};
+  record(progress, first, flown(15, 0));
+  expect(progress[first.id]!.missing).toBe(5);
+  record(progress, first, flown(22, 1));
+  expect(progress[first.id]!.missing).toBe(8);
+  // A worse flight and one of the daring course change nothing.
+  record(progress, first, flown(12, 0));
+  record(progress, first, { ...flown(29, 1), targets: 60 }, true);
+  expect(progress[first.id]).toMatchObject({ rating: 1, missing: 8, missingCrown: 25 });
+  record(progress, first, flown(29, 1));
+  expect(progress[first.id]!.missing).toBe(1);
+  // A flight that was lost shortly before its end can have enough presents.
+  record(progress, first, flown(33, 0));
+  expect(progress[first.id]!.missing).toBe(1);
+  record(progress, first, flown(37, 3));
+  expect(progress[first.id]).not.toHaveProperty('missing');
+  record(progress, first, flown(37, 3), true);
+  expect(progress[first.id]).not.toHaveProperty('missingCrown');
+
+  const all: Progress = Object.fromEntries(NIGHTS.map(({ id }) => [id, { rating: 1, score: 1, missing: 9 }]));
+  all[NIGHTS[2]!.id]!.missing = 4;
+  all[NIGHTS[9]!.id]!.missing = 5;
+  expect(suggested(all, 'classic', NIGHTS[9]!.id)).toBe(NIGHTS[2]!.id);
+  // Somewhere else after another try, but not far away.
+  expect(suggested(all, 'classic', NIGHTS[2]!.id)).toBe(NIGHTS[9]!.id);
+  all[NIGHTS[2]!.id]!.missing = 1;
+  expect(suggested(all, 'classic', NIGHTS[2]!.id)).toBe(NIGHTS[2]!.id);
+});
+
+it('joins what two devices know about the way to the next star', () => {
+  const night = (rating: 1 | 2, missing?: number) => ({ n: { rating, score: 1, ...(missing ? { missing } : {}) } });
+  expect(bestOf(night(1, 5), night(1, 3)).n!.missing).toBe(3);
+  expect(bestOf(night(1, 1), night(2, 6)).n!.missing).toBe(6);
+  expect(bestOf(night(2), night(1, 2)).n).not.toHaveProperty('missing');
 });
 
 it('says what a sleigh still needs', () => {
