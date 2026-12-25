@@ -81,7 +81,7 @@ const joinedDays = (a: DailyRecord | null, b: DailyRecord | null): DailyRecord |
   const [early, late] = a.day < b.day ? [a, b] : [b, a];
   const first = ({ day, streak }: DailyRecord): number => numberOf(day) - streak + 1;
   const touch = first(late) <= numberOf(early.day) + 1;
-  const best = early.day === late.day ? { score: Math.max(a.score, b.score), rating: Math.max(a.rating, b.rating) as DailyRecord['rating'] } : {};
+  const best = early.day === late.day ? { score: Math.max(a.score, b.score), rating: Math.max(a.rating, b.rating) as DailyRecord['rating'], ...(a.classic || b.classic ? { classic: Math.max(a.classic ?? 0, b.classic ?? 0), beaten: Math.max(a.beaten ?? 0, b.beaten ?? 0) } : {}) } : {};
   const streak = touch ? numberOf(late.day) - Math.min(first(early), first(late)) + 1 : late.streak;
   return { ...late, ...best, streak, longest: Math.max(longestOf(a), longestOf(b), streak) };
 };

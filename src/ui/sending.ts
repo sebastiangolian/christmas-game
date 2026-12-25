@@ -23,11 +23,11 @@ export const sendPicture = (picture: HTMLCanvasElement, way: 'save' | 'share', n
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
   }, 'image/jpeg', 0.92);
 
-/** What has become of a link: the phone has taken it, or it is copied, or somebody has to copy it by hand. */
-export const sendLink = async (link: string, text: string): Promise<'shared' | 'copied' | 'shown'> => {
+/** What has become of a link: the phone has taken it, or it is copied, with the words if they belong `together`, or somebody has to copy it by hand. */
+export const sendLink = async (link: string, text: string, together = false): Promise<'shared' | 'copied' | 'shown'> => {
   if (isPhone() && 'share' in navigator && (await share({ title: 'Starlight Sleigh', text, url: link }))) return 'shared';
   try {
-    await navigator.clipboard.writeText(link);
+    await navigator.clipboard.writeText(together ? `${text}\n${link}` : link);
     return 'copied';
   } catch {
     return 'shown';

@@ -6,9 +6,9 @@ import { keepsakeName, newKeepsakes } from './game/keepsakes';
 import { courseId, daringCourse, ENDLESS, NIGHTS, type Night } from './game/nights';
 import { called, rankOf } from './game/ranks';
 import type { Result } from './game/rating';
-import { nextOpponent, opponentsOf } from './game/rivals';
+import { firstAbove, opponentsOver, type Opponent } from './game/rivals';
 import { Trace } from './game/trace';
-import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalCrowns, totalStars, type NightRecord, type Progress } from './progress';
+import { ENDLESS_STARS, grant, newSleighs, newTeams, record, totalCrowns, totalStars, type Progress } from './progress';
 import type { Saved } from './store';
 
 /** A flight that is over. */
@@ -46,7 +46,13 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   const endless = night === ENDLESS;
   const windows = openCount(saved.windows);
   grant(saved.nights, night, landing.wishes);
-  const daily = night.id === 'daily' ? keepDaily(saved, landing) : null;
+  // Late flights are over: nobody of the story waits there any more.
+  const opponents = level === 'classic' && !endless && !landing.late ? opponentsOver(night) : [];
+  const classic = (night.id !== 'daily' ? before[night.id]?.classic : saved.daily?.day === landing.day ? saved.daily.classic : 0) ?? 0;
+  // Nobody flies along before the first star of a night, and only a flight that reaches the tree counts for the day.
+  const counts = night.id === 'daily' ? flight.phase === 'arrived' : result.rating || before[night.id]?.rating;
+  const duel = counts ? raceOf(opponents, classic, result.score, night.id === 'daily' || Boolean(before[night.id]?.rating)) : null;
+  const daily = night.id === 'daily' ? keepDaily(saved, landing, opponents.filter(({ points }) => points < result.score).length) : null;
   const best = daily ? { newBest: daily.newBest, opened: null } : record(saved.nights, night, result, level);
   const distance = endless ? Math.floor(flight.s) : 0;
   const race = endless && level === 'daring';
@@ -56,7 +62,6 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
   const now = saved.nights;
   const rank = endless ? rankOf(distance, race) : null;
   const newBest = endless ? landing.record > 0 && distance > landing.record : best.newBest;
-  const duel = level === 'classic' && !daily ? raceOf(night.id, before[night.id], now[night.id], result.score) : null;
   const news = [
     ...(rank && rank.metres > landing.record ? [`From now on you are ${called(rank)}!`] : []),
     ...(endless && level === 'classic' && !landing.record && !saved.dawn ? ['On Daring, Endless Night is a race against the dawn.'] : []),
@@ -76,7 +81,7 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
     ...namesOf('New in the workshop', newSleighs(before, now, windows, openCount(saved.windows))),
   ];
   // After the first star of a night, unless there is a lot to read already.
-  if (level === 'classic' && !duel && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(night.id, now[night.id]!.classic)].filter(Boolean));
+  if (level === 'classic' && !duel && now[night.id]?.rating && !before[night.id]?.rating && news.length < 3) news.push(...[invitation(opponents, now[night.id]!.classic)].filter(Boolean));
   // Larger news say it well enough.
   return { newBest, news: news.length || !newBest ? news : [endless ? 'Your longest flight so far!' : 'A new best score!'], behind: duel && !duel.won ? duel.text : null };
 };
@@ -84,18 +89,17 @@ export const keep = (saved: Saved, landing: Landing): { newBest: boolean; news: 
 const points = new Intl.NumberFormat('en-US');
 
 /** Whom the flight has beaten and who comes next, or how much was missing. */
-const raceOf = (id: string, before: NightRecord | undefined, now: NightRecord | undefined, score: number): { won: boolean; text: string } | null => {
-  const rival = nextOpponent(id, before?.classic);
-  if (!rival || !now?.rating) return null;
-  const beaten = opponentsOf(id).filter(({ points }) => points >= rival.points && points < score);
-  if (beaten.length) return { won: true, text: `You have beaten ${listOf(beaten)}! ${invitation(id, now.classic) || 'Nobody is better than you here.'}` };
-  // Nobody flies along before the first star.
-  return before?.rating ? { won: false, text: `${sentence(rival.name)}: ${points.format(rival.points)}. You were ${points.format(rival.points - score)} behind.` } : null;
+const raceOf = (opponents: readonly Opponent[], best: number, score: number, together: boolean): { won: boolean; text: string } | null => {
+  const rival = firstAbove(opponents, best);
+  if (!rival) return null;
+  const beaten = opponents.filter(({ points }) => points >= rival.points && points < score);
+  if (beaten.length) return { won: true, text: `You have beaten ${listOf(beaten)}! ${invitation(opponents, score) || 'Nobody is better than you here.'}` };
+  return together ? { won: false, text: `${sentence(rival.name)}: ${points.format(rival.points)}. You were ${points.format(rival.points - score)} behind.` } : null;
 };
 
 /** Who flies along on the next flight. */
-const invitation = (id: string, best?: number): string => {
-  const next = nextOpponent(id, best);
+const invitation = (opponents: readonly Opponent[], best?: number): string => {
+  const next = firstAbove(opponents, best);
   return next ? `${sentence(next.name)} flies beside you next time: ${points.format(next.points)} points.` : '';
 };
 
@@ -114,14 +118,14 @@ interface DayNews {
 }
 
 /** Only flights that reach the tree count for the day. One that comes late opens the window, but no row grows in the past. */
-const keepDaily = (saved: Saved, { day, late, flight, result: { score, rating } }: Landing): DayNews => {
+const keepDaily = (saved: Saved, { day, late, level, flight, result: { score, rating } }: Landing, beaten: number): DayNews => {
   const before = saved.daily;
   if (flight.phase !== 'arrived') return { newBest: false, streak: 0, broken: 0, opened: false, month: '' };
   const isNew = starsOn(saved.windows, day) === null;
   saved.windows = opened(saved.windows, day, rating);
   const news = { newBest: false, streak: 0, broken: 0, opened: isNew, month: isNew && isFull(saved.windows, monthOf(day)) ? monthName(monthOf(day)) : '' };
   if (late) return news;
-  saved.daily = recordDaily(before, day, { score, rating });
+  saved.daily = recordDaily(before, day, { score, rating, ...(level === 'classic' ? { classic: score, beaten } : {}) });
   // Only the first flight of a day makes the row longer, and none does after a journey back to yesterday.
   const counted = before?.day !== day && saved.daily.day === day;
   const longest = longestOf(before);

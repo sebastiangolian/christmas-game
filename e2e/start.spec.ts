@@ -1546,3 +1546,29 @@ test('on Daring, Endless Night is a race against the dawn', async ({ page }) => 
   await page.getByRole('button', { name: 'Classic' }).click();
   await expect(page.getByRole('button', { name: /Endless Night/ })).toContainText('7,000 m');
 });
+
+test("today's flight has opponents and a line for the chat", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 27, 18));
+  await page.addInitScript(() => {
+    localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9}}}');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => Promise.resolve(void Object.assign(window, { copied: text })) } });
+  });
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.start('daily');
+    window.sleigh.auto = true;
+    window.sleigh.skip(8);
+  });
+  await expect(page.locator('.lead-by')).toContainText('Elf Pim');
+  await page.evaluate(() => {
+    for (let i = 0; i < 200 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(page.getByText(/You have beaten Elf Pim/)).toBeVisible();
+  await page.getByRole('button', { name: 'Send to a friend' }).click();
+  await page.getByRole('button', { name: 'Send a challenge' }).click();
+  await expect(page.getByText('The link is copied.')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toMatch(/^Starlight Sleigh, 27 December, [\w ]+: [\d,]+ points, ahead of (Mrs\. Claus|the North Wind)\. Everybody gets the same flight\. Can you beat that\?\nhttp.*#race=/);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await expect(page.getByRole('button', { name: /^Today's flight/ })).toContainText(/[23] of 3 opponents beaten/);
+});

@@ -74,7 +74,7 @@ export const cards = ({ nights: progress, settings, daily, ...saved }: Saved, to
     <span class="card-text">
       <span class="card-name">${flight.name}</span>
       <span class="card-hint">${stars ? `<b>${twist.name}</b>` : `Earn a star in ${NIGHTS[0]!.name} to open it.`}</span>
-      ${flown || streak ? `<span class="card-best">${flown ? rating(flown.rating) : ''}${streak ? `<span class="streak">${icons.flame}${streak} ${streak === 1 ? 'day' : 'days'} in a row</span>` : ''}${flown ? `<b>${number.format(flown.score)}</b>` : ''}</span>` : ''}
+      ${flown || streak ? `<span class="card-best">${flown ? rating(flown.rating) : ''}${streak ? `<span class="streak">${icons.flame}${streak} ${streak === 1 ? 'day' : 'days'} in a row</span>` : ''}${flown?.beaten ? `<span class="wish-count">${icons.race}<span aria-hidden="true">${flown.beaten}/3</span><span class="sr">${flown.beaten} of 3 opponents beaten</span></span>` : ''}${flown ? `<b>${number.format(flown.score)}</b>` : ''}</span>` : ''}
     </span>`;
   const ofToday = card(flight.id, stars > 0, dailyInner, 'daily');
   return [...journey, stars ? ofToday.replace('</li>', `<button type="button" class="round" data-action="calendar" aria-label="Calendar: the flights of other days" ${focus === 'calendar' ? 'data-focus' : ''}>${icons.calendar}</button></li>`) : ofToday, card(ENDLESS.id, stars >= ENDLESS_STARS, wide, 'wide')].join('');

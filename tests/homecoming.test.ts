@@ -3,7 +3,7 @@ import { starsOn } from '../src/game/calendar';
 import { dailyFlight } from '../src/game/daily';
 import { ENDLESS, NIGHTS } from '../src/game/nights';
 import type { Result } from '../src/game/rating';
-import { opponentsOf } from '../src/game/rivals';
+import { opponentsOf, opponentsOver, type Opponent } from '../src/game/rivals';
 import { Trace } from '../src/game/trace';
 import { courseOf, keep, type Landing } from '../src/homecoming';
 import type { Progress } from '../src/progress';
@@ -73,10 +73,24 @@ it('counts days in a row, and only flights that reach the tree', () => {
   expect(saved.daily.day).toBe('2026-12-24');
   expect(land(saved, { night: daily, rating: 2 })).toMatchObject({ newBest: false, news: ['5 days in a row!', 'Tomorrow brings another flight.'] });
   expect(land(saved, { night: daily, score: 1200 })).toMatchObject({ newBest: true, news: ['Your best flight today!'] });
-  expect(saved.daily).toEqual({ day: TODAY, score: 1200, rating: 2, streak: 5, longest: 5 });
+  expect(saved.daily).toEqual({ day: TODAY, score: 1200, rating: 2, streak: 5, longest: 5, classic: 1200, beaten: 0 });
   expect(saved.nights.daily).toBeUndefined();
   // The flight of yesterday is gone, the one of today stays.
   expect(Object.keys(saved.traces)).toEqual([TODAY]);
+});
+
+it('has the three opponents on the flight of today, but not on one of another day', () => {
+  const saved = start({ hollow: { rating: 1, score: 1 } });
+  const [pim, claus, wind] = opponentsOver(daily) as [Opponent, Opponent, Opponent];
+  expect(land(saved, { night: daily, score: pim.points - 500 }).behind).toMatch(/^Elf Pim: .* You were 500 behind\.$/);
+  // Santa throws on a gentle flight, so it says nothing about them.
+  land(saved, { night: daily, level: 'gentle', score: wind.points + 5 });
+  expect(saved.daily).toMatchObject({ score: wind.points + 5, classic: pim.points - 500, beaten: 0 });
+  expect(land(saved, { night: daily, score: claus.points + 5 }).news.join(' ')).toContain('You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time');
+  expect(saved.daily).toMatchObject({ classic: claus.points + 5, beaten: 2 });
+  // Whoever does not reach the tree has beaten nobody.
+  expect(land(saved, { night: daily, score: wind.points + 5, rating: 0, flight: { s: 900, phase: 'lost' } }).news.join(' ')).not.toContain('beaten');
+  expect(land(saved, { night: daily, day: '2026-12-20', late: true, score: wind.points + 5 }).news.join(' ')).not.toContain('beaten');
 });
 
 it('measures Endless Night in metres', () => {
