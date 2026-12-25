@@ -60,6 +60,13 @@ export const autopilot = (flight: Flight): Controls => {
   };
 };
 
+/** The next blue star for somebody who takes every trail on the way. */
+export const alongTrail = ({ course, s, speed, gust }: Flight): { x: number; y: number } | null => {
+  const near = [0, 1].flatMap((i) => course.chunk(Math.floor(s / CHUNK) + i).dares).find(({ stars }) => stars.at(-1)!.s > s - 1 && stars[0]!.s < s + 22);
+  const next = near?.stars.find((star) => star.s > s + speed * 0.1);
+  return next ? { x: next.x - gust / 5.5, y: next.y } : null;
+};
+
 /**
  * Flies for a small child who only taps: to every chimney that was tapped, one after another, around what is in the way.
  * Chimneys that nobody has tapped are left out.

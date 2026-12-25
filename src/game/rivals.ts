@@ -1,7 +1,9 @@
+import { clamp } from '../core/math';
+import { MAX_Y, MIN_Y } from './course';
 import type { Controls } from './flight';
 import { Flight, STEP } from './flight';
 import type { Night } from './nights';
-import { autopilot } from './pilot';
+import { alongTrail, autopilot } from './pilot';
 import { RULES } from './rules';
 import { teamById, type Team } from './teams';
 import { Trace } from './trace';
@@ -15,30 +17,38 @@ export interface Opponent {
   leaves: number;
   /** Hits the middle of a chimney, which is worth more. */
   sure: boolean;
+  /** Metres above the good line, so the pale sleigh is not hidden behind the own one. */
+  lift: number;
+  /** Takes the trails of blue stars. */
+  brave: boolean;
 }
 
-const WHO = [['Elf Pim', 'huskies'], ['Mrs. Claus', 'unicorns'], ['the North Wind', 'bears']] as const;
+const WHO = [
+  { name: 'Elf Pim', team: 'huskies', lift: 4, brave: false },
+  { name: 'Mrs. Claus', team: 'unicorns', lift: 4, brave: false },
+  { name: 'the North Wind', team: 'bears', lift: 3, brave: true },
+] as const;
 
 /**
  * The three of every night: who leaves out what, and the points that come out of it. The rules fly them, so nothing else has to be kept.
- * Most people beat the first one soon and the second one on a good flight. The third one takes blue trails or a very sure hand.
+ * Most people beat the first one soon and the second one on a good flight. The third one takes every blue trail, so whoever wants to beat him can follow.
  */
 const LADDER: Record<string, readonly (readonly [leaves: number, sure: boolean, points: number])[]> = {
-  hollow: [[7, false, 15370], [18, false, 18870], [14, true, 23970]],
-  pines: [[9, false, 20760], [6, true, 23960], [12, true, 31460]],
-  harbour: [[5, true, 15000], [14, false, 25900], [14, true, 35100]],
-  peaks: [[4, false, 15950], [8, false, 24700], [14, true, 33450]],
-  city: [[5, true, 20870], [11, false, 30620], [9, true, 38170]],
-  blizzard: [[3, false, 17400], [6, true, 21550], [9, false, 28300]],
-  candy: [[4, true, 19820], [14, false, 32470], [9, true, 43420]],
-  clouds: [[5, false, 19610], [9, false, 32460], [8, true, 43360]],
-  pole: [[6, true, 20060], [9, false, 29960], [9, true, 40410]],
-  newyear: [[6, true, 20110], [11, false, 36360], [25, true, 51860]],
+  hollow: [[7, true, 15400], [14, true, 19450], [14, true, 24680]],
+  pines: [[14, false, 19950], [7, true, 23850], [14, true, 32860]],
+  harbour: [[7, false, 15700], [11, true, 27000], [7, true, 37080]],
+  peaks: [[6, true, 16750], [11, true, 24300], [18, true, 34770]],
+  city: [[8, false, 20820], [7, true, 31370], [9, true, 41000]],
+  blizzard: [[6, true, 16250], [7, true, 21700], [11, true, 29930]],
+  candy: [[7, false, 21500], [9, true, 34200], [9, true, 45630]],
+  clouds: [[8, false, 19340], [11, true, 34390], [7, true, 44300]],
+  pole: [[9, false, 22950], [7, true, 32350], [7, true, 43830]],
+  newyear: [[7, false, 22800], [8, true, 37150], [14, true, 53060]],
 };
 
 /** From the slowest to the best. None on courses that are another one every day. */
 export const opponentsOf = (nightId: string): Opponent[] =>
-  (LADDER[nightId] ?? []).map(([leaves, sure, points], i) => ({ name: WHO[i]![0], team: teamById(WHO[i]![1]), points, leaves, sure }));
+  (LADDER[nightId] ?? []).map(([leaves, sure, points], i) => ({ ...WHO[i]!, team: teamById(WHO[i]!.team), points, leaves, sure }));
 
 /** The first one above the best score of a classic flight, or nobody when all of them are beaten. */
 export const nextOpponent = (nightId: string, best = 0): Opponent | null => opponentsOf(nightId).find(({ points }) => points >= best) ?? null;
@@ -48,15 +58,24 @@ export const beatenOn = (nightId: string, best = 0): number => opponentsOf(night
 
 const flown = new Map<string, Trace>();
 
+/** Higher or lower than the good line, except where there is only one way through. */
+const lifted = ({ course, s }: Flight, controls: Controls, lift: number): Controls => {
+  const { goal } = controls;
+  if (!goal || course.curtains.some((curtain) => Math.abs(curtain.s - s) < 60)) return controls;
+  return { ...controls, goal: { x: goal.x, y: clamp(goal.y + lift, MIN_Y, MAX_Y) } };
+};
+
 /** The flight of an opponent over a night of the journey. */
-export const flightOf = (night: Night, { name, leaves, sure }: Opponent): Trace => {
+export const flightOf = (night: Night, { name, leaves, sure, lift, brave }: Opponent): Trace => {
   const key = `${night.id} ${name}`;
   const known = flown.get(key);
   if (known) return known;
   const flight = new Flight(night, night.seed, { ...RULES.classic, noBonus: !sure });
   const trace = new Trace();
   while (flight.phase === 'flying') {
-    const controls: Controls = autopilot(flight);
+    const safe = autopilot(flight);
+    const trail = brave ? alongTrail(flight) : null;
+    const controls: Controls = trail ? { ...safe, goal: trail } : lifted(flight, safe, lift);
     const { target } = flight.aim;
     flight.step(target && target.id % leaves === leaves - 1 ? { ...controls, throwing: false } : controls, STEP);
     flight.drainEvents();

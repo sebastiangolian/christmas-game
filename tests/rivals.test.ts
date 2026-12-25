@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { CHUNK, Course } from '../src/game/course';
+import type { Trace } from '../src/game/trace';
 import { NIGHTS } from '../src/game/nights';
 import { flightOf, nextOpponent, opponentsOf } from '../src/game/rivals';
 
@@ -19,4 +21,16 @@ it('the next one is the first above the own best score', () => {
   expect(nextOpponent('hollow', first!.points + 5)).toEqual(second);
   expect(nextOpponent('hollow', third!.points + 5)).toBeNull();
   expect(nextOpponent('daily', 0)).toBeNull();
+});
+
+it('fly beside the good line and not on it, and the best one follows the blue stars', () => {
+  for (const night of NIGHTS.slice(1)) {
+    const course = new Course(night, night.seed);
+    const [first, second, best] = opponentsOf(night.id).map((opponent) => flightOf(night, opponent)) as [Trace, Trace, Trace];
+    const places = Array.from({ length: 70 }, (_, i) => 200 + i * 20);
+    for (const trace of [first, second]) expect(places.filter((s) => trace.at(s)!.y - course.guide(s).y > 2.5).length, night.id).toBeGreaterThan(35);
+    const trails = Array.from({ length: Math.ceil(night.length / CHUNK) }, (_, i) => course.chunk(i)).flatMap(({ dares }) => dares);
+    const caught = trails.filter(({ stars }) => Math.hypot(best.at(stars[2]!.s)!.x - stars[2]!.x, best.at(stars[2]!.s)!.y - stars[2]!.y) < 2.5);
+    expect(caught.length, night.id).toBeGreaterThanOrEqual(trails.length - 1);
+  }
 });

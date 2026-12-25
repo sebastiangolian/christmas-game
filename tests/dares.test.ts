@@ -4,7 +4,7 @@ import { Flight, type Controls } from '../src/game/flight';
 import { RULES } from '../src/game/rules';
 import { daringNight, endlessNight, NIGHTS } from '../src/game/nights';
 import { distanceTo, hazardShapes } from '../src/game/hazards';
-import { autopilot } from '../src/game/pilot';
+import { alongTrail, autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
 import { fly } from './helpers';
 
@@ -13,13 +13,14 @@ const trailsOf = (course: Course, length: number) => Array.from({ length: Math.c
 /** Delivers like the autopilot, but takes every blue trail on the way. */
 const bold = (flight: Flight): Controls => {
   const usual = autopilot(flight);
-  const near = [0, 1].flatMap((i) => flight.course.chunk(Math.floor(flight.s / CHUNK) + i).dares).find(({ stars }) => stars[4]!.s > flight.s - 1 && stars[0]!.s < flight.s + 22);
-  const next = near?.stars.find(({ s }) => s > flight.s + flight.speed * 0.1);
-  return next ? { ...usual, goal: { x: next.x - flight.gust / 5.5, y: next.y } } : usual;
+  const goal = alongTrail(flight);
+  return goal ? { ...usual, goal } : usual;
 };
 
-it('a few trails of blue stars hang on every night after the first', () => {
-  expect(trailsOf(new Course(NIGHTS[0], NIGHTS[0].seed), NIGHTS[0].length)).toEqual([]);
+it('a few trails of blue stars hang on every night, on the first one only near the end', () => {
+  const first = trailsOf(new Course(NIGHTS[0], NIGHTS[0].seed), NIGHTS[0].length);
+  expect(first.length).toBeGreaterThanOrEqual(1);
+  expect(first.every(({ stars }) => stars[0]!.s > NIGHTS[0].length * 0.6)).toBe(true);
   for (const night of NIGHTS.slice(1)) {
     const { length } = trailsOf(new Course(night, night.seed), night.length);
     expect(length, night.id).toBeGreaterThanOrEqual(1);

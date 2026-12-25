@@ -33,6 +33,8 @@ const HINTS: Record<Device, { steer: string; throw: string }> = {
 const HINT_TIME = 4;
 /** Flights on which the blue stars are explained, unless somebody catches a whole trail before. */
 const DARE_HINTS = 3;
+/** Flights on which the train is explained to somebody who never flies there. */
+const EXPRESS_HINTS = 3;
 /** Somebody of the story flies along: said on the first flights. */
 const OPPONENT_HINTS = 3;
 /** So many points behind, and with less than half of theirs, there is no race any more. */
@@ -58,6 +60,9 @@ export class Hud {
   private knowsHow = false;
   /** Seconds to midnight that were shown last. */
   private countdown = 11;
+  private multiplier = 1;
+  /** What the multiplier was, when it has just gone down. */
+  private lowered: number | null = null;
   /** The mark at which the points were compared last. */
   private compared = -1;
   private readonly post: HTMLElement;
@@ -69,7 +74,7 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, daresTold: 0, opponents: 0 };
+  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, daresTold: 0, expressTold: 0, opponents: 0 };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
@@ -144,6 +149,8 @@ export class Hud {
     this.wishes = wishes;
     this.compared = -1;
     this.countdown = 11;
+    this.multiplier = 1;
+    this.lowered = null;
     this.set('lead', '');
     this.expressHint = 0;
     this.dareHint = 0;
@@ -313,6 +320,13 @@ export class Hud {
     this.set('lead', `<span class="is-${tone}">${words} ${escape(rival.name)}</span>`);
   }
 
+  /** Beside the multiplier: what it was, and why it is less now. */
+  private fall(text: string): void {
+    const { left, bottom } = this.element.querySelector('.combo')!.getBoundingClientRect();
+    this.float({ x: left, y: bottom + 18 }, text, 'fall');
+    this.say(text);
+  }
+
   react(event: FlightEvent, project: (x: number, y: number, s: number) => { x: number; y: number } | null): void {
     if (event.type === 'delivered') {
       const at = project(event.target.x, event.target.y + 7, event.target.s);
@@ -369,10 +383,18 @@ export class Hud {
     } else if (event.type === 'close') {
       this.tellInTheMiddle(`Close! +${event.points}`, 1, 'good');
     } else if (event.type === 'wasted') {
+      this.lowered = null;
       const at = project(event.x, 1.5, event.s + 6);
       // Beside the sleigh: the next throw is aimed right in front of it.
       if (at) at.x += (event.fault === 'left' || (event.fault !== 'right' && at.x < window.innerWidth / 2) ? -1 : 1) * 115;
       this.float(at, event.fault ? FAULTS[event.fault] : 'Missed', 'bad');
+    } else if (event.type === 'multiplier') {
+      // The event behind it tells why.
+      this.lowered = event.up ? null : this.multiplier;
+      this.multiplier = event.value;
+    } else if (event.type === 'passed') {
+      if (this.lowered) this.fall(`Missed one: x${this.multiplier}`);
+      this.lowered = null;
     } else if (event.type === 'pickup') {
       const text = { magnet: 'Star magnet!', comet: 'Comet!', cocoa: event.healed ? 'Hot cocoa: +1 heart' : 'Hot cocoa: +150' }[event.pickup.kind];
       this.tellInTheMiddle(text, 2);
@@ -381,6 +403,8 @@ export class Hud {
       void this.element.offsetWidth; // Starts the flash again.
       this.element.classList.add('is-hurt');
       this.say(`Hit. ${event.hearts} ${event.hearts === 1 ? 'heart' : 'hearts'} left.`);
+      if (this.lowered) this.fall(`x${this.lowered} lost`);
+      this.lowered = null;
     }
   }
 
@@ -427,7 +451,8 @@ export class Hud {
       }
     }
     const { express } = flight;
-    if (express && !this.known.express && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
+    if (express && !this.known.express && (this.expressHint || this.known.expressTold < EXPRESS_HINTS) && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
+      if (!this.expressHint) this.known.expressTold++;
       this.expressHint += dt;
       return flight.rules.autoThrow ? 'The express! Fly right, over its open cars' : 'The express! Fly right and fill its open cars';
     }
@@ -462,7 +487,7 @@ export class Hud {
     return this.element.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
   }
 
-  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'wish' | 'bad' | 'count' | 'tick' | 'midnight'): HTMLElement | null {
+  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'wish' | 'bad' | 'count' | 'tick' | 'midnight' | 'fall'): HTMLElement | null {
     if (!at) return null;
     const item = document.createElement('span');
     item.className = `float float-${tone}`;

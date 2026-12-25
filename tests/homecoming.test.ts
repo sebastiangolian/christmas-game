@@ -35,16 +35,17 @@ it('tells about everything that a first flight brings', () => {
 
 it('tells whom a flight has beaten, who comes next and how little was missing', () => {
   const [pim, claus, wind] = opponentsOf('hollow').map(({ points }) => points) as [number, number, number];
+  const number = (points: number) => points.toLocaleString('en-US');
   const saved = start({});
-  expect(land(saved, { rating: 1, score: 9000 }).news.at(-1)).toBe('Elf Pim flies beside you next time: 15,370 points.');
-  expect(land(saved, { rating: 1, score: pim - 200 }).behind).toBe('Elf Pim: 15,370. You were 200 behind.');
-  expect(land(saved, { rating: 1, score: pim - 5000 })).toMatchObject({ news: [], behind: 'Elf Pim: 15,370. You were 5,000 behind.' });
-  expect(land(saved, { rating: 1, score: claus + 5 }).news).toEqual(['You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: 23,970 points.']);
+  expect(land(saved, { rating: 1, score: 9000 }).news.at(-1)).toBe(`Elf Pim flies beside you next time: ${number(pim)} points.`);
+  expect(land(saved, { rating: 1, score: pim - 200 }).behind).toBe(`Elf Pim: ${number(pim)}. You were 200 behind.`);
+  expect(land(saved, { rating: 1, score: pim - 5000 })).toMatchObject({ news: [], behind: `Elf Pim: ${number(pim)}. You were 5,000 behind.` });
+  expect(land(saved, { rating: 1, score: claus + 5 }).news).toEqual([`You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: ${number(wind)} points.`]);
   // On a gentle flight and on the course for experts nobody of them is there.
   for (const level of ['gentle', 'daring'] as const) expect(land(start({ hollow: { rating: 1, score: 9 } }), { level, rating: 1, score: wind + 5 }).news.join(' ')).not.toMatch(/beaten|beside/);
   expect(land(saved, { rating: 1, score: wind + 5 }).news).toEqual(['You have beaten the North Wind! Nobody is better than you here.']);
   // The very first flight may beat somebody too, and that comes before smaller news.
-  expect(land(start({}), { rating: 3, score: claus + 5 }).news[1]).toBe('You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: 23,970 points.');
+  expect(land(start({}), { rating: 3, score: claus + 5 }).news[1]).toBe(`You have beaten Elf Pim and Mrs. Claus! The North Wind flies beside you next time: ${number(wind)} points.`);
   // Without a star there was no race.
   expect(land(start({}), { rating: 0, score: pim + 5 }).news.join(' ')).not.toMatch(/beaten/);
   // Santa's sure hand on a gentle flight beats nobody.
