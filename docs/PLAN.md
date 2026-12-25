@@ -66,7 +66,7 @@ lead to the old houses.
 From night 2 on, trails of five blue stars pass a cloud, a balloon, a tree, a tower, a lollipop, a toy, a geyser or a
 thundercloud at arm's length, away from the good line and from chimneys that wait. A whole trail raises the multiplier by
 one step and pays 250 points times the multiplier. However the danger sways, nobody is hit who flies through the middle of
-the stars. A pilot who takes all of them gets 1 to 25 percent more points and misses a few presents. There are none on
+the stars. A pilot who takes all of them gets up to a quarter more points and misses a few presents. There are none on
 gentle flights and with the last heart.
 
 In the middle of nights 5, 7 and 9 and of Endless Night a magpie drops stolen presents beside the good line: a

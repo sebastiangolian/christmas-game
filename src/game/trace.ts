@@ -7,6 +7,8 @@ import type { Team } from './teams';
 export const MARK = 20;
 /** Longer than any night that ends, even when the giant takes his time. */
 const MOST = 400;
+/** So far the other sleigh can show the way. */
+export const REMEMBERED = MOST * MARK;
 /** All points of the game are multiples of this. */
 const UNIT = 5;
 

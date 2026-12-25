@@ -421,7 +421,7 @@ export class Course {
       const isFree = stars.every((star) => chunk.hazards.every((other) => swayRoom(other, star.x, star.y, star.s) >= DARE.room - 0.01));
       // On the way there and back nothing else stands on this side.
       const isAlone = chunk.hazards.every((other) => other === hazard || Math.abs(other.s - hazard.s) > reach + 14 || Math.abs(other.x - x) > 5.5);
-      if (!isFree || !isAlone || [...chunk.pickups, ...chunk.wreaths].some((thing) => Math.abs(thing.s - hazard.s) < reach - 1)) continue;
+      if (!isFree || !isAlone || [...chunk.pickups, ...chunk.wreaths].some((thing) => Math.abs(thing.s - hazard.s) < reach + 4)) continue;
       chunk.dares.push({ id: chunk.index, stars });
       return;
     }

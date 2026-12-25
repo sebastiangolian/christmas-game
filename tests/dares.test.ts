@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { CHUNK, Course, DARE, DARING } from '../src/game/course';
 import { Flight, RULES, type Controls } from '../src/game/flight';
 import { daringNight, endlessNight, NIGHTS } from '../src/game/nights';
+import { distanceTo, hazardShapes } from '../src/game/hazards';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
 import { fly } from './helpers';
@@ -38,8 +39,7 @@ it.each(NIGHTS.slice(1))('every trail of $name can be caught without a hit, and 
   expect(brave.dares, `${brave.dares} of ${all}`).toBeGreaterThanOrEqual(all - 1);
   // Taking every single one costs a few presents, never the night.
   expect(rate(brave).rating).toBeGreaterThanOrEqual(2);
-  // On New Year's Eve the chimneys stand so close that it is about even.
-  expect(brave.score).toBeGreaterThan(plain.score * (night.land === 'newyear' ? 0.97 : 1));
+  expect(brave.score).toBeGreaterThan(plain.score);
   expect(brave.score).toBeLessThan(plain.score * 1.35);
 });
 
@@ -52,6 +52,45 @@ it('no danger sways into a trail, on any course', () => {
     })).reduce((sum, hits) => sum + hits, 0),
   ) as [number, number];
   expect(brave).toBeLessThanOrEqual(plain + 1);
+});
+
+it('a danger passed at arm\'s length pays like a present and lifts the multiplier like one', () => {
+  const night = NIGHTS[1]!;
+  const flight = new Flight(night, night.seed);
+  const cloud = { id: 1, kind: 'pine' as const, x: 0, y: 19, s: 60, phase: 0 };
+  Object.assign(flight, { x: 4.2, y: 10 });
+  // Nothing else is there.
+  for (let i = 0; i < 4; i++) Object.assign(flight.course.chunk(i), { hazards: i ? [] : [cloud, { ...cloud, id: 2, s: 74 }], stars: [], dares: [], pickups: [], wreaths: [] });
+  const events = fly(flight, () => ({ x: 0, y: 0, goal: { x: 3.6, y: 10 }, throwing: false }), 4.6);
+  expect(flight.hits).toBe(0);
+  expect(flight.closeCalls).toBe(2);
+  expect(flight.score).toBe(200);
+  expect(events.some(({ type }) => type === 'multiplier')).toBe(false);
+  // The third one of anything makes a step.
+  const more = new Flight(night, night.seed);
+  Object.assign(more, { x: 3.6, y: 10 });
+  for (let i = 0; i < 4; i++) Object.assign(more.course.chunk(i), { hazards: i ? [] : [30, 46, 62].map((s, id) => ({ ...cloud, id, s })), stars: [], dares: [], pickups: [], wreaths: [] });
+  fly(more, () => ({ x: 0, y: 0, goal: { x: 3.6, y: 10 }, throwing: false }), 3.6);
+  expect(more.closeCalls).toBe(3);
+  expect(more.multiplier).toBe(2);
+  expect(more.score).toBe(400);
+});
+
+it('no trail hangs in another danger, a wreath or a present of the way', () => {
+  for (const night of NIGHTS.slice(1)) for (const seed of [night.seed, 11, 12, 13]) {
+    const course = new Course(night, seed);
+    for (let i = 0; i * CHUNK < night.length; i++) {
+      const { dares, hazards, pickups, wreaths } = course.chunk(i);
+      for (const { stars } of dares) {
+        const [middle] = [stars[2]!];
+        for (const star of stars) for (const hazard of hazards) for (let time = 0; time < 40; time += 0.9)
+          for (const shape of hazardShapes(hazard, time)) expect(distanceTo(shape, star.x, star.y, star.s)).toBeGreaterThan(1.2);
+        // One danger is what the trail is about. The next one on this side is far enough.
+        expect(hazards.filter(({ x, s }) => Math.abs(s - middle.s) < 25 && Math.abs(x - middle.x) < 5).length).toBeLessThanOrEqual(1);
+        expect([...pickups, ...wreaths].every(({ s }) => Math.abs(s - middle.s) > 16)).toBe(true);
+      }
+    }
+  }
 });
 
 it('nobody is led into danger on a gentle flight or with the last heart', () => {

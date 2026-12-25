@@ -318,7 +318,7 @@ export class Game {
   pause(): void {
     if (this.state !== 'flying') return;
     // A record stays one, even when the player leaves now.
-    if (this.night === ENDLESS && this.flight.s > this.saved.distance) {
+    if (this.counts && this.night === ENDLESS && this.flight.s > this.saved.distance) {
       this.saved.distance = Math.floor(this.flight.s);
       save(this.saved);
     }

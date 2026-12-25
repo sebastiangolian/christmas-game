@@ -4,6 +4,7 @@ import type { Luggage } from '../../journey';
 import { totalCrowns, totalStars, totalWishes } from '../../progress';
 import type { Night } from '../../game/nights';
 import type { Saved } from '../../store';
+import { REMEMBERED } from '../../game/trace';
 import { icons } from '../icons';
 import { escape } from '../text';
 import { number, switches } from './parts';
@@ -42,7 +43,7 @@ export const challenge = (night: Night, { name, score, metres, level }: { name: 
       <h2 id="panel-title">${who ? `${who} challenges you!` : 'A friend challenges you!'}</h2>
       <img src="./lands/${metres ? 'endless' : night.land}.jpg" alt="" width="480" height="270" />
       <p class="challenge-score"><b>${number.format(metres ?? score)}</b> ${metres ? 'metres' : 'points'}</p>
-      <p>The course is ${course} The other sleigh flies beside you, made of light. ${metres ? 'Fly further!' : 'Drop more presents down the chimneys and beat it!'}</p>
+      <p>The course is ${course} The other sleigh flies beside you, made of light${metres && metres > REMEMBERED ? `, for the first ${REMEMBERED / 1000} kilometres` : ''}. ${metres ? 'Fly further!' : 'Drop more presents down the chimneys and beat it!'}</p>
       ${level === 'gentle' ? '<p>A gentle flight: five hearts, and Santa throws the presents by himself.</p>' : level === 'daring' ? '<p>A daring flight: two hearts, and faster than any other.</p>' : ''}
       <div class="buttons">
         <button type="button" class="main-button" data-action="accept" data-focus>${icons.play} Take off</button>
