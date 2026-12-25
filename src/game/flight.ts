@@ -1,6 +1,6 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
-import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target, type Wreath } from './course';
+import { CHUNK, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type Pickup, type PickupKind, type Star, type Target, type Wreath } from './course';
 import { Express, EXPRESS_X, WAGONS } from './express';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
@@ -49,6 +49,8 @@ export interface Rules {
   autoThrow: boolean;
   /** A hit right in the middle earns nothing extra: against others, Santa's sure hand would beat every person. */
   noBonus?: boolean;
+  /** No stars that lead close to something dangerous: a child would fly after them. */
+  noDares?: boolean;
 }
 
 export const LEVELS = ['gentle', 'classic', 'daring'] as const;
@@ -56,7 +58,7 @@ export type Level = (typeof LEVELS)[number];
 
 export const RULES: Record<Level, Rules> = {
   daring: { hearts: 2, reach: { x: 2.1, s: 4 }, autoThrow: false },
-  gentle: { hearts: 5, reach: { x: 3.4, s: 6 }, autoThrow: true },
+  gentle: { hearts: 5, reach: { x: 3.4, s: 6 }, autoThrow: true, noDares: true },
   classic: { hearts: 3, reach: { x: 2.6, s: 4.8 }, autoThrow: false },
 };
 
@@ -130,6 +132,8 @@ export type FlightEvent =
   | { type: 'hit'; hearts: number; x: number; y: number; s: number }
   | { type: 'smashed'; hazard: Hazard }
   | { type: 'wreath'; wreath: Wreath; streak: number; points: number }
+  | { type: 'dared'; star: Star; count: number }
+  | { type: 'dare'; points: number; multiplier: number }
   | { type: 'magpie' }
   | { type: 'caught'; loot: Loot; count: number; points: number }
   /** She is gone. Points only when every present is back. */
@@ -200,6 +204,10 @@ export class Flight {
   readonly deliveredIds = new Set<number>();
   readonly takenStars = new Set<number>();
   readonly takenPickups = new Set<number>();
+  /** Stars taken from every daring trail, by its id. */
+  readonly dared = new Map<number, Set<number>>();
+  /** Daring trails that were caught as a whole. */
+  dares = 0;
   readonly smashedHazards = new Set<number>();
   /** Wreaths behind the sleigh: true when it flew through. */
   readonly pastWreaths = new Map<number, boolean>();
@@ -578,9 +586,37 @@ export class Flight {
     yield this.course.chunk(index + 1);
   }
 
+  /** With the last heart nobody is led into danger. */
+  get showsDares(): boolean {
+    return !this.rules.noDares && this.hearts > 1;
+  }
+
+  private collectDares({ dares }: ReturnType<Course['chunk']>): void {
+    for (const { id, stars } of dares) {
+      const taken = this.dared.get(id) ?? new Set<number>();
+      for (const star of stars) {
+        if (taken.has(star.id) || Math.hypot(star.x - this.x, star.y - this.y, star.s - this.s) > 2.2) continue;
+        this.dared.set(id, taken.add(star.id));
+        this.score += 20;
+        this.events.push({ type: 'dared', star, count: taken.size });
+        if (taken.size < stars.length) continue;
+        this.dares++;
+        // A whole step at once.
+        while (this.swing < (MAX_MULTIPLIER - 1) * COMBO_STEP) {
+          this.swingUp();
+          if (this.swing % COMBO_STEP === 0) break;
+        }
+        const points = DARE.points * this.multiplier;
+        this.score += points;
+        this.events.push({ type: 'dare', points, multiplier: this.multiplier });
+      }
+    }
+  }
+
   private collect(dt: number): void {
     const pull = this.magnet > 0 || this.comet > 0;
     for (const chunk of this.nearby()) {
+      if (this.showsDares) this.collectDares(chunk);
       for (const star of chunk.stars) {
         if (this.takenStars.has(star.id) || Math.abs(star.s - this.s) > 20) continue;
         const distance = Math.hypot(star.x - this.x, star.y - this.y, star.s - this.s);

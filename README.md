@@ -32,6 +32,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - At the right edge of the valley the ring jumps to the open cars of the Christmas express. A full train is worth a lot, but the chimneys do not wait: more points, or more stars?
 - Cocoa gives back a heart, the magnet pulls stars in, a comet makes you fast and safe and throws by itself.
 - Fly through the wreaths. Catching every one on six nights opens a sleigh that stars cannot buy.
+- Blue stars lead close past a cloud, a tower or a balloon. Catch all five: points, and every present counts one time more. The yellow stars stay the safe way.
 - A magpie comes by with stolen presents and loses them on her way. Fly through them; none of them costs a star.
 - Three children write to Santa from every land. Their wishes can come true on different flights, and bring new animals to pull the sleigh.
 - 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.

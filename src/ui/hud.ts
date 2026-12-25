@@ -1,3 +1,4 @@
+import { CHUNK } from '../game/course';
 import { WAGONS } from '../game/express';
 import { nextRank, type Rank } from '../game/ranks';
 import type { Known } from '../store';
@@ -50,11 +51,12 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false };
+  known: Known = { express: false, magpie: false, dares: false };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
   private expressHint = 0;
+  private dareHint = 0;
   /** Two players on one sleigh. */
   pair = false;
   /** The player has moved the sleigh to the side on this flight. */
@@ -117,6 +119,7 @@ export class Hud {
     this.countdown = 11;
     this.set('lead', '');
     this.expressHint = 0;
+    this.dareHint = 0;
     this.steered = false;
     this.score = 0;
     this.floats.splice(0).forEach((item) => item.remove());
@@ -263,6 +266,10 @@ export class Hud {
       this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.34 }, `Full steam! +${number.format(event.points)}`, 'perfect');
     } else if (event.type === 'wreath') {
       this.float({ x: window.innerWidth / 2, y: Math.max(window.innerHeight * 0.3, this.firstLine() + this.line * (1 + this.element.querySelectorAll('.float-wish').length)) }, `${event.streak > 1 ? `${event.streak} wreaths! ` : ''}+${event.points}`, 'good');
+    } else if (event.type === 'dare') {
+      this.known.dares = true;
+      this.float({ x: window.innerWidth / 2, y: window.innerHeight * 0.4 }, `Daring! +${number.format(event.points)}`, 'perfect');
+      this.say(`Daring! Every present counts ${event.multiplier} times.`);
     } else if (event.type === 'magpie') {
       this.say('A magpie has stolen presents. Fly through them to get them back.');
     } else if (event.type === 'caught') {
@@ -309,6 +316,13 @@ export class Hud {
     }
     const { theft } = flight;
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
+    if (!this.known.dares && this.knowsHow && flight.showsDares && this.dareHint < HINT_TIME) {
+      const near = [0, 1].flatMap((i) => flight.course.chunk(Math.floor(flight.s / CHUNK) + i).dares).some(({ stars }) => stars[0]!.s > flight.s && stars[0]!.s < flight.s + 75);
+      if (near) {
+        this.dareHint += dt;
+        return 'Blue stars pass close to danger. Dare to catch all five!';
+      }
+    }
     const { express } = flight;
     if (express && !this.known.express && flight.delivered > 1 && this.expressHint < HINT_TIME && express.inView(flight.s) && Math.abs(express.s - 25 - flight.s) < 45) {
       this.expressHint += dt;
