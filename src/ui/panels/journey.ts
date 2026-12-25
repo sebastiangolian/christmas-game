@@ -79,11 +79,11 @@ export const map = (saved: Saved, today: string, here: string, focus: string): s
     </section>`;
 };
 
-/** A window for every day of a month. Behind an open one there is the land of its flight. */
-export const calendar = ({ windows }: Saved, today: string, month: string): string => {
+/** A window for every day of a month. `chosen`: the day that the player comes from, or today. Behind an open one there is the land of its flight. */
+export const calendar = ({ windows }: Saved, today: string, month: string, chosen: string): string => {
   const { before, after } = around(month, today);
   const days = daysOf(month);
-  const focus = month === monthOf(today) ? today : '';
+  const focus = month === monthOf(chosen) ? chosen : '';
   const items = days.map((day, i) => {
     const date = `<b>${i + 1}</b>`;
     const place = i ? '' : ` style="grid-column-start:${startOf(month) + 1}"`;

@@ -34,6 +34,8 @@ export interface ResultDetails {
   canGoOn: boolean;
   /** No star on a usual flight: a gentle one may be the better choice. */
   offerGentle: boolean;
+  /** The flight of a missed day: there the player comes from and goes back to. */
+  late: boolean;
 }
 
 /** One line for each piece of news. A great flight brings so many that they share lines, so the buttons stay on the screen. */
@@ -105,7 +107,9 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
   // After a lost flight most people want to try the same night again.
   const goOn = details.canGoOn && !details.lost;
   const nextNight = details.canGoOn ? `<button type="button" ${goOn ? 'class="main-button" data-focus' : ''} data-action="next">${goOn ? icons.play : ''} Next night</button>` : '';
-  const again = `<button type="button" ${goOn ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
+  // Whoever has opened a window looks for the next one.
+  const more = details.late && result.rating > 0;
+  const again = `<button type="button" ${goOn || more ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
   return `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
       <p class="eyebrow">${night.name}${details.daring ? ', daring flight' : ''}</p>
@@ -124,9 +128,11 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       </dl>
       ${letters(night.id, details.wishes)}
       <div class="buttons">
+        ${more ? `<button type="button" class="main-button" data-focus data-action="calendar">${icons.calendar} Calendar</button>` : ''}
         ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
         ${details.offerGentle ? `<button type="button" data-action="gentle">${icons.gentle} Gentle flight</button>` : ''}
-        <button type="button" data-action="map">Journey</button>
+        ${details.late && !more ? '<button type="button" data-action="calendar">Calendar</button>' : ''}
+        ${details.late ? '' : '<button type="button" data-action="map">Journey</button>'}
         ${details.postcard && !details.offerGentle ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${race ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}
       </div>
     </section>`;
