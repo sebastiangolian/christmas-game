@@ -369,7 +369,8 @@ export class Stage {
   react(event: FlightEvent): void {
     const flight = this.flight!;
     if (event.type === 'delivered') {
-      const { x, y, s, gold } = event.target;
+      const { x } = event;
+      const { y, s, gold } = event.target;
       this.burst(x, y + 0.5, s, partyColors(event.target.id * 7 + 3), event.perfect || gold ? 90 : 45, event.perfect ? 11 : 8);
       this.sleigh.celebrate();
       const colors = partyColors(event.target.id * 7 + 3);

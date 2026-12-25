@@ -5,7 +5,7 @@ import { Sound } from './audio/sound';
 import { endlessCourse, isDay, metresOf, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dayName, monthOf, openCount } from './game/calendar';
 import { dailyFlight, dayOf, isNewYear } from './game/daily';
-import { HALF_WIDTH, type Target } from './game/course';
+import { HALF_WIDTH, xOf, type Target } from './game/course';
 import { Flight, STEP, type Controls } from './game/flight';
 import { DAWN_RULES, RULES, type Level } from './game/rules';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
@@ -313,7 +313,7 @@ export class Game {
     let nearest = Math.max(70, Math.min(window.innerWidth, window.innerHeight) * 0.14);
     let meant: Target | null = null;
     for (const { target } of flight.course.targetsUpTo(s + 190)) {
-      const at = target!.s > s + 12 && !flight.isServed(target!) && stage.project(target!.x, target!.y + 3, target!.s);
+      const at = target!.s > s + 12 && !flight.isServed(target!) && stage.project(xOf(target!, s), target!.y + 3, target!.s);
       const away = at ? Math.hypot(at.x - px, at.y - py) : Infinity;
       if (away < nearest) [nearest, meant] = [away, target!];
     }

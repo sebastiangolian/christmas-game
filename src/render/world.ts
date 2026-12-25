@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { CHUNK, chimneyOf, type Course } from '../game/course';
+import { CHUNK, chimneyOf, xOf, type Course, type Target } from '../game/course';
 import { HOUSES, type HouseKind } from '../game/houses';
 import type { Model } from './builder';
 import { landAt, type Land, type Night } from '../game/nights';
 import { LANDS, type PropKind } from './lands';
 import { groundMaterial, poolMaterial, solidMaterial } from './materials';
-import { buildIsland } from './models/clouds';
+import { buildIsland, buildSails } from './models/clouds';
 import { buildHouse, houseLooks } from './models/houses';
 import { buildProp } from './models/props';
 import { glowPoints, smokePoints, type Glow } from './points';
@@ -26,6 +26,13 @@ interface Part {
   group: THREE.Group;
   near: THREE.Mesh[];
   far: THREE.Mesh[];
+  afloat: Afloat[];
+}
+
+/** A house whose island drifts. */
+interface Afloat {
+  target: Target;
+  group: THREE.Group;
 }
 
 interface Batch {
@@ -34,6 +41,16 @@ interface Batch {
   far: Model;
   matrices: THREE.Matrix4[];
 }
+
+/** Things that keep their places to each other. */
+interface Layer {
+  group: THREE.Group;
+  batches: Map<string, Batch>;
+  glows: Glow[];
+  light: { x: number; y: number; z: number; size: number; color: THREE.Color }[];
+}
+
+const layer = (group: THREE.Group): Layer => ({ group, batches: new Map(), glows: [], light: [] });
 
 const models = new Map<string, Model>();
 const modelFor = (key: string, build: () => Model): Model => {
@@ -115,6 +132,7 @@ export class World {
       const near = key - index < far;
       for (const mesh of chunk.near) mesh.visible = near;
       for (const mesh of chunk.far) mesh.visible = !near;
+      for (const { target, group } of chunk.afloat) group.position.x = xOf(target, s) - target.x;
     }
   }
 
@@ -151,9 +169,8 @@ export class World {
     const chunk = course.chunk(index);
     const { detail } = this.quality;
     const { props, houses } = detail ? decorate(night, course.seed, chunk) : { props: [], houses: [] };
-    const batches = new Map<string, Batch>();
-    const glows: Glow[] = [];
-    const light: { x: number; y: number; z: number; size: number; color: THREE.Color }[] = [];
+    const still = layer(group);
+    let { batches, glows, light } = still;
     const put = (key: string, build: (simple: boolean) => Model, x: number, s: number, turn: number, scale: number, y: number): void => {
       let batch = batches.get(key);
       if (!batch) batches.set(key, (batch = { model: modelFor(key, () => build(false)), far: modelFor(`${key} far`, () => build(true)), matrices: [] }));
@@ -172,10 +189,22 @@ export class World {
       const wide = HOUSES[kind].width > 6.8 ? 1.14 : 1;
       put(`island ${variant}`, (simple) => buildIsland(5.1, variant, simple), x, s, variant * 2.1, scale * wide, y);
     };
+    const afloat: Afloat[] = [];
+    const layers = [still];
     for (const house of chunk.houses) {
+      const drifts = house.target?.drift;
+      if (drifts) {
+        const own = layer(new THREE.Group());
+        ({ batches, glows, light } = own);
+        layers.push(own);
+        group.add(own.group);
+        afloat.push({ target: house.target!, group: own.group });
+        put('sails', (simple) => buildSails(simple), house.x, house.s, 0, 1, 0);
+      }
       island(house.kind, house.x, house.s, 1, 0);
       const look = house.look % houseLooks(house.kind);
       put(`house ${house.kind} ${look}`, (simple) => buildHouse(house.kind, look, simple), house.x, house.s, house.facing > 0 ? 0 : Math.PI, 1, 0);
+      if (drifts) ({ batches, glows, light } = still);
     }
     // Snowmen of a snowball fight need something to stand on up here.
     if (land === 'clouds') for (const { kind, x, s, id } of chunk.hazards) if (kind === 'snowman') put(`island ${id % 3}`, (simple) => buildIsland(5.1, id % 3, simple), x, s, id, 0.55, 0);
@@ -201,6 +230,12 @@ export class World {
     });
     const near: THREE.Mesh[] = [];
     const far: THREE.Mesh[] = [];
+    for (const { group, batches, glows, light } of layers) this.furnish(group, batches, glows, light, near, far);
+    return { group, near, far, afloat };
+  }
+
+  /** Turns what was collected into meshes. */
+  private furnish(group: THREE.Group, batches: Layer['batches'], glows: Layer['glows'], light: Layer['light'], near: THREE.Mesh[], far: THREE.Mesh[]): void {
     for (const batch of batches.values()) {
       for (const [model, list] of [[batch.model, near], [batch.far, far]] as const) {
         const mesh = new THREE.InstancedMesh(model.geometry, this.solid, batch.matrices.length);
@@ -231,7 +266,6 @@ export class World {
       points.renderOrder = 2;
       group.add(points);
     }
-    return { group, near, far };
   }
 
   /** One material per land, and one for every change from a land to the next. */

@@ -44,6 +44,8 @@ export interface Night {
   harsh?: boolean;
   /** Curtains of lanterns across the whole street, or banks of cloud in the sky. The way on is above or below them. */
   curtains?: number;
+  /** Share of the marked houses whose island drifts from side to side. */
+  drifting?: number;
   /** So many times something dangerous stands right between two chimneys, in the middle of the way. */
   blockers?: number;
   /** The last chimneys are the last seconds of the year: a way from side to side, and nothing dangerous on it. */
@@ -229,6 +231,7 @@ export const NIGHTS: readonly Night[] = [
     wind: 2,
     curtains: 4,
     blockers: 2,
+    drifting: 0.35,
     edition: 3,
     earlier: [{ curtains: undefined }, {}],
     daringly: { seed: 59, edition: 2 },
@@ -304,7 +307,7 @@ export const ENDLESS: Night = {
 export const courseId = ({ id, edition }: Night): string => (edition ? `${id}-${edition}` : id);
 
 /** Nights as they were before their houses moved. */
-export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, blockers: undefined, ...before, edition: i ? i + 1 : undefined })));
+export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, blockers: undefined, drifting: undefined, ...before, edition: i ? i + 1 : undefined })));
 
 /** Where the best flight over the second course of a night is kept. A course that has changed gets a new edition: a ghost of the old one would fly through its houses. */
 export const daringCourse = ({ id, daringly }: Night): string => `${id}!${daringly?.edition ?? ''}`;

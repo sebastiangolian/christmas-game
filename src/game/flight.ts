@@ -1,6 +1,6 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
-import { CHUNK, COUNTDOWN, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, type Hazard, type PickupKind, type Target } from './course';
+import { CHUNK, COUNTDOWN, Course, DARE, HALF_WIDTH, MAX_Y, MIN_Y, xOf, type Hazard, type PickupKind, type Target } from './course';
 import { Dawn, DAWN } from './dawn';
 import type { Aim, Fault, FlightEvent, Present, Snowball } from './events';
 import { Express, EXPRESS_X, WAGONS } from './express';
@@ -147,7 +147,8 @@ export class Flight {
     readonly seed: number,
     readonly rules: Rules = RULES.classic,
   ) {
-    this.course = new Course(night, seed);
+    // For small children every house stays where it is.
+    this.course = new Course(rules.calm && night.drifting ? { ...night, drifting: undefined } : night, seed);
     this.speed = night.speed[0];
     this.hearts = rules.hearts;
     this.dawn = rules.dawn ? new Dawn(night) : null;
@@ -296,7 +297,7 @@ export class Flight {
     const y = target && target.s - this.s < 130 ? target.y : 7;
     const fall = Math.sqrt((2 * Math.max(0.5, this.y - 0.6 - y)) / GRAVITY);
     const s = this.s + (this.speed + THROW_SPEED) * fall;
-    const dx = target ? Math.abs(target.x - this.x) : Infinity;
+    const dx = target ? Math.abs(xOf(target, this.s) - this.x) : Infinity;
     const ds = target ? Math.abs(target.s - s) : Infinity;
     // A comet is a gift: it throws by itself and is generous about the line.
     const reach = this.comet > 0 ? { x: this.rules.reach.x * 2, s: this.rules.reach.s * 2 } : this.rules.reach;
@@ -355,7 +356,7 @@ export class Flight {
       from: { x: this.x, y: this.y - 0.6, s: this.s },
       // A good throw is guided the last bit into the chimney. A bad one falls to the ground.
       to: aim.target
-        ? { x: aim.target.x, y: aim.target.y, s: aim.target.s }
+        ? { x: xOf(aim.target, this.s), y: aim.target.y, s: aim.target.s }
         // Next to a high chimney the sleigh may be lower than the ring; a present still falls down.
         : { x: aim.x, y: forGiant || aim.wagon !== null ? aim.y : Math.min(aim.y, this.y - 1.1), s: aim.s },
       target: aim.target,
@@ -412,7 +413,7 @@ export class Flight {
     // The one meant may be right under the sleigh: whoever throws there is far too late.
     for (const { target: chimney } of this.course.targetsUpTo(this.s + 250).slice(Math.max(0, this.nextTarget - 1))) {
       if (this.promised.has(chimney!.id)) continue;
-      const across = (x - chimney!.x) / reach.x;
+      const across = (x - xOf(chimney!, this.s)) / reach.x;
       const along = (s - chimney!.s) / reach.s;
       // A throw that comes late is late by up to the whole way that a present flies.
       const off = along > 0 ? along * 0.5 : along;
@@ -452,6 +453,8 @@ export class Flight {
         }
         continue;
       }
+      // The chimney may be drifting meanwhile.
+      if (present.target?.drift) to.x = xOf(present.target, this.s);
       present.x = from.x + (to.x - from.x) * t;
       present.s = from.s + (to.s - from.s) * t;
       present.y = from.y + (to.y - from.y) * t * t;
@@ -498,7 +501,7 @@ export class Flight {
     const points = (100 + (perfect && !this.rules.noBonus ? 50 : 0)) * (target.gold ? 3 : 1) * this.multiplier;
     this.score += points;
     if (this.dawn) this.shift(this.dawn.worthOf(this.s, perfect, target.gold));
-    this.events.push({ type: 'delivered', target, points, perfect, combo: this.row.count });
+    this.events.push({ type: 'delivered', target, x: xOf(target, this.s), points, perfect, combo: this.row.count });
     this.strike(target, true);
   }
 

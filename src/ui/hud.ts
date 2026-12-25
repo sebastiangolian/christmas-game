@@ -44,6 +44,7 @@ const OPPONENT_HINTS = 3;
 const HOPELESS = 5000;
 /** Curtains of lanterns until everybody knows what the arrows mean. */
 const CURTAIN_HINTS = 4;
+const DRIFT_HINTS = 3;
 /** Seconds for the letters at the beginning. */
 const READING = 5;
 
@@ -81,7 +82,7 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, daresTold: 0, expressTold: 0, opponents: 0 };
+  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, daresTold: 0, expressTold: 0, opponents: 0 };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
@@ -91,6 +92,8 @@ export class Hud {
   private opponent: Opponent | null = null;
   /** How far the curtains of lanterns have been counted on this flight. */
   private lastCurtain = 0;
+  /** The island that the hint is about. */
+  private lastDrift = -1;
   /** Stars of a blue trail caught so far, and how long that is still worth a word. */
   private trail = { count: 0, left: 0 };
   /** The news in the middle: only one at a time, and the more important one stays. */
@@ -165,6 +168,7 @@ export class Hud {
     this.dareHint = 0;
     this.opponent = null;
     this.lastCurtain = 0;
+    this.lastDrift = -1;
     this.trail = { count: 0, left: 0 };
     this.news = null;
     this.steered = false;
@@ -360,7 +364,7 @@ export class Hud {
 
   react(event: FlightEvent, project: (x: number, y: number, s: number) => { x: number; y: number } | null): void {
     if (event.type === 'delivered') {
-      const at = project(event.target.x, event.target.y + 7, event.target.s);
+      const at = project(event.x, event.target.y + 7, event.target.s);
       // Beside the chimney, so the way ahead stays free.
       if (at) at.x += at.x < window.innerWidth / 2 ? -95 : 95;
       const word = event.perfect ? 'Perfect!' : event.target.gold ? 'Golden!' : '';
@@ -471,6 +475,14 @@ export class Hud {
         this.lastCurtain = flight.s;
         this.known.curtains++;
       }
+    }
+    if (flight.night.drifting && !flight.rules.calm && flight.phase === 'flying') {
+      const next = flight.course.targetsUpTo(flight.s + 95).find(({ target }) => target!.s > flight.s + 20 && !flight.isServed(target!));
+      if (next?.target!.drift && next.target!.id !== this.lastDrift && this.known.drifts < DRIFT_HINTS) {
+        this.known.drifts++;
+        this.lastDrift = next.target!.id;
+      }
+      if (next?.target!.id === this.lastDrift) return 'This island drifts! Follow its light';
     }
     const { theft } = flight;
     if (theft && !this.known.magpie && flight.s > theft.from + 15 && flight.s < theft.from + 190) return 'A thief! Catch the presents she loses';
