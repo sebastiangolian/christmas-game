@@ -11,6 +11,7 @@ ring and drop every present down its chimney before dawn.
 |---|---|
 | ![A Christmas tree lit by the delivered presents](docs/pictures/tree.jpg) | ![The Snow Giant](docs/pictures/giant.jpg) |
 | ![Candy Canyon with cupcake houses](docs/pictures/candy.jpg) | ![Under a bank of dark cloud in Cloud Kingdom](docs/pictures/clouds.jpg) |
+| ![Race the dawn: a trail of blue stars, and seven seconds of night left](docs/pictures/dawn.jpg) | ![The North Wind shows the way along the blue stars](docs/pictures/northwind.jpg) |
 | ![New Year's Eve, seven seconds to midnight](docs/pictures/newyear.jpg) | ![The podium after an evening together](docs/pictures/together.jpg) |
 | ![Under the lanterns of Lantern City](docs/pictures/lanterns.jpg) | ![The player's own tree with its keepsakes](docs/pictures/keepsakes.jpg) |
 | ![Under the ice arches of Crystal Peaks](docs/pictures/peaks.jpg) | ![The calendar with a window for every day](docs/pictures/calendar.jpg) |
@@ -42,7 +43,8 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - 50, 75 and 90 percent of the presents are worth one, two and three stars. Stars open nights, sleighs and Endless Night.
 - **Today's flight** is a new course with a surprise for every day, the same for everybody.
 - A day that was missed is not lost: in the **calendar** its flight waits behind a window, like in an Advent calendar. Open windows bring two sleighs.
-- The second flight over a night is a race. Elf Pim flies along as a pale sleigh, after him Mrs. Claus, and then the North Wind, who is hard to beat without the blue stars. Whoever has beaten all three flies against the own best flight.
+- The second flight over a night is a race. Elf Pim flies along as a pale sleigh, after him Mrs. Claus, and then the North Wind, who takes every trail of blue stars: follow him and see where the points are. The map counts who is beaten, on the ten nights and on today's flight. Fifteen and thirty of them bring a sleigh. Whoever has beaten all three flies against the own best flight.
+- From Frozen Harbour on something stands in the middle of the way now and then, right in front of the next chimney. The yellow stars lead around it.
 - Every night with a star hangs a **keepsake** on your tree. It stands at the end of every flight, and in the workshop.
 - **Take a picture** in a pause: look around the sleigh, come closer, and save what you see.
 - **Send to a friend** on the result makes a postcard of the tree, or a **challenge**: a link that holds your flight, so a friend can race your sleigh. Over Endless Night the one who flies further wins. No account and no server.
@@ -50,6 +52,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - **Play together** on the title: two to six people take turns with one sleigh, small children on a gentle flight, and meet on the podium. You can close the game halfway and go on later from the title.
 - **Two on one sleigh**, under Play together or beside Gentle on the map: one steers, the other throws, with five hearts. On one keyboard, with a mouse and a keyboard, with two gamepads, or with four hands on a tablet.
 - **Gentle** flights are for children: five hearts, and Santa throws by himself; a tap on a chimney is enough to fly there, and reaching the tree is a star. A night without a star offers one. **Daring** ones are for experts: two hearts, faster, on courses of their own, and a crown for three stars.
+- On Daring, Endless Night is **Race the dawn**: no hearts, thirty seconds of night, and every present buys some more. The sky turns pink when they run out.
 
 Music and sounds have their own volume on the title screen and in the pause.
 

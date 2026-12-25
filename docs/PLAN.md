@@ -63,7 +63,7 @@ and evenings together draw one of them, and every land of Endless Night brings i
 sleigh that flies straight on cannot get out of the way. A course that changes gets a new `edition`, so old links still
 lead to the old houses.
 
-From night 2 on, trails of five blue stars pass a cloud, a balloon, a tree, a tower, a lollipop, a toy, a geyser or a
+Over the last third of night 1 and on every night after it, trails of five blue stars pass a cloud, a balloon, a tree, a tower, a lollipop, a toy, a geyser or a
 thundercloud at arm's length, away from the good line. None costs a chimney on the other side of the way, least of all a golden one. A whole trail raises the multiplier by
 one step and pays 250 points times the multiplier. However the danger sways, nobody is hit who flies through the middle of
 the stars. A pilot who takes all of them gets up to a quarter more points and misses a few presents. There are none on
@@ -74,6 +74,12 @@ turn. They are the reason to steer up and down: before, players used the height 
 leads through, nothing else dangerous is within 40 metres, no throw is due there, and gentle flights go straight through.
 Four banks of dark cloud do the same in Cloud Kingdom.
 
+From night 3 on, except in Lantern City with its curtains, one to four dangers stand in the middle of the way (`blockers`):
+in front of the next chimney, where the gap between two throws is long enough to wait beside them. The good line leads
+around them and nothing else is within 34 metres. Before, a simulated player who never turned aside for anything had three
+stars on nine of ten nights; now that player loses six of them, and those who look ahead have as many stars as before.
+Gentle flights go straight through, and daring ones have enough to avoid.
+
 In the middle of nights 5, 7 and 9 and of Endless Night a magpie drops stolen presents beside the good line: a
 chase for points in between the chimneys. No star depends on it.
 
@@ -83,17 +89,18 @@ chase for points in between the chimneys. No star depends on it.
 |---|---|
 | Letters | Three wishes per night, each a different way to fly it. 30 in all; they open teams of huskies, unicorns and polar bears. Every kind has a sign; during the flight the signs count along, and one that cannot come true any more is crossed out |
 | Christmas express | Three open cars that wait for a present, at the edge of the valley, away from the good line. A bonus that never costs a star |
-| Daring flight | Two hearts, faster, closer to everything dangerous, each night with a second course. Three stars earn a crown, crowns open two sleighs. The best score is kept apart, because the course is another one |
+| Daring flight | Two hearts, faster, closer to everything dangerous, each night with a second course. Curtains, banks of cloud and the last ten seconds are there too. Three stars earn a crown, crowns open two sleighs. The best score is kept apart, because the course is another one |
 | Today's flight | Land, course and one of seven twists depend on the date. Counts days in a row. New Year's Eve on 31 December |
 | The end | The last star, letter or crown leads home: the own tree lights up, the logbook is read out, and one button leads to what is still open. After that the map stands on the night with the fewest letters left |
 | Calendar | A window for every day since the game began, month by month. Behind an open one there is the land of its flight and the most stars. A missed day can be flown later; the row of days grows only today. 7 and 24 open windows bring a sleigh |
 | Endless Night | Survive as long as you can. Every land brings its own houses and obstacles, and every flight begins in another one |
-| Somebody to beat | Three opponents per night: Elf Pim, Mrs. Claus, the North Wind. The rules fly them (the autopilot leaves out every so many chimneys), so only their points are written down, and a test compares them. Most people beat the first one soon; the third one takes blue trails or a very sure hand. From the first star on, on classic flights |
+| Race the dawn | What Endless Night is on Daring. No hearts: thirty seconds of night, every present buys some, a trail three, a hit costs four. A present is worth a share of the way to the next chimney, 120 percent at the start and 45 far out, so the dawn always wins. Simulated: a child flies 3.5 km, a regular player 6.5, somebody who also takes the blue trails 14. Record, ranks and links of its own |
+| Somebody to beat | Three opponents per night: Elf Pim, Mrs. Claus, the North Wind. The rules fly them (the autopilot leaves out every so many chimneys), so only their points are written down, and a test compares them. They fly above the good line, where the pale sleigh can be seen, and the North Wind takes every blue trail. From the first star on, on classic flights only: the best classic score is kept apart. The result says who is beaten or how much was missing, the map counts them, 15 and 30 bring a sleigh. Over today's flight the browser flies all three in a moment |
 | Ghost | Whoever has beaten all three flies against the own best flight, with the lead in points at the same place. The same on today's flight and on daring ones |
 | Challenge | A link that holds a flight: place and points every 20 metres in about 500 letters behind the `#`. Same course, same rules, no server |
 | Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is. Nothing ends an evening for good but "Finish": it waits on the title |
 | Two on one sleigh | One steers, the other throws. Whoever throws cannot take the steering away: beside the arrow keys the mouse only throws, beside a steering mouse only Space throws |
-| Workshop | Twelve sleighs for stars, one for wreaths, two for crowns |
+| Workshop | Twelve sleighs for stars, one for wreaths, two for crowns, two for beaten opponents, two for windows of the calendar |
 | Your tree | Every night with a star hangs a keepsake on the tree at the end of every flight, a crown puts it into a golden ring. The own tree stands in the workshop and gets its lights piece by piece |
 | Logbook | All presents ever delivered and the whole way flown, also with friends. A word at round numbers |
 | Another device | The journey as a link behind the `#`: some 1500 letters, 2200 after a year with a full calendar. Both journeys are joined night by night: the better result, all wishes, rows of days that touch become one. Only known nights and numbers that can be true are read, because a link comes from anywhere. The same link twice changes nothing |
@@ -162,6 +169,7 @@ Each step was one pull request that left the game working.
 26. A reason to leave the good line: a miss forgives, close calls and the express pay, trails of blue stars dare, and the last present is for the star of the tree, and chimneys come in volleys
 27. Up and down: curtains of lanterns and banks of cloud. An evening that can always go on, a star for a small child who finds the way, larger words for whoever asks the browser for them
 28. A second critique of the game itself: the last ten seconds of the year, a clear way to the star, and three opponents for every night
+29. For people who play for points: opponents that can be seen, counted and followed, dangers in the middle of the way, a race against the dawn, and words for what a hit has cost
 
 ## Done means
 
