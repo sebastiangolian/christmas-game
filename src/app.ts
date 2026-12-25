@@ -455,7 +455,7 @@ export class Game {
     const picture = this.stage.photo(Math.round(innerWidth * scale), Math.round(innerHeight * scale));
     const file = `starlight-sleigh-${this.night.id}-${Math.floor(this.flight.s)}.jpg`;
     this.menus.snapped(sendsPictures() ? '' : `Saved: ${file}`);
-    sendPicture(picture, sendsPictures() ? 'share' : 'save', file);
+    sendPicture(picture, sendsPictures() ? 'share' : 'save', file, 'Starlight Sleigh');
   }
 
   /** The link to fly against this flight: to the apps of the phone, or into the clipboard. */
@@ -467,7 +467,7 @@ export class Game {
 
   /** The whole journey as a link, for the other device of the same player. */
   private async carry(): Promise<void> {
-    await this.send(writeJourney(this.saved), 'My journey in Starlight Sleigh', 'Link to your journey', 'Send it to yourself and open it on the other device.');
+    await this.send(writeJourney(this.saved, dayOf(new Date())), 'My journey in Starlight Sleigh', 'Link to your journey', 'Send it to yourself and open it on the other device.');
   }
 
   private async send(content: string, text: string, name: string, use: string): Promise<void> {

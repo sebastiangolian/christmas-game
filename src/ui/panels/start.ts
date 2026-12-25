@@ -39,9 +39,8 @@ export const challenge = (night: Night, { name, score, level }: { name: string; 
 };
 
 const reached = ({ nights }: Luggage): string => `
-  <span>${icons.star}<b>${totalStars(nights)}</b><span class="sr"> stars</span></span>
-  <span>${icons.crown}<b>${totalCrowns(nights)}</b><span class="sr"> crowns</span></span>
-  <span>${icons.letter}<b>${totalWishes(nights)}</b><span class="sr"> wishes</span></span>`;
+  ${([[icons.star, totalStars(nights), 'star', 'stars'], [icons.crown, totalCrowns(nights), 'crown', 'crowns'], [icons.letter, totalWishes(nights), 'wish', 'wishes']] as const)
+    .map(([icon, count, one, many]) => `<span>${icon}<b>${count}</b><span class="sr"> ${count === 1 ? one : many}</span></span>`).join('')}`;
 
 /** The player has sent the own journey from another device. */
 export const arrival = (there: Luggage, here: Luggage, after: Luggage): string => {
@@ -54,7 +53,8 @@ export const arrival = (there: Luggage, here: Luggage, after: Luggage): string =
         <dt>In the link</dt><dd>${reached(there)}</dd>
         ${fresh ? '' : `<dt>On this device</dt><dd>${reached(here)}</dd><dt>Together</dt><dd>${reached(after)}</dd>`}
       </dl>
-      <p>${fresh ? 'Your stars, sleighs and keepsakes come with you.' : 'The best of both stays, night by night. Nothing gets lost.'}</p>
+      <p>${fresh ? 'Your stars, sleighs and keepsakes come with you.' : 'The best of both stays, night by night.'}</p>
+      <p class="aside">Take only a link that you have sent to yourself: this cannot be undone.</p>
       <div class="buttons">
         <button type="button" class="main-button" data-action="unpack" data-focus>${icons.check} Bring it here</button>
         <button type="button" data-action="title">Not now</button>
