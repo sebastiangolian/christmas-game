@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
+import { dailyFlight } from '../src/game/daily';
 import { CHUNK, Course } from '../src/game/course';
 import type { Trace } from '../src/game/trace';
 import { NIGHTS } from '../src/game/nights';
-import { flightOf, nextOpponent, opponentsOf } from '../src/game/rivals';
+import { flightOf, nextOpponent, opponentsOf, opponentsOver } from '../src/game/rivals';
 
 it.each(NIGHTS)('three opponents fly over $name, each better than the one before, as well as it is written', (night) => {
   const opponents = opponentsOf(night.id);
@@ -32,5 +33,15 @@ it('fly beside the good line and not on it, and the best one follows the blue st
     const trails = Array.from({ length: Math.ceil(night.length / CHUNK) }, (_, i) => course.chunk(i)).flatMap(({ dares }) => dares);
     const caught = trails.filter(({ stars }) => Math.hypot(best.at(stars[2]!.s)!.x - stars[2]!.x, best.at(stars[2]!.s)!.y - stars[2]!.y) < 2.5);
     expect(caught.length, night.id).toBeGreaterThanOrEqual(trails.length - 1);
+  }
+});
+
+it('they fly over today too, each better than the one before', () => {
+  for (let i = 0; i < 20; i++) {
+    const day = new Date(Date.UTC(2026, 11, 25 + i * 3)).toISOString().slice(0, 10);
+    const [first, second, third] = opponentsOver(dailyFlight(day).night).map(({ points }) => points) as [number, number, number];
+    expect(second, day).toBeGreaterThan(first);
+    expect(third, day).toBeGreaterThan(second);
+    expect(opponentsOver(dailyFlight(day).night)[0]!.points).toBe(first);
   }
 });

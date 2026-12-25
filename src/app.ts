@@ -14,7 +14,7 @@ import { courseId, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Nigh
 import { Party, partyNights } from './game/party';
 import { autopilot, Errands } from './game/pilot';
 import { rate, RATING_STEPS } from './game/rating';
-import { flightOf, nextOpponent } from './game/rivals';
+import { firstAbove, flightOf, opponentsOver } from './game/rivals';
 import { sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
@@ -259,7 +259,9 @@ export class Game {
     const best = Trace.read(this.saved.traces[courseOf(night, day, this.level)]);
     const team = currentTeam(this.saved.nights, this.saved.team);
     // Somebody of the story flies along until all three are beaten. A night without a star has enough to look at.
-    const opponent = this.counts && !challenge && this.level === 'classic' && this.saved.nights[night.id]?.rating ? nextOpponent(night.id, this.saved.nights[night.id]!.classic) : null;
+    const { daily } = this.saved;
+    const known = night.id === 'daily' ? !this.late : Boolean(this.saved.nights[night.id]?.rating);
+    const opponent = this.counts && !challenge && this.level === 'classic' && night !== ENDLESS && known ? firstAbove(opponentsOver(night), night.id !== 'daily' ? this.saved.nights[night.id]!.classic : daily?.day === day ? daily.classic : 0) : null;
     this.rival = party
       ? party.leader && { name: party.players[party.leader.player]!.name, trace: party.leader.trace, team }
       : challenge ? { ...challenge, name: challenge.name || 'your friend', metres: metresOf(challenge.course) ?? undefined } : opponent ? { name: opponent.name, trace: flightOf(night, opponent), team: opponent.team } : best && { name: 'your best', trace: best, team };
@@ -575,8 +577,15 @@ export class Game {
     const metres = Math.floor(flight.s);
     const course = this.night === ENDLESS ? endlessCourse(flight.night, metres) : this.night.id === 'daily' ? this.day : courseId(flight.night);
     const link = writeChallenge({ course, level: this.level, team: currentTeam(saved.nights, saved.team), name: saved.signature, trace });
-    const text = this.night === ENDLESS ? `I have flown ${metres.toLocaleString('en-US')} metres ${this.racing ? 'before the dawn came' : 'through Endless Night'}. Can you fly further?` : `I have ${flight.score.toLocaleString('en-US')} points in ${this.night.name.replace(/^The /, 'the ')}. Can you beat that?`;
-    await this.send(link, text, 'Link to the challenge', 'Paste it into a message.');
+    const points = `${flight.score.toLocaleString('en-US')} points`;
+    const text = this.night.id === 'daily' ? `Starlight Sleigh, ${dayName(this.day)}, ${dailyFlight(this.day).twist.name}: ${points}${this.beatenToday}. Everybody gets the same flight. Can you beat that?` : this.night === ENDLESS ? `I have flown ${metres.toLocaleString('en-US')} metres ${this.racing ? 'before the dawn came' : 'through Endless Night'}. Can you fly further?` : `I have ${points} in ${this.night.name.replace(/^The /, 'the ')}. Can you beat that?`;
+    await this.send(link, text, 'Link to the challenge', 'Paste it into a message.', true);
+  }
+
+  /** For the first line of the news in a chat. */
+  private get beatenToday(): string {
+    const beaten = this.level === 'classic' ? opponentsOver(this.night).filter(({ points }) => points < this.flight.score).at(-1) : null;
+    return beaten ? `, ahead of ${beaten.name}` : '';
   }
 
   /** The whole journey as a link, for the other device of the same player. */
@@ -584,9 +593,10 @@ export class Game {
     await this.send(writeJourney(this.saved, dayOf(new Date())), 'My journey in Starlight Sleigh', 'Link to your journey', 'Send it to yourself and open it on the other device.');
   }
 
-  private async send(content: string, text: string, name: string, use: string): Promise<void> {
+  /** `together`: the words go into the clipboard too, for a message to somebody else. */
+  private async send(content: string, text: string, name: string, use: string, together = false): Promise<void> {
     const link = `${location.origin}${location.pathname}#${content}`;
-    const done = await sendLink(link, text);
+    const done = await sendLink(link, text, together);
     if (done !== 'shared') this.menus.showLink(link, done === 'copied', name, use);
   }
 

@@ -60,6 +60,9 @@ export interface DailyRecord {
   streak: number;
   /** The most days in a row that there have ever been. */
   longest?: number;
+  /** The best score of a classic flight, and how many of the three opponents it has beaten. */
+  classic?: number;
+  beaten?: number;
 }
 
 /** Flown on the other side of the date line, before a journey to the west. Further ahead only a wrong clock can be. */
@@ -69,11 +72,15 @@ const isTomorrow = ({ day }: DailyRecord, today: string): boolean => dayBefore(d
 export const streakOn = (record: DailyRecord | null, today: string): number =>
   record && (record.day === today || record.day === dayBefore(today) || isTomorrow(record, today)) ? record.streak : 0;
 
-export const recordDaily = (before: DailyRecord | null, today: string, { score, rating }: Pick<DailyRecord, 'score' | 'rating'>): DailyRecord => {
+export const recordDaily = (before: DailyRecord | null, today: string, { score, rating, classic = 0, beaten = 0 }: Pick<DailyRecord, 'score' | 'rating' | 'classic' | 'beaten'>): DailyRecord => {
+  const races = (earlier: DailyRecord | null): Partial<DailyRecord> => {
+    const most = Math.max(classic, earlier?.classic ?? 0);
+    return most ? { classic: most, beaten: Math.max(beaten, earlier?.beaten ?? 0) } : {};
+  };
   if (before && isTomorrow(before, today)) return before;
-  if (before?.day === today) return { ...before, score: Math.max(before.score, score), rating: Math.max(before.rating, rating) as DailyRecord['rating'] };
+  if (before?.day === today) return { ...before, score: Math.max(before.score, score), rating: Math.max(before.rating, rating) as DailyRecord['rating'], ...races(before) };
   const streak = streakOn(before, today) + 1;
-  return { day: today, score, rating, streak, longest: Math.max(longestOf(before), streak) };
+  return { day: today, score, rating, streak, longest: Math.max(longestOf(before), streak), ...races(null) };
 };
 
 export const longestOf = (record: DailyRecord | null): number => Math.max(record?.longest ?? 0, record?.streak ?? 0);

@@ -46,12 +46,24 @@ const LADDER: Record<string, readonly (readonly [leaves: number, sure: boolean, 
   newyear: [[7, false, 22800], [8, true, 37150], [14, true, 53060]],
 };
 
-/** From the slowest to the best. None on courses that are another one every day. */
+/** The same three on a course that nobody has seen before. Tried on many days: each is better than the one before. */
+const TODAY = [[7, false], [8, true], [14, true]] as const;
+
+/** From the slowest to the best, on a night of the journey. */
 export const opponentsOf = (nightId: string): Opponent[] =>
   (LADDER[nightId] ?? []).map(([leaves, sure, points], i) => ({ ...WHO[i]!, team: teamById(WHO[i]!.team), points, leaves, sure }));
 
+/** Who flies over any course. Over today's flight they fly only when somebody asks for it, a moment for each. */
+export const opponentsOver = (night: Night): Opponent[] =>
+  night.id !== 'daily' ? opponentsOf(night.id) : TODAY.map(([leaves, sure], i) => {
+    const who = { ...WHO[i]!, team: teamById(WHO[i]!.team), points: 0, leaves, sure };
+    return { ...who, points: flightOf(night, who).total };
+  });
+
 /** The first one above the best score of a classic flight, or nobody when all of them are beaten. */
-export const nextOpponent = (nightId: string, best = 0): Opponent | null => opponentsOf(nightId).find(({ points }) => points >= best) ?? null;
+export const firstAbove = (opponents: readonly Opponent[], best = 0): Opponent | null => opponents.find(({ points }) => points >= best) ?? null;
+
+export const nextOpponent = (nightId: string, best = 0): Opponent | null => firstAbove(opponentsOf(nightId), best);
 
 /** How many of the three somebody has left behind. */
 export const beatenOn = (nightId: string, best = 0): number => opponentsOf(nightId).filter(({ points }) => points < best).length;
@@ -65,9 +77,9 @@ const lifted = ({ course, s }: Flight, controls: Controls, lift: number): Contro
   return { ...controls, goal: { x: goal.x, y: clamp(goal.y + lift, MIN_Y, MAX_Y) } };
 };
 
-/** The flight of an opponent over a night of the journey. */
+/** The flight of an opponent over a night. */
 export const flightOf = (night: Night, { name, leaves, sure, lift, brave }: Opponent): Trace => {
-  const key = `${night.id} ${name}`;
+  const key = `${night.id} ${night.seed} ${name}`;
   const known = flown.get(key);
   if (known) return known;
   const flight = new Flight(night, night.seed, { ...RULES.classic, noBonus: !sure });
