@@ -943,3 +943,32 @@ test('a phone that does not take the link shows it', async ({ browser }) => {
   // The way back is still in view.
   await expect(page.getByRole('button', { name: 'Back to the journey' })).toBeInViewport({ ratio: 1 });
 });
+
+test('the wishes of a night stay in sight, and one that is lost is crossed out', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":2,"score":9},"candy":{"rating":1,"score":9,"wishes":[1]}}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.start('candy');
+    window.sleigh.auto = true;
+  });
+  await expect(page.locator('.post')).not.toHaveClass(/is-read/);
+  const goals = page.locator('.goals [role="img"]');
+  await expect(goals).toHaveCount(0);
+  await page.evaluate(() => window.sleigh.skip(6));
+  await expect(page.locator('.post')).toHaveClass(/is-read/);
+  // The wreaths have been granted before.
+  await expect(goals).toHaveCount(2);
+  await expect(goals.first()).toHaveAttribute('aria-label', 'Reach all 8 golden chimneys. 0/8');
+  // Nobody throws until the first golden chimney is far behind.
+  await page.evaluate(() => {
+    window.sleigh.auto = false;
+    for (let i = 0; i < 60; i++) {
+      window.sleigh.flight.safe = 9;
+      window.sleigh.skip(0.5);
+    }
+  });
+  await expect(goals.first()).toHaveAttribute('aria-label', 'Reach all 8 golden chimneys. Not on this flight.');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Pola, 6' })).toContainText('Not on this flight');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Max, 8' })).toContainText('Granted');
+});

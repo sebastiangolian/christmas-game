@@ -19,7 +19,7 @@ import { joined, writeJourney, type Luggage } from './journey';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { rumble } from './pads';
-import { granted, isSure, progressOf, wishesOf } from './game/wishes';
+import { granted, isLost, isSure, progressOf, wishesOf } from './game/wishes';
 import { currentSleigh, currentTeam, hasTeam, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newTeams, grant, record, suggested, totalStars, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
@@ -652,6 +652,7 @@ export class Game {
   private wishStates(): WishState[] {
     return (this.lettersHere ? wishesOf(this.night.id) : []).map((wish, i) => ({
       done: (this.saved.nights[this.night.id]?.wishes?.includes(i) ?? false) || isSure(wish, this.flight),
+      lost: isLost(wish, this.flight),
       progress: wish.goal > 1 ? `${progressOf(wish, this.flight)}/${wish.goal}` : '',
     }));
   }

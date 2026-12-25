@@ -6,10 +6,11 @@ import { ENDLESS, NIGHTS } from '../src/game/nights';
 import { autopilot } from '../src/game/pilot';
 import { hasTrack } from '../src/game/track';
 import { TEAMS } from '../src/game/teams';
-import { granted, isSure, progressOf, WISH_COUNT, WISHES, wishesOf } from '../src/game/wishes';
+import { granted, isLost, isSure, progressOf, WISH_COUNT, WISHES, wishesOf } from '../src/game/wishes';
 import { currentTeam, grant, newTeams, record, totalWishes, type Progress } from '../src/progress';
 import { rate, type Result } from '../src/game/rating';
 import { fly } from './helpers';
+import { human, SKILLS } from './human';
 
 describe('letters with wishes', () => {
   it('come from every night of the journey, and only from there', () => {
@@ -53,6 +54,57 @@ describe('letters with wishes', () => {
     });
     expect(flight.phase).toBe('arrived');
     expect(progressOf(wish, flight)).toBe(wish.goal);
+  });
+
+  it.each(['city', 'clouds', 'newyear'])('that ask for a brush with danger can come true in %s', (id) => {
+    const night = NIGHTS.find((item) => item.id === id)!;
+    const wish = wishesOf(id).find(({ measure }) => measure === 'close' || measure === 'thunder' || measure === 'rockets')!;
+    const kinds = wish.measure === 'thunder' ? ['thunder'] : wish.measure === 'rockets' ? ['rocket'] : ['tower', 'balloon', 'cloud'];
+    const flight = new Flight(night, night.seed);
+    // Flies past as closely as it can without a hit.
+    fly(flight, (now) => {
+      const pilot = autopilot(now);
+      const next = [0, 1].flatMap((i) => now.course.chunk(Math.floor(now.s / CHUNK) + i).hazards).find(({ s, kind }) => kinds.includes(kind) && s > now.s - 3 && s < now.s + now.speed * 1.4);
+      if (!next) return pilot;
+      const away = (x: number) => Math.min(...hazardShapes(next, now.time + (next.s - now.s) / now.speed).map((shape) => distanceTo(shape, x, now.y, next.s)));
+      const x = Array.from({ length: 61 }, (_, i) => i / 2 - 15).reduce((best, at) => (Math.abs(away(at) - 1.9) < Math.abs(away(best) - 1.9) ? at : best));
+      return { ...pilot, goal: { x, y: pilot.goal!.y } };
+    });
+    expect(progressOf(wish, flight), JSON.stringify(flight.closeTo)).toBe(wish.goal);
+  });
+
+  it('the presents of the magpie can be caught as often as a letter asks', () => {
+    for (const night of NIGHTS) for (const wish of wishesOf(night.id).filter(({ measure }) => measure === 'saved')) {
+      const flight = new Flight(night, night.seed);
+      fly(flight, (now) => {
+        const pilot = autopilot(now);
+        const next = now.theft?.loot.find(({ id, s }) => s > now.s && !now.caughtLoot.has(id));
+        return next && next.s < now.s + 40 ? { ...pilot, goal: next } : pilot;
+      });
+      expect(progressOf(wish, flight)).toBe(wish.goal);
+    }
+  });
+
+  it('are given up only when nothing ahead can change it', () => {
+    for (const night of NIGHTS) for (const [skill, seed] of [[SKILLS.child, 1], [SKILLS.beginner, 2], [SKILLS.regular, 3], [SKILLS.regular, 4]] as const) {
+      const flight = new Flight(night, night.seed);
+      const pilot = human(skill, seed);
+      const lost = new Set<number>();
+      fly(flight, (now) => {
+        wishesOf(night.id).forEach((wish, i) => isLost(wish, now) && lost.add(i));
+        return pilot(now);
+      });
+      for (const i of granted(night.id, flight)) expect(lost.has(i), `${night.id} ${i}`).toBe(false);
+    }
+    // A chimney that is behind makes "all golden ones" impossible at once.
+    const night = NIGHTS.find(({ id }) => id === 'candy')!;
+    const wish = wishesOf('candy').find(({ measure }) => measure === 'golds')!;
+    const flight = new Flight(night, night.seed);
+    const first = flight.course.targetsUpTo(Infinity).find(({ target }) => target!.gold)!.target!;
+    fly(flight, (now) => ((now.safe = 1), { ...autopilot(now), throwing: false }), 5);
+    expect(isLost(wish, flight)).toBe(false);
+    while (flight.s < first.s + 1) fly(flight, (now) => ((now.safe = 1), { ...autopilot(now), throwing: false }), 0.5);
+    expect(isLost(wish, flight)).toBe(true);
   });
 
   it('that came true on the way stay true, whatever happens then', () => {
