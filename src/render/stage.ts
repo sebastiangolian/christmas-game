@@ -9,6 +9,7 @@ import { Ghost } from './ghost';
 import { CARS } from '../game/express';
 import { Giant } from '../game/giant';
 import type { Rival } from '../game/trace';
+import type { Keepsake } from '../game/keepsakes';
 import { landAt } from '../game/nights';
 import { landBetween, LANDS, type LandLook } from './lands';
 import { shared } from './materials';
@@ -63,6 +64,9 @@ export const QUALITY: Record<QualityName, Quality> = {
   high: { pixels: 1.5, shadows: true, bloom: true, snow: 2600, detail: 1, ahead: 4 },
 };
 
+/** Metres around the own tree that stay in the picture. */
+const TREE_ROOM = { width: 33, height: 47 };
+
 /** Draws a flight. Knows nothing about menus or keys. */
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
@@ -101,8 +105,12 @@ export class Stage {
   private untilFirework = 1;
   /** Called when the train greets the sleigh. */
   onWhistle: () => void = () => undefined;
+  /** What the player has collected for the tree at the end of every flight. */
+  keepsakes: readonly Keepsake[] = [];
   /** No shaking, leaning or speed blur. */
   still = false;
+  /** The free part of the window that the tree fills when the player looks at the own one. */
+  treeFrame: { x: number; y: number; width: number; height: number } | null = null;
   private closeness = 0;
   /** Lights of the tree and of the giant. They are always in the scene, dark when not needed. */
   private readonly treeGlow = new THREE.PointLight('#ffb45e', 0, 90, 1.3);
@@ -179,6 +187,7 @@ export class Stage {
     this.finale = null;
     if (Number.isFinite(flight.night.length)) {
       this.finale = new Finale(this.treeGlow, flight.night.land);
+      this.finale.decorate(this.keepsakes);
       this.scene.add(this.finale.group);
     }
     this.train?.dispose();
@@ -317,8 +326,9 @@ export class Stage {
   }
 
   /** The flight reached the tree: light it up to the share of delivered presents. */
-  celebrate(share: number, rating: number): void {
+  celebrate(share: number, rating: number, fresh: readonly Keepsake[] = []): void {
     if (!this.finale) return;
+    if (fresh.length) this.finale.decorate(this.keepsakes, fresh);
     this.finale.place(this.flight!.finish + TREE_AHEAD);
     this.finale.start(share, rating);
   }
@@ -470,6 +480,14 @@ export class Stage {
       this.camera.position.lerp(this.spot.set(Math.sin(time * 0.12) * 5, 13, treeZ + back), t);
       this.look.lerp(this.spot.set(lerp(12, 0, clamp(upright * 3, 0, 1)), 17 + upright * -30, treeZ), t);
       this.camera.up.set(0, 1, 0);
+      if (this.treeFrame) {
+        const { width, height } = this.treeFrame;
+        const slope = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 2;
+        const far = Math.max(TREE_ROOM.width / (slope * this.camera.aspect * width), TREE_ROOM.height / (slope * height));
+        this.camera.position.set(Math.sin(time * 0.12) * far * 0.1, 15, treeZ + far);
+        this.look.set(0, 19, treeZ);
+        this.centre(this.treeFrame, 1);
+      }
     }
     this.closeness = damp(this.closeness, this.portrait ? 1 : 0, 4, dt);
     this.lamp.intensity = this.closeness * 55;
@@ -486,17 +504,20 @@ export class Stage {
       const y = flight.y + 0.4;
       camera.position.lerp(this.spot.set(x + Math.sin(angle) * this.far, y + 0.24 * this.far, z + Math.cos(angle) * this.far), this.closeness);
       this.look.lerp(this.spot.set(x, y, z), this.closeness);
-      // Moves the middle of the picture into the middle of the free part.
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      camera.setViewOffset(width, height, (0.5 - framed.x - framed.width / 2) * width * this.closeness, (0.5 - framed.y - framed.height / 2) * height * this.closeness, width, height);
+      this.centre(framed, this.closeness);
       this.camera.up.set(0, 1, 0);
       this.lamp.position.copy(this.camera.position).y += 3;
-    } else if (this.camera.view?.enabled) {
+    } else if (this.camera.view?.enabled && !this.treeFrame) {
       this.camera.clearViewOffset();
     }
     this.camera.lookAt(this.look);
     this.camera.updateMatrixWorld();
+  }
+
+  /** Moves the middle of the picture into the middle of a free part of the window. */
+  private centre(part: { x: number; y: number; width: number; height: number }, share: number): void {
+    const { innerWidth: width, innerHeight: height } = window;
+    this.camera.setViewOffset(width, height, (0.5 - part.x - part.width / 2) * width * share, (0.5 - part.y - part.height / 2) * height * share, width, height);
   }
 
   private moveMoonlight(flight: Flight): void {
