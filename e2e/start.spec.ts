@@ -905,7 +905,7 @@ test('a journey moves to another device and joins the one that is there', async 
 });
 
 test('a journey that is not wanted stays out, and a damaged one says so', async ({ page }) => {
-  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } })}`);
+  await page.goto(`/?test&quality=minimal#${writeJourney({ nights: { hollow: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25')}`);
   await expect(page.getByRole('dialog', { name: 'Bring this journey here?' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Start flying' })).toBeVisible();
@@ -913,4 +913,33 @@ test('a journey that is not wanted stays out, and a damaged one says so', async 
   expect(await page.evaluate(() => localStorage.getItem('starlight-sleigh') ?? '')).not.toContain('"rating":3');
   await page.evaluate(() => (location.hash = '#journey=abc.x'));
   await expect(page.getByRole('alert')).toContainText('This journey is damaged');
+});
+
+test('a journey that arrives during a flight waits for its end', async ({ page }) => {
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  const link = writeJourney({ nights: { pines: { rating: 3, score: 9 } }, sleigh: 'classic', team: 'reindeer', distance: 0, daily: null, logbook: { flights: 1, presents: 1, metres: 1, told: 0 } }, '2026-12-25');
+  await page.evaluate((hash) => (location.hash = hash), link);
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave the flight' }).click();
+  await expect(page.getByRole('dialog', { name: 'Bring this journey here?' })).toContainText('this cannot be undone');
+});
+
+test('a phone that does not take the link shows it', async ({ browser }) => {
+  const page = await (await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 568, height: 320 } })).newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":2,"score":9}}}');
+    navigator.share = () => Promise.reject(new DOMException('', (window as { reason?: string }).reason ?? 'AbortError'));
+  });
+  await page.goto('/?test&quality=minimal');
+  for (const name of ['Start flying', 'Workshop', 'Tree']) await page.getByRole('button', { name }).click();
+  const carry = page.getByRole('button', { name: 'Take your journey to another device' });
+  await carry.click();
+  // Closing the list of apps is no failure.
+  await expect(page.getByRole('textbox', { name: 'Link to your journey' })).toHaveCount(0);
+  await page.evaluate(() => Object.assign(window, { reason: 'NotAllowedError' }));
+  await carry.click();
+  await expect(page.getByRole('textbox', { name: 'Link to your journey' })).toBeFocused();
+  // The way back is still in view.
+  await expect(page.getByRole('button', { name: 'Back to the journey' })).toBeInViewport({ ratio: 1 });
 });

@@ -262,7 +262,8 @@ export class Menus {
     const place = this.element.querySelector('.link');
     if (!place) return;
     place.innerHTML = `${copied ? 'The link is copied.' : 'Copy this link.'} ${use} <input type="text" readonly aria-label="${name}" value="${escape(link)}" />`;
-    if (!copied) place.querySelector('input')!.select();
+    // Next to a short list there is no room for both: the link takes the place of its button, and the focus.
+    if (!copied || place.previousElementSibling?.classList.contains('carry')) place.querySelector('input')!.select();
     place.scrollIntoView({ block: 'nearest' });
   }
 

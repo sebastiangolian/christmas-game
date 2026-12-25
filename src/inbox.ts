@@ -1,4 +1,5 @@
 import { isDamaged, readChallenge, type Challenge } from './game/challenge';
+import { dayOf } from './game/daily';
 import { isDamagedJourney, readJourney, type Luggage } from './journey';
 
 /** What somebody has sent in a link: a flight of a friend, or the player's own journey. */
@@ -14,7 +15,7 @@ export class Inbox {
 
   /** Reads the address, if there is something in it. */
   look(): Letter | null {
-    const letter = { challenge: readChallenge(location.hash), luggage: readJourney(location.hash) };
+    const letter = { challenge: readChallenge(location.hash), luggage: readJourney(location.hash, dayOf(new Date())) };
     return letter.challenge || letter.luggage ? letter : null;
   }
 
@@ -36,7 +37,7 @@ export class Inbox {
   /** What to say about an address that nobody can read, if it is one. */
   get damage(): string | null {
     if (isDamaged(location.hash)) return 'This challenge is damaged: a part of the link is missing. Ask your friend to send it again.';
-    if (isDamagedJourney(location.hash)) return 'This journey is damaged: a part of the link is missing. Copy the whole link once more.';
+    if (isDamagedJourney(location.hash, dayOf(new Date()))) return 'This journey is damaged: a part of the link is missing. Copy the whole link once more.';
     return null;
   }
 }

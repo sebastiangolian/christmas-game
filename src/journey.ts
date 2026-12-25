@@ -1,6 +1,10 @@
 import type { DailyRecord } from './game/daily';
+import { FIRST_DAY, isDay } from './game/challenge';
 import { readLogbook, type Logbook } from './game/logbook';
+import { ENDLESS, NIGHTS } from './game/nights';
 import { seal, unseal } from './game/seal';
+import { sleighById } from './game/sleighs';
+import { teamById } from './game/teams';
 import { bestOf, type Progress } from './progress';
 import { readDaily, readAmount, readNights, type Saved } from './store';
 
@@ -10,32 +14,69 @@ export type Luggage = Pick<Saved, 'nights' | 'sleigh' | 'team' | 'distance' | 'd
 const KEY = 'journey=';
 const VERSION = 1;
 
+/** A link comes from anywhere. No real journey is longer or has larger numbers, not after years of flying. */
+const LONGEST = 6000;
+const MOST = { score: 1_000_000, distance: 1_000_000, flights: 100_000, presents: 10_000_000, metres: 1_000_000_000 };
+
+const COURSES: readonly string[] = [...NIGHTS, ENDLESS].map(({ id }) => id);
+
+/** A number that no flight can reach is no number. */
+const real = (value: number, most: number): number => (value <= most ? value : 0);
+
+/** Only what the game knows, with numbers that can be true. */
+const honest = ({ nights, sleigh, team, distance, daily, logbook }: Luggage, today: string): Luggage => ({
+  nights: Object.fromEntries(
+    COURSES.filter((id) => Object.hasOwn(nights, id)).map((id) => {
+      const { score, daring, ...night } = nights[id]!;
+      const brave = real(daring ?? 0, MOST.score);
+      return [id, { ...night, score: real(score, MOST.score), ...(brave ? { daring: brave } : {}) }];
+    }),
+  ),
+  sleigh: sleighById(sleigh).id,
+  team: teamById(team).id,
+  distance: real(distance, MOST.distance),
+  daily: daily && isPossible(daily, today) ? daily : null,
+  logbook: { flights: real(logbook.flights, MOST.flights), presents: real(logbook.presents, MOST.presents), metres: real(logbook.metres, MOST.metres), told: real(logbook.told, MOST.presents) },
+});
+
+const DAY = 86_400_000;
+const numberOf = (day: string): number => Date.parse(`${day}T00:00:00Z`) / DAY;
+
+/** Another device may be a day ahead in another part of the world, but no more, and no row is older than the game. */
+const isPossible = ({ day, score, streak }: DailyRecord, today: string): boolean =>
+  isDay(day) && numberOf(day) <= numberOf(today) + 1 && score <= MOST.score && Number.isInteger(streak) && streak >= 1 && streak <= numberOf(day) - numberOf(FIRST_DAY) + 1;
+
 /** The journey for another device, as the part of the address behind the `#`. No server has to keep it. */
-export const writeJourney = ({ nights, sleigh, team, distance, daily, logbook }: Luggage): string => {
+export const writeJourney = (journey: Luggage, today: string): string => {
+  const { nights, sleigh, team, distance, daily, logbook } = honest(journey, today);
   // Only letters, digits and signs that no messenger takes for the end of a link.
   const text = btoa(JSON.stringify([VERSION, nights, sleigh, team, distance, daily, logbook]));
   return seal(KEY, text.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
 };
 
-export const readJourney = (hash: string): Luggage | null => {
-  const link = unseal(KEY, hash);
+export const readJourney = (hash: string, today: string): Luggage | null => {
+  const link = hash.length > LONGEST ? null : unseal(KEY, hash);
   if (!link?.whole) return null;
   try {
     const [version, nights, sleigh, team, distance, daily, logbook] = JSON.parse(atob(link.text.replace(/-/g, '+').replace(/_/g, '/'))) as unknown[];
     if (version !== VERSION || typeof sleigh !== 'string' || typeof team !== 'string') return null;
-    return { nights: readNights(nights), sleigh, team, distance: readAmount(distance), daily: readDaily(daily), logbook: readLogbook(logbook) };
+    return honest({ nights: readNights(nights), sleigh, team, distance: readAmount(distance), daily: readDaily(daily), logbook: readLogbook(logbook) }, today);
   } catch {
     return null;
   }
 };
 
 /** The address was meant to be a journey, but nobody can read it. */
-export const isDamagedJourney = (hash: string): boolean => unseal(KEY, hash) !== null && !readJourney(hash);
+export const isDamagedJourney = (hash: string, today: string): boolean => unseal(KEY, hash) !== null && !readJourney(hash, today);
 
-/** The later day tells how long the row is now. */
-const laterDay = (a: DailyRecord | null, b: DailyRecord | null): DailyRecord | null => {
-  if (!a || !b || a.day !== b.day) return !b || (a && a.day > b.day) ? a : b;
-  return { day: a.day, score: Math.max(a.score, b.score), rating: Math.max(a.rating, b.rating) as DailyRecord['rating'], streak: Math.max(a.streak, b.streak) };
+/** Every day counts, wherever it was flown: two rows that touch or overlap are one. Otherwise the later one goes on. */
+const joinedDays = (a: DailyRecord | null, b: DailyRecord | null): DailyRecord | null => {
+  if (!a || !b) return a ?? b;
+  const [early, late] = a.day < b.day ? [a, b] : [b, a];
+  const first = ({ day, streak }: DailyRecord): number => numberOf(day) - streak + 1;
+  const touch = first(late) <= numberOf(early.day) + 1;
+  const best = early.day === late.day ? { score: Math.max(a.score, b.score), rating: Math.max(a.rating, b.rating) as DailyRecord['rating'] } : {};
+  return { ...late, ...best, streak: touch ? numberOf(late.day) - Math.min(first(early), first(late)) + 1 : late.streak };
 };
 
 /** The larger numbers, not the sum: the same link may be opened twice, and a journey may come back home. */
@@ -52,6 +93,6 @@ export const joined = (here: Luggage, there: Luggage): Luggage => ({
   sleigh: isNew(here.nights) ? there.sleigh : here.sleigh,
   team: isNew(here.nights) ? there.team : here.team,
   distance: Math.max(here.distance, there.distance),
-  daily: laterDay(here.daily, there.daily),
+  daily: joinedDays(here.daily, there.daily),
   logbook: fuller(here.logbook, there.logbook),
 });

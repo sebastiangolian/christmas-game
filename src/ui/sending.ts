@@ -7,8 +7,9 @@ export const canShareFiles = (): boolean => navigator.canShare?.({ files: [new F
 /** A phone gives a picture to its apps; a computer keeps it as a file. */
 export const sendsPictures = (): boolean => canShareFiles() && isPhone();
 
-/** Closing the list of apps is no error. */
-const share = (data: ShareData): Promise<void> => navigator.share(data).catch(() => undefined);
+/** Whether the phone took it. Closing the list of apps is no error. */
+const share = (data: ShareData): Promise<boolean> =>
+  navigator.share(data).then(() => true, (error: unknown) => error instanceof DOMException && error.name === 'AbortError');
 
 export const sendPicture = (picture: HTMLCanvasElement, way: 'save' | 'share', name: string, title?: string): void =>
   picture.toBlob((blob) => {
@@ -24,10 +25,7 @@ export const sendPicture = (picture: HTMLCanvasElement, way: 'save' | 'share', n
 
 /** What has become of a link: the phone has taken it, or it is copied, or somebody has to copy it by hand. */
 export const sendLink = async (link: string, text: string): Promise<'shared' | 'copied' | 'shown'> => {
-  if (isPhone() && 'share' in navigator) {
-    await share({ title: 'Starlight Sleigh', text, url: link });
-    return 'shared';
-  }
+  if (isPhone() && 'share' in navigator && (await share({ title: 'Starlight Sleigh', text, url: link }))) return 'shared';
   try {
     await navigator.clipboard.writeText(link);
     return 'copied';

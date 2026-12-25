@@ -59,6 +59,7 @@ export const readAmount = (data: unknown): number => (typeof data === 'number' &
 
 export const readNights = (data: unknown): Progress => {
   const nights: Progress = {};
+  if (typeof data !== 'object' || Array.isArray(data)) return nights;
   for (const [id, night] of Object.entries((data ?? {}) as Record<string, Partial<Record<keyof NightRecord, unknown>> | null>)) {
     const rating = ([1, 2, 3] as const).find((value) => value === night?.rating) ?? 0;
     const wishes = Array.isArray(night?.wishes) ? [0, 1, 2].filter((n) => (night.wishes as unknown[]).includes(n)) : [];

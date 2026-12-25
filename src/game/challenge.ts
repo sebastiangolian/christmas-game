@@ -25,9 +25,9 @@ const LEVEL_SIGNS: readonly Level[] = ['classic', 'gentle', 'daring'];
 const KEY = 'race=';
 
 /** No flight is older than the game. */
-const FIRST_DAY = '2026-12-01';
+export const FIRST_DAY = '2026-12-01';
 
-const isDay = (text: string): boolean => {
+export const isDay = (text: string): boolean => {
   const time = /^\d{4}-\d\d-\d\d$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : NaN;
   // Some browsers read the 31st of February as a day in March.
   return Number.isFinite(time) && text >= FIRST_DAY && new Date(time).toISOString().startsWith(text);

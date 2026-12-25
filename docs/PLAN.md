@@ -74,7 +74,7 @@ chase for points in between the chimneys. No star depends on it.
 | Workshop | Twelve sleighs for stars, one for wreaths, two for crowns |
 | Your tree | Every night with a star hangs a keepsake on the tree at the end of every flight, a crown puts it into a golden ring. The own tree stands in the workshop and gets its lights piece by piece |
 | Logbook | All presents ever delivered and the whole way flown, also with friends. A word at round numbers |
-| Another device | The journey as a link of about 1000 letters behind the `#`. Both journeys are joined night by night: the better result, all wishes, the longer row of days. The same link twice changes nothing |
+| Another device | The journey as a link of at most 1500 letters behind the `#`. Both journeys are joined night by night: the better result, all wishes, rows of days that touch become one. Only known nights and numbers that can be true are read, because a link comes from anywhere. The same link twice changes nothing |
 | Pictures | In a pause the camera goes around the sleigh. The picture is saved without buttons and marks |
 | Postcard | A picture of the lit tree with a greeting and a name, to save or share |
 
