@@ -1,4 +1,5 @@
 import { FEWEST_PLAYERS, MOST_PLAYERS, PLAYER_NAME, type Party, type Player } from '../../game/party';
+import type { Duel } from '../../game/duel';
 import { icons } from '../icons';
 import { escape } from '../text';
 import { number } from './parts';
@@ -21,6 +22,7 @@ export const gather = (players: readonly (Player & { seat?: number })[], courses
         <h2 id="panel-title">Play together</h2>
       </header>
       <button type="button" class="two" data-action="two">${icons.sleigh}<span>Two on one sleigh<small>One steers, the other throws. Five hearts, on the journey.</small></span></button>
+      <button type="button" class="two" data-action="duel">${icons.race}<span>Two sleighs side by side<small>Both at once, for the first two names below. On one keyboard, with gamepads or on a tablet.</small></span></button>
       <h3>Or one after another</h3>
       <p>You take turns on the same course, each beside the ghost of the leader.</p>
       ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(players.find(({ seat }) => seat === unfinished.turn)?.name.trim() || unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
@@ -33,6 +35,24 @@ export const gather = (players: readonly (Player & { seat?: number })[], courses
         <span class="small">About ${Math.ceil(players.length * courses * FLIGHT_MINUTES)} minutes</span>
       </div>
       <div class="buttons"><button type="button" ${unfinished ? '' : 'class="main-button" data-focus'} data-action="party">${unfinished ? 'Begin a new game' : `${icons.play} Begin`}</button></div>
+    </section>`;
+};
+
+/** A race of two is over. */
+export const duel = ({ racers, flights, winner, middles, night }: Duel): string => {
+  const name = (player: 0 | 1): string => escape(racers[player].name);
+  const firsts = (player: 0 | 1): number => [...middles.values()].filter((who) => who === player).length;
+  const order = (winner === 0 || winner === null ? [0, 1] : [1, 0]) as (0 | 1)[];
+  return `
+    <section class="panel party" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <p class="eyebrow">Side by side, ${night.name}</p>
+      <h2 id="panel-title">${winner === null ? 'A draw!' : `${name(winner)} wins!`}</h2>
+      <ol class="standings" aria-label="Standings">${order.map((player, i) => `<li><i>${winner === null ? '' : `${i + 1}.`}</i><span>${name(player)}<small>${flights[player].delivered} presents, ${firsts(player)} golden</small></span><b>${number.format(flights[player].score)}</b></li>`).join('')}</ol>
+      <div class="buttons">
+        <button type="button" class="main-button" data-action="duel" data-focus>${icons.play} Once more</button>
+        <button type="button" data-action="gather">Change the players</button>
+        <button type="button" data-action="title">Finish</button>
+      </div>
     </section>`;
 };
 

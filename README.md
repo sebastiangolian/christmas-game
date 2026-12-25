@@ -67,6 +67,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 ### With others
 
 - **Play together** on the title: two to six people take turns with one sleigh, small children on a gentle flight, and meet on the podium. You can close the game halfway and go on later from the title.
+- **Two sleighs side by side**, under Play together: both fly at once, each over the own half of the valley, and the halves are the same as in a mirror. The golden chimneys in the middle belong to whoever is first. W A S D and Space against the arrow keys and Enter, a gamepad each, or a half of the tablet each. Santa can throw for a small child.
 - **Two on one sleigh**, under Play together or beside Gentle on the map: one steers, the other throws, with five hearts. On one keyboard, with a mouse and a keyboard, with two gamepads, or with four hands on a tablet.
 - **Give a flight**: choose a land and a surprise, write a few words and send the link. Your friend unwraps the present, flies it, and can send it back as a challenge.
 - **Send to a friend** on the result makes a postcard of the tree, or a **challenge**: a link that holds your flight, so a friend can race your sleigh. Over Endless Night the one who flies further wins. No account and no server.

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { FlightEvent } from '../game/events';
+import { Mirrored, type Duel } from '../game/duel';
 import type { Flight } from '../game/flight';
 import { Actors, partyColors } from './actors';
 import { firework } from './fireworks';
@@ -15,7 +16,7 @@ import type { Keepsake } from '../game/keepsakes';
 import { landAt } from '../game/nights';
 import { landBetween, LANDS, type LandLook } from './lands';
 import { shared } from './materials';
-import { SLEIGHS, type SleighLook } from '../game/sleighs';
+import { otherSleigh, SLEIGHS, type SleighLook } from '../game/sleighs';
 import { TEAMS, type Team } from '../game/teams';
 import { pointScale, Sparks } from './points';
 import { MagpieView } from './magpie';
@@ -111,6 +112,10 @@ export class Stage {
   private post: Post | null = null;
   /** 0 behind the sleigh, 1 in front of the tree. */
   private farewell = 0;
+  private dressed: { look: SleighLook; team: Team };
+  /** Two sleighs at once, and what belongs to the one on the left. */
+  private duel: Duel | null = null;
+  private second: { actors: Actors; sleigh: SleighView } | null = null;
   /** The fog of the harbour and its lamps, as in `Flight.air`. */
   private air = 0;
   /** The free part of the window that the camera fills, also while it moves away again. */
@@ -159,6 +164,7 @@ export class Stage {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.snowfall = new Snowfall(Math.ceil(QUALITY.high.snow * MOST_SNOW));
+    this.dressed = { look, team };
     this.sleigh = new SleighView(look, team);
     const { shadow } = this.moonlight;
     shadow.mapSize.setScalar(2048);
@@ -193,14 +199,15 @@ export class Stage {
   }
 
   /** Puts a new flight on the stage, and an earlier one that flies along. */
-  show(flight: Flight, rival: Rival | null = null): void {
+  show(flight: Flight, rival: Rival | null = null, duel: Duel | null = null): void {
     this.flight = flight;
+    this.pairUp(duel);
     this.farewell = 0;
     this.dawn = 0;
     this.air = flight.air;
     this.world?.dispose();
     const land = this.enterLand(flight, true);
-    this.world = new World(flight.course, this.quality);
+    this.world = new World(duel ? new Mirrored(flight.night, flight.seed) : flight.course, this.quality);
     this.scene.add(this.world.group);
     this.world.update(flight.s, true);
     this.setWeather(land);
@@ -323,6 +330,7 @@ export class Stage {
 
   changeSleigh(look: SleighLook, team: Team): void {
     this.sleigh.dispose();
+    this.dressed = { look, team };
     this.sleigh = new SleighView(look, team);
     this.scene.add(this.sleigh.group);
   }
@@ -367,6 +375,24 @@ export class Stage {
     return { x: (point.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - point.y * 0.5) * window.innerHeight };
   }
 
+  /** A race of two: another sleigh, and everything that belongs to it on the left half. */
+  private pairUp(duel: Duel | null): void {
+    this.second?.actors.dispose();
+    this.second?.sleigh.dispose();
+    this.second = null;
+    this.duel = duel;
+    this.actors.partner = null;
+    if (!duel) return;
+    const [left, right] = duel.flights;
+    const actors = new Actors();
+    actors.group.scale.x = -1;
+    actors.partner = { flight: right, isSecond: true };
+    this.actors.partner = { flight: left, isSecond: false };
+    const sleigh = new SleighView(otherSleigh(this.dressed.look), this.dressed.team);
+    this.second = { actors, sleigh };
+    this.scene.add(actors.group, sleigh.group);
+  }
+
   /** The flight reached the tree: light it up to the share of delivered presents. */
   celebrate(share: number, rating: number, fresh: readonly Keepsake[] = []): void {
     if (!this.finale) return;
@@ -383,13 +409,15 @@ export class Stage {
     if (this.landLook) this.setWeather(this.landLook);
   }
 
-  react(event: FlightEvent): void {
+  /** `left`: of the first player in a race of two. */
+  react(event: FlightEvent, left = false): void {
     const flight = this.flight!;
+    const sleigh = left && this.second ? this.second.sleigh : this.sleigh;
     if (event.type === 'delivered') {
       const { x } = event;
       const { y, s, gold } = event.target;
       this.burst(x, y + 0.5, s, partyColors(event.target.id * 7 + 3), event.perfect || gold ? 90 : 45, event.perfect ? 11 : 8);
-      this.sleigh.celebrate();
+      sleigh.celebrate();
       const colors = partyColors(event.target.id * 7 + 3);
       this.fountains.push({ x, y, s, left: 1.6, colors });
       // The sleigh flies over the chimney and hides it, so the thanks go up where the player looks.
@@ -402,14 +430,14 @@ export class Stage {
       const { x, y, s } = event.star;
       this.burst(x, y, s + 0.8, DARE_COLORS, 16, 6, 0.35, flight.speed);
     } else if (event.type === 'dare') {
-      this.sleigh.celebrate();
+      sleigh.celebrate();
       this.burst(flight.x, flight.y + 1, flight.s + 4, DARE_COLORS, 80, 12, 0.7, flight.speed);
     } else if (event.type === 'pickup') {
       const { x, y, s } = event.pickup;
       this.burst(x, y, s, [new THREE.Color('#ffffff'), new THREE.Color('#ff9ad0'), new THREE.Color('#8fe8ff')], 50, 8, 0.5, flight.speed);
     } else if (event.type === 'caught') {
       const { x, y, s } = event.loot;
-      this.sleigh.celebrate();
+      sleigh.celebrate();
       this.burst(x, y, s, partyColors(event.loot.id * 19 + 4), 55, 9, 0.6, flight.speed);
     } else if (event.type === 'magpie-gone' && event.points) {
       for (let i = 0; i < 4; i++) this.burst(flight.x + (i - 1.5) * 7, 18 + (i % 2) * 4, flight.s + 30, partyColors(i * 23 + 1), 70, 13, 0.9, flight.speed);
@@ -430,7 +458,7 @@ export class Stage {
       this.burst(event.hazard.x, Math.min(flight.y, 20), event.hazard.s, [new THREE.Color('#ffffff'), new THREE.Color('#ffb13c')], 110, 14, 0.6, flight.speed * 0.5);
     } else if (event.type === 'heart') {
       this.giant?.beat();
-      this.sleigh.celebrate();
+      sleigh.celebrate();
       this.burst(event.x, event.y, event.s - 8, HEART_COLORS, 60, 11, 0.8, flight.speed);
     } else if (event.type === 'warm') {
       this.shake = 0.7;
@@ -441,20 +469,20 @@ export class Stage {
       if (event.hit) for (let i = 0; i < (event.left > 5 ? 1 : 2); i++) firework(this.sparks, { x: Math.sign(event.x) * (i ? -1 : 1) * (12 + i * 9), y: 34 + (10 - event.left) * 1.2, z: -event.s - 45, force: 17, size: 2.2, sparks: 70, carry: flight.speed * 0.5 });
     } else if (event.type === 'crown') {
       if (event.hit) {
-        this.sleigh.celebrate();
+        sleigh.celebrate();
         for (let i = 0; i < 3; i++) this.burst(event.x, event.y, event.s - 2, CROWN_COLORS, 60, 9 + i * 5, 0.9);
       } else this.burst(event.x, event.y, event.s, [new THREE.Color('#dfe9ff')], 22, 5, 0.6);
     } else if (event.type === 'lit') {
       const { x, s } = event.buoy;
       this.burst(x, 9.5, s + 2, LAMP_COLORS, event.count === event.all ? 110 : 60, event.count === event.all ? 14 : 9, 0.6, flight.speed * 0.8);
-      if (event.count === event.all) this.sleigh.celebrate();
+      if (event.count === event.all) sleigh.celebrate();
     } else if (event.type === 'friend') {
       const { x, s, id } = event.snowman;
       this.burst(x, 5, s, partyColors(id * 5 + 1), 50, 8);
     } else if (event.type === 'feast') {
       this.burst(event.x, event.target.y + 0.5, event.target.s, partyColors(event.target.id * 7 + event.count), event.isFull ? 110 : 35, event.isFull ? 12 : 7);
     } else if (event.type === 'loaded') {
-      this.sleigh.celebrate();
+      sleigh.celebrate();
       const colors = partyColors(event.count * 13 + 5);
       this.burst(event.x, event.y + 0.6, event.s, colors, 60, 9, 0.6, flight.express!.speed);
     } else if (event.type === 'express') {
@@ -479,6 +507,8 @@ export class Stage {
     world.update(flight.s, false, this.view ? VIEW_BEHIND : 1);
     this.snowfall.around = this.sleigh.seenFromAround = this.view !== null;
     this.actors.update(flight, time, dt, showAim, this.portrait !== null, this.view !== null);
+    const left = this.duel?.flights[0];
+    if (left) this.second!.actors.update(left, time, dt, showAim, false, this.view !== null);
     const { finale } = this;
     this.liftFog(flight, land, dt);
     this.meetGiant(flight, land, time, dt);
@@ -491,6 +521,10 @@ export class Stage {
       finale?.running ? finale.sleigh(flight, flight.speed) : { x: flight.x, y: flight.y, z: -flight.s, vx: flight.vx, vy: flight.vy, speed: flight.speed },
       time, dt, this.sparks, flight.safe > 0 && flight.phase === 'flying' && !this.view, flight.comet > 0,
     );
+    if (left) {
+      const at = finale?.running ? finale.sleigh({ x: left.x, y: left.y + 2 }, left.speed) : { x: left.x, y: left.y, z: -left.s, vx: left.vx, vy: left.vy, speed: left.speed };
+      this.second!.sleigh.update({ ...at, x: -at.x, vx: -at.vx, heading: -('heading' in at ? at.heading : 0) }, time + 1.7, dt, this.sparks, left.safe > 0 && left.phase === 'flying' && !this.view, false);
+    }
     this.ghost?.update(flight, time, dt);
     this.magpie?.update(flight, time, dt);
     if (this.train?.update(flight.express!, flight.s, dt, this.sparks)) this.onWhistle();
@@ -520,6 +554,7 @@ export class Stage {
     this.ghost?.dispose();
     this.magpie?.dispose();
     this.post?.dispose();
+    this.pairUp(null);
     this.actors.dispose();
     this.sleigh.dispose();
     this.renderer.dispose();
@@ -528,9 +563,12 @@ export class Stage {
   private moveCamera(flight: Flight, time: number, dt: number): void {
     const boost = flight.comet > 0 ? 1 : 0;
     const upright = clamp(1.2 - this.camera.aspect, 0, 0.7);
-    this.eye.x = damp(this.eye.x, flight.x * 0.78, 7, dt);
-    this.eye.y = damp(this.eye.y, flight.y * 0.82 + 12 + upright * 3, 6, dt);
-    const back = 12.5 + upright * 5 - boost * 1.5;
+    const left = this.duel?.flights[0];
+    // Both sleighs of a race stay in the picture: from the middle between them, and from further away.
+    const [x, y] = left ? [(flight.x - left.x) * 0.4, (flight.y + left.y) / 2] : [flight.x, flight.y];
+    this.eye.x = damp(this.eye.x, x * 0.78, 7, dt);
+    this.eye.y = damp(this.eye.y, y * 0.82 + 12 + upright * 3 + (left ? 1.5 + upright * 6 : 0), 6, dt);
+    const back = 12.5 + upright * 5 - boost * 1.5 + (left ? 4 + upright * 14 : 0);
     this.eye.z = -flight.s + back;
     this.shake = Math.max(0, this.shake - dt * 2.4);
     const rattle = this.still ? 0 : this.shake * this.shake * 0.8;
@@ -539,7 +577,7 @@ export class Stage {
       this.eye.y + Math.sin(time * 73) * rattle,
       this.eye.z,
     );
-    this.look.set(flight.x * 0.62, this.eye.y - 13, -flight.s - 26);
+    this.look.set(x * 0.62, this.eye.y - 13, -flight.s - 26);
     this.camera.up.set(this.still ? 0 : Math.sin(-clamp(flight.vx / 19, -1, 1) * 0.045), 1, 0);
     if (this.finale?.running) {
       // Glide to a place from where the whole tree is visible.

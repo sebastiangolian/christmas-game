@@ -58,6 +58,8 @@ export interface Night {
   countdown?: boolean;
   /** The magpie comes with stolen presents after this many metres, on an endless night again and again. */
   magpieAt?: number;
+  /** Two sleighs at once: every house stands on the right half or in the middle, and nothing needs the whole valley. */
+  duel?: boolean;
   /** Headline after a night that ends a part of the story. */
   ending?: string;
   /** Share of golden chimneys, chance of a pick-up in 80 metres, and which ones. */

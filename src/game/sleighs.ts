@@ -50,4 +50,7 @@ export const SLEIGHS: readonly [SleighLook, ...SleighLook[]] = [
   { id: 'advent', name: 'Advent', stars: 0, windows: 24, body: '#0f6142', dark: '#07301f', trim: '#ffd45c', cushion: '#cf2233', coat: RED, dust: '#ffd977', dustEnd: '#7dff9a', pattern: 'wreath', glow: 0.18 },
 ];
 
+/** For a second sleigh in the same picture: one that nobody takes for the first. */
+export const otherSleigh = ({ id }: SleighLook): SleighLook => sleighById(id === 'classic' || id === 'candlelight' || id === 'forest' || id === 'candy' ? 'ice' : 'classic');
+
 export const sleighById = (id: string): SleighLook => SLEIGHS.find((look) => look.id === id) ?? SLEIGHS[0];

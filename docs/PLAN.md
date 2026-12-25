@@ -105,6 +105,7 @@ chase for points in between the chimneys. No star depends on it.
 | Ghost | Whoever has beaten all three flies against the own best flight, with the lead in points at the same place. The same on today's flight and on daring ones |
 | Challenge | A link that holds a flight: place and points every 20 metres in about 500 letters behind the `#`. Same course, same rules, no server |
 | Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is. Nothing ends an evening for good but "Finish": it waits on the title |
+| Two sleighs side by side | Both at once in one picture (`src/game/duel.ts`). There is only one half of a course: both flights take place on it, and the first player sees it in a mirror, so it is the same for both. Every fifth chimney stands in the middle for whoever throws first. Hearts do not count, a hit costs the multiplier, and nobody falls behind. A land has to have two kinds of dangers that fit on one half |
 | Two on one sleigh | One steers, the other throws. Whoever throws cannot take the steering away: beside the arrow keys the mouse only throws, beside a steering mouse only Space throws |
 | Workshop | Twelve sleighs for stars, one for wreaths, two for crowns, two for beaten opponents, two for windows of the calendar |
 | Your tree | Every night with a star hangs a keepsake on the tree at the end of every flight, a crown puts it into a golden ring. The own tree stands in the workshop and gets its lights piece by piece |

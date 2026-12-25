@@ -308,6 +308,35 @@ button:disabled { opacity: 0.35; cursor: default; }
 .podium [data-place='1'] b { height: 6rem; background: linear-gradient(#ffd45c, #b9791c); color: #3a2205; }
 .podium [data-place='2'] b { height: 4.4rem; background: linear-gradient(#e6edff, #8093c4); color: #1b2750; }
 
+/* Two sleighs side by side: everything of a player is on the own side */
+.duel { position: fixed; inset: 0; pointer-events: none; padding: max(0.8rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 20rem) minmax(0, 1fr); gap: 0 1.2rem; align-items: start; text-shadow: 0 1px 6px rgb(5 10 35 / 0.75); }
+.duel[hidden] { display: none; }
+.duel button { pointer-events: auto; }
+.duel-middle { display: grid; justify-items: center; gap: 0.6rem; padding-top: 0.6rem; }
+.duel-middle .route { width: calc(100% - 1.8rem); }
+.duel-middle p { width: max-content; max-width: 46vw; text-align: center; text-wrap: balance; font-weight: 650; background: var(--glass); border: 1px solid var(--edge); border-radius: 1.2rem; padding: 0.35rem 0.9rem; }
+.duel p:empty { display: none; }
+.racer { display: grid; justify-items: start; gap: 0.1rem; }
+.racer[data-player='1'] { justify-items: end; text-align: right; }
+.racer-name { display: flex; align-items: center; gap: 0.5rem; max-width: 100%; font-weight: 700; font-size: 1.1rem; background: var(--glass); border: 1px solid var(--edge); border-radius: 99px; padding: 0.15rem 0.8rem; }
+.racer-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.racer-name i { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--own); border: 2px solid #fff; }
+.racer > b { font-size: 2.3rem; line-height: 1.2; font-variant-numeric: tabular-nums; -webkit-text-stroke: 0.2em rgb(16 14 52 / 0.72); paint-order: stroke fill; stroke-linejoin: round; }
+.racer-more { display: flex; align-items: center; gap: 0.8rem; }
+.racer-more .tally { padding-top: 0; }
+.racer em { font-weight: 800; font-size: 1.7rem; color: var(--gold); }
+.racer em:empty { display: none; }
+.racer p { margin-top: 0.5rem; max-width: 100%; font-weight: 600; background: var(--glass); border: 1px solid var(--edge); border-radius: 1.2rem; padding: 0.45rem 0.9rem; line-height: 1.7; }
+@media (max-width: 640px) and (orientation: portrait) {
+  .duel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; align-content: start; padding-inline: max(0.8rem, env(safe-area-inset-left)) max(0.8rem, env(safe-area-inset-right)); }
+  .duel-middle { grid-column: 1 / -1; grid-row: 1; padding: 0.3rem 0.8rem 0; }
+  .duel-middle p { max-width: 90vw; }
+  .racer p { line-height: 1.5; font-size: 0.95rem; }
+}
+kbd { font: 700 0.9em/1 var(--body, inherit); display: inline-block; min-width: 1.6em; padding: 0.25em 0.4em; text-align: center; border-radius: 0.4em; background: #f1f5ff; color: #1b2750; box-shadow: 0 0.15em 0 #8fa0cf; text-shadow: none; }
+.standings small { display: block; color: var(--dim); font-weight: 500; }
+body[data-state='ending'] .duel :is(.round, .duel-middle p) { opacity: 0; }
+
 /* A window for every day */
 .menus[data-open='calendar'] { pointer-events: auto; background: rgb(6 12 38 / 0.35); }
 .menus[data-open='calendar'] .panel { width: min(46rem, 100%); margin: auto; }

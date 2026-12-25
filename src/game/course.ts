@@ -197,6 +197,11 @@ const weighted = <K extends string>(random: Random, weights: Partial<Record<K, n
 
 const lastArchOf = ({ hazards }: Chunk): number => hazards.reduce((last, { kind, s }) => (kind === 'arch' ? Math.max(last, s) : last), -Infinity);
 
+/** In a race of two nothing that both could want hangs closer to the middle. */
+const BESIDE = 5;
+/** In a race of two: this chimney stands in the middle. */
+export const isMiddle = (id: number): boolean => id % 5 === 4;
+
 /** World position of a chimney mouth, on level ground. */
 export const chimneyOf = (house: Pick<House, 'kind' | 'x' | 's' | 'facing'>) => {
   const { chimney } = HOUSES[house.kind];
@@ -263,14 +268,25 @@ export class Course {
       const facing = random.sign();
       const id = targetHouses.length;
       const house: House = { kind, x: previous && beat < 0.8 ? this.besideX(previous.x) : this.nextX(previous?.x ?? 0, at - (previous?.s ?? 0), ramp(night.speed, difficulty(night, at))), s: at, facing, look: random.int(0, 99) };
+      if (night.duel) this.keepRight(house, id, previous?.x ?? 0);
       const { golds = 0.16 } = night;
       // The first ones are plain, so that a golden one is a surprise; on a golden night all are.
-      const gold = golds === 1 || (id > 3 && random.chance(golds));
+      const gold = golds === 1 || (id > 3 && random.chance(golds)) || (night.duel === true && isMiddle(id));
       targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold } });
       // In a flight through many lands a house is marked as soon as the next one is known.
       if (night.lands && id) this.markFeast(id - 1, landAt(night, targetHouses[id - 1]!.s).land === 'pole' ? ENDLESS_FEASTS : 0);
     }
     return targetHouses;
+  }
+
+  /** For a race of two: on the right half, and now and then exactly in the middle. */
+  private keepRight(house: House, id: number, before: number): void {
+    if (isMiddle(id)) house.x -= chimneyOf(house).x;
+    // A clear move from one to the next, as on every course.
+    else for (let attempt = 0; attempt < 12; attempt++) {
+      house.x = this.random.range(5.5, 13);
+      if (Math.abs(house.x - before) > 3) return;
+    }
   }
 
   /** Some houses are special, but not where something else already asks for all the attention. */
@@ -603,7 +619,7 @@ export class Course {
     const density = land === 'pines' || land === 'peaks' ? 0.3 : land === 'clouds' ? 0.42 : 0.72;
     for (let row = 0; row < CHUNK / ROW; row++) {
       const s = start + (row + 0.5) * ROW;
-      for (const side of [-1, 1] as const) {
+      for (const side of night.duel ? ([1] as const) : ([-1, 1] as const)) {
         const x = side * random.range(6.5, 12.5);
         const facing = random.sign();
         const kind = weighted(random, madeOf(night, start).houses);
@@ -644,6 +660,12 @@ export class Course {
         if (Math.abs(path.x + side * room) > HALF_WIDTH) side = -side as 1 | -1;
         hazard.x = clamp(path.x + side * (room + random.range(0, kind === 'rocket' ? 3 : 5)), -HALF_WIDTH, HALF_WIDTH);
         if (kind === 'snowman') hazard.x = random.sign() * random.range(2, 4);
+        // On one half: inside or outside of the way. The middle stays open for both.
+        if (night.duel) {
+          const [out, inside] = [path.x + room + random.range(0, 3), path.x - room - random.range(0, 3)];
+          hazard.x = out <= HALF_WIDTH && (side > 0 || inside < 4.5) ? out : inside;
+          if (hazard.x < 4.5) continue;
+        }
       }
       // Most rockets go up right when a sleigh without a delay comes by.
       if (kind === 'rocket' && Number.isFinite(night.length)) hazard.phase = rocketPhase(arrival(night, s), random.range(0.62, 0.92));
@@ -693,7 +715,7 @@ export class Course {
       const y = clamp(path.y + random.range(-1, 3), MIN_Y + 1, MAX_Y - 1);
       chunk.stars = chunk.stars.filter((star) => Math.hypot(star.s - s, star.x - x) > 3);
       const blocked = chunk.hazards.some((hazard) => Math.abs(hazard.s - s) < 9 && Math.abs(hazard.x - x) < 7);
-      if (!blocked) chunk.pickups.push({ id: chunk.index, kind, x, y, s });
+      if (!blocked && !(this.night.duel && x < BESIDE)) chunk.pickups.push({ id: chunk.index, kind, x, y, s });
     }
     const { giantAt, harsh } = this.night;
     const s = (giantAt ?? 0) - COCOA_BEFORE_GIANT;
@@ -716,6 +738,7 @@ export class Course {
 
   /** A second line of stars for whoever is not afraid. The good line stays as it is. */
   private addDare(chunk: Chunk, start: number, end: number): void {
+    if (this.night.duel) return;
     // On the very first night nobody has to choose before they know how to fly.
     if (this.night.id === NIGHTS[0].id && start < FIRST_TRAIL) return;
     const half = (DARE.count - 1) / 2;
@@ -764,7 +787,7 @@ export class Course {
       const { x, y } = this.guide(s);
       // Whoever is thrown up by a jelly would fly over it.
       const free = [...chunk.hazards, ...chunk.pickups].every((thing) => Math.abs(thing.s - s) > 15) && this.spotsAt(s).every((spot) => s < spot.s - 16 || s > spot.s + (spot.kind === 'jelly' ? 42 : 24));
-      if (!free) continue;
+      if (!free || (this.night.duel && x < BESIDE)) continue;
       chunk.wreaths.push({ id: chunk.index, x, y: clamp(y + random.range(-1.5, 1.5), MIN_Y + 1.5, MAX_Y - 1.5), s });
       return;
     }

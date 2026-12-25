@@ -5,6 +5,7 @@ import { Sound } from './audio/sound';
 import { endlessCourse, isDay, metresOf, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dayName, monthOf, openCount, starsOn } from './game/calendar';
 import { dailyFlight, dayOf, isNewYear } from './game/daily';
+import { Duel, DUEL_LANDS, duelNight } from './game/duel';
 import { giftCourse, giftNight, isGift, writeGift, type Gift } from './game/gift';
 import { HALF_WIDTH, xOf, type Target } from './game/course';
 import { Flight, STEP, type Controls } from './game/flight';
@@ -16,11 +17,12 @@ import { Party, partyNights } from './game/party';
 import { autopilot, Errands } from './game/pilot';
 import { rate, RATING_STEPS } from './game/rating';
 import { firstAbove, flightOf, opponentsOver } from './game/rivals';
-import { sleighById } from './game/sleighs';
+import { otherSleigh, sleighById } from './game/sleighs';
 import { teamById } from './game/teams';
 import { Trace, type Rival } from './game/trace';
 import { courseOf, keep, longestKey } from './homecoming';
 import { Inbox } from './inbox';
+import { DuelInput } from './duelInput';
 import { Input } from './input';
 import { joined, writeJourney, type Luggage } from './journey';
 import { arrowOf, moveFocus, PadMenu } from './menuKeys';
@@ -31,6 +33,7 @@ import { granted, isLost, isSure, progressOf, wishesOf } from './game/wishes';
 import { currentSleigh, currentTeam, hasTeam, isComplete, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newTeams, grant, record, suggested, totalStars, triumphOf, type Progress, type Triumph } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Settings, type Volume } from './store';
+import { DuelHud, howTo } from './ui/duelHud';
 import { Hud, ROLES } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Orbit, type OrbitStep } from './ui/orbit';
@@ -102,6 +105,10 @@ export class Game {
   private landed: Flight | null = null;
   /** Several players take turns. */
   private party: Party | null = null;
+  /** Two sleighs at once. `flight` is the one on the right. */
+  duel: Duel | null = null;
+  private readonly duelInput: DuelInput;
+  private readonly duelHud: DuelHud;
   /** Pieces for the tree that this flight has brought. */
   private fresh: Keepsake[] = [];
   private readonly orbit: Orbit;
@@ -135,6 +142,8 @@ export class Game {
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action, night) => this.act(action, night), (name) => this.sign(name));
     this.input = new Input(this.surface, () => this.flight, () => this.back(), (x, y) => this.flyTo(x, y));
+    this.duelInput = new DuelInput(this.surface, (player) => this.duel?.placeOf(player) ?? { x: 0, y: 14 }, () => this.duel !== null && this.state === 'flying');
+    this.duelHud = new DuelHud(() => this.pause());
     this.orbit = new Orbit(this.surface);
     root.append(this.hud.element, this.hud.spoken, this.menus.element);
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.unlock(), { capture: true });
@@ -291,6 +300,41 @@ export class Game {
     this.enter('flying');
   }
 
+  /** Two sleighs side by side, over a course that nobody knows. */
+  private race(night: Night, racers: Duel['racers']): void {
+    this.duel = new Duel(night, racers);
+    this.night = night;
+    this.flight = this.duel.flights[1];
+    this.level = 'classic';
+    [this.past, this.rival, this.party, this.counts, this.fresh] = [null, null, null, false, []];
+    this.trace = new Trace();
+    const own = currentSleigh(this.saved.nights, this.saved.sleigh, openCount(this.saved.windows));
+    this.duelHud.begin(this.duel, [otherSleigh(own).body, own.body]);
+    this.stage.keepsakes = keepsakes(this.saved.nights);
+    this.stage.friends = this.saved.logbook.friends;
+    this.stage.show(this.flight, null, this.duel);
+    this.input.begin(false);
+    this.duelInput.reset();
+    // Both need a moment to find their keys.
+    this.hold = READY;
+    this.enter('flying');
+  }
+
+  /** A new race for the first two of the list, over a land that is open. */
+  private challengeEachOther(): void {
+    const { saved } = this;
+    if (this.state === 'gather') {
+      saved.players = this.menus.evening.players;
+      save(saved);
+    }
+    const racers = ([0, 1] as const).map((i) => ({ name: saved.players[i]?.name || `Player ${i + 1}`, gentle: saved.players[i]?.gentle ?? false }));
+    const known = DUEL_LANDS.filter((night, i) => i < 2 || isOpen(saved.nights, night));
+    // Another land than the last time.
+    const others = known.filter(({ land }) => land !== this.duel?.night.land);
+    const seed = 1 + (Date.now() % 999_999);
+    this.race(duelNight(others[seed % others.length]!.land, seed), racers as [Duel['racers'][0], Duel['racers'][1]]);
+  }
+
   /** The player's settings, with what is meant only for now. */
   private get settings(): Settings {
     return { ...this.saved.settings, ...this.visit };
@@ -367,6 +411,7 @@ export class Game {
   resume(): void {
     if (this.state !== 'paused') return;
     this.input.reset();
+    this.duelInput.reset();
     // A moment to see where the sleigh is and to take the hands to the controls.
     this.hold = READY;
     this.enter('flying');
@@ -474,6 +519,7 @@ export class Game {
       Object.assign(this.saved.settings, { level: 'gentle', pair: false });
       save(this.saved);
     }
+    if (action === 'retry' && this.duel) return this.race(this.duel.night, this.duel.racers);
     if (action === 'child') return this.start(NIGHTS[0]);
     if (action === 'retry' || action === 'gentle') return this.start();
     if (action === 'accept') return this.start(nightOf(this.challenge!.course)!);
@@ -501,6 +547,8 @@ export class Game {
     if (action === 'map' && this.gift?.own) action = 'wrap';
     if (action === 'unpack' && this.luggage) this.unpack(this.luggage);
     this.dropLink();
+    if (action === 'duel') return this.challengeEachOther();
+    this.duel = null;
     if (action === 'party' || action === 'continue') return this.gatherParty(action === 'continue');
     this.party = null;
     if (action === 'fly' || action === 'dare' || action === 'usual') this.start(id);
@@ -724,7 +772,12 @@ export class Game {
     hud.element.inert = state !== 'flying';
     void this.keepAwake(state === 'flying');
     this.sound.hush(this.still);
-    hud.element.hidden = this.idle || state === 'camera' || state === 'result' || state === 'turn';
+    // It is only there during a race.
+    if (!this.duel) this.duelHud.element.remove();
+    else if (!this.duelHud.element.isConnected) hud.element.after(this.duelHud.element);
+    this.duelHud.element.inert = state !== 'flying';
+    this.duelHud.element.hidden = !this.duel || this.idle || state === 'camera' || state === 'duel';
+    hud.element.hidden = this.duel !== null || this.idle || state === 'camera' || state === 'result' || state === 'turn';
     document.body.dataset.state = state;
     if (state === 'title') {
       this.visit = {};
@@ -774,6 +827,11 @@ export class Game {
       menus.gather(this.saved.players, this.saved.courses, Party.read(this.saved.party));
     } else if (state === 'turn') {
       menus.turn(this.party!);
+    } else if (state === 'duel') {
+      menus.duel(this.duel!);
+    } else if (state === 'paused' && this.duel) {
+      const { racers } = this.duel;
+      menus.pause(this.night, this.saved.settings, [], undefined, racers.map(({ name, gentle }, i) => `${escape(name)}: ${howTo(this.duelInput.hands[i]!, i as 0 | 1, gentle)}`).join('<br />'));
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name, this.pair ? ROLES[this.input.device] : undefined);
     else if (state === 'camera') menus.camera(sendsPictures(), this.input.device);
     else if (state === 'result') this.finish();
@@ -796,6 +854,11 @@ export class Game {
     this.trace.close(flight);
     this.landed = flight;
     this.log();
+    if (this.duel) {
+      this.saved.logbook = enter(this.saved.logbook, this.duel.flights[0]);
+      save(this.saved);
+      return this.enter('duel');
+    }
     if (party) {
       party.land(this.trace);
       this.saved.party = party.over ? null : party.toSaved();
@@ -940,6 +1003,7 @@ export class Game {
       this.hold -= dt;
       // Whoever steers already keeps steering; a throw would come too early.
       this.input.read();
+      this.duelInput.read();
     } else if (!this.still) {
       this.time += dt;
       // The rules follow the display exactly. Fixed steps would sometimes give a frame two of them and
@@ -955,10 +1019,35 @@ export class Game {
     this.sound.air(flying ? this.flight.speed : 0, flying ? this.flight.gust : 0, flying ? this.stage.storm : 0);
     this.sound.energy = !flying ? 0 : this.flight.giant ? 1 : (this.flight.multiplier - 1) / 4;
     this.hud.countIn(flying ? Math.ceil((this.hold / READY) * 3) : 0);
+    if (this.duel && !this.duelHud.element.hidden) {
+      this.duelHud.countIn(flying ? Math.ceil((this.hold / READY) * 3) : 0);
+      this.duelHud.update(this.duel, this.duelInput.hands, dt);
+    }
     if (!this.hud.element.hidden) {
       this.hud.update(this.flight, this.input.device, dt, this.rival);
       this.hud.showWanted(this.flight, (x, y, s) => this.stage.project(x, y, s));
     }
+  }
+
+  private stepDuel(duel: Duel, dt: number): void {
+    const [left, right] = duel.flights;
+    const pilot = (flight: Flight, turn: number): Controls => {
+      const { goal, ...rest } = autopilot(flight);
+      return { ...rest, goal: goal && { x: goal.x * turn, y: goal.y } };
+    };
+    duel.step(this.auto ? [pilot(left, -1), pilot(right, 1)] : this.duelInput.read(), dt);
+    for (const { player, event } of duel.drainEvents()) {
+      if (event.type === 'arrived') continue;
+      this.stage.react(event, player === 0);
+      this.sound.react(event);
+      if (event.type === 'hit') this.buzz(true);
+      this.duelHud.react(player, event, (x, y, s) => this.stage.project(x, y, s));
+    }
+    if (!duel.isOver) return;
+    this.sound.react({ type: 'arrived' });
+    this.wait = ENDING.arrived;
+    this.stage.celebrate(1, 3);
+    this.enter('ending');
   }
 
   private step(dt: number): void {
@@ -970,6 +1059,7 @@ export class Game {
       if (flight.phase !== 'flying') this.flight = this.demo();
       return;
     }
+    if (this.state === 'flying' && this.duel) return this.stepDuel(this.duel, dt);
     if (this.state === 'flying') {
       const controls: Controls = this.auto ? autopilot(flight) : this.input.read();
       flight.step(controls, dt);

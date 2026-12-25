@@ -1,6 +1,7 @@
 import type { Level } from '../game/rules';
 import type { Luggage } from '../journey';
 import type { Gift } from '../game/gift';
+import type { Duel } from '../game/duel';
 import type { Night } from '../game/nights';
 import { FEWEST_PLAYERS, MOST_PLAYERS, type Party, type Player } from '../game/party';
 import type { Result } from '../game/rating';
@@ -19,7 +20,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'two' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'two' | 'duel' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -287,6 +288,12 @@ export class Menus {
     this.open('result', together.turn(party));
     // The sleigh changes hands. An excited child that goes on pressing must not start the flight of the next one.
     this.waitForQuiet(TURN_PATIENCE);
+  }
+
+  /** A race of two is over. */
+  duel(duel: Duel): void {
+    this.open('result', together.duel(duel));
+    this.waitForQuiet();
   }
 
   pause(night: Night, settings: Settings, wishes: readonly WishState[], player?: string, roles?: string): void {
