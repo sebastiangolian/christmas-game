@@ -5,7 +5,7 @@ import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily'
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { HANGING, KEEPSAKES, keepsakeName, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
-import { daringNight, ENDLESS, landAt, NIGHTS, type Night } from './game/nights';
+import { daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot } from './game/pilot';
 import { rate, type Result } from './game/rating';
@@ -200,8 +200,9 @@ export class Game {
     // Today's flight is the same for everybody, and an endless one gets daring by itself.
     const wantedLevel = level === 'daring' && !NIGHTS.includes(night) ? 'classic' : level;
     this.level = challenge?.level ?? (party ? (party.players[party.turn]!.gentle ? 'gentle' : 'classic') : wantedLevel);
-    const course = this.level === 'daring' ? daringNight(night) : night;
-    this.flight = new Flight(course, night === ENDLESS ? Date.now() % 1e6 : course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : RULES[this.level]);
+    // The first flight without an end begins at home.
+    const course = this.level === 'daring' ? daringNight(night) : night === ENDLESS ? endlessNight(this.saved.distance ? Date.now() % 1e6 : 0) : night;
+    this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : RULES[this.level]);
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun.
     this.counts = !party && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === dayOf(new Date()) : isOpen(this.saved.nights, night)));
