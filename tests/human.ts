@@ -3,7 +3,7 @@ import { Random } from '../src/core/random';
 import { HALF_WIDTH, MAX_Y, MIN_Y } from '../src/game/course';
 import type { Controls, Flight } from '../src/game/flight';
 import { GIANT_FLIGHT } from '../src/game/giant';
-import { hazardPosition } from '../src/game/hazards';
+import { hazardPosition, isCurtain } from '../src/game/hazards';
 
 export interface Skill {
   /** Seconds until something seen changes what the hands do. */
@@ -50,11 +50,14 @@ export const human = (skill: Skill, seed: number): ((flight: Flight) => Controls
     if (giant && !giant.warm) wanted.x = giant.x(0.35);
     else if (flight.aim.crown !== null) wanted.x = flight.crown!.x(flight.time);
     else if (next) wanted.x = next.x;
+    // The arrows say over or under.
+    const curtain = flight.rules.calm ? undefined : flight.course.curtains.find(({ s }) => s > flight.s - 3 && s < flight.s + flight.speed * skill.sight * 1.4);
+    if (curtain) wanted.y = curtain.high ? 12 : 19.5;
     // A detour around the first danger on the line, back to the line when it is behind.
     for (const index of [0, 1]) {
       for (const hazard of flight.course.chunk(Math.floor(flight.s / 80) + index).hazards) {
         const ahead = hazard.s - flight.s;
-        if (ahead < -2 || ahead > flight.speed * skill.sight || hazard.kind === 'snowman' || misses(hazard.id)) continue;
+        if (ahead < -2 || ahead > flight.speed * skill.sight || hazard.kind === 'snowman' || isCurtain(hazard) || misses(hazard.id)) continue;
         const { x } = hazardPosition(hazard, flight.time);
         if (hazard.kind === 'arch') wanted.x = clamp(wanted.x, x - 4, x + 4);
         else if (Math.abs(x - wanted.x) < 5.2) wanted.x = x + (wanted.x >= x ? 5.2 : -5.2);

@@ -3,7 +3,7 @@ import type { PickupKind } from './course';
 import type { HouseKind } from './houses';
 
 export type Land = 'hollow' | 'pines' | 'harbour' | 'peaks' | 'city' | 'blizzard' | 'candy' | 'clouds' | 'pole' | 'newyear';
-export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese' | 'jack' | 'plane' | 'rocket';
+export type HazardKind = 'cloud' | 'balloon' | 'pine' | 'tower' | 'snowman' | 'arch' | 'lollipop' | 'geyser' | 'thunder' | 'geese' | 'jack' | 'plane' | 'rocket' | 'lanternsHigh' | 'lanternsLow';
 
 /** A value that changes from the start of a night to its end. */
 export type Ramp = readonly [start: number, end: number];
@@ -30,8 +30,8 @@ export interface Night {
   changing?: boolean;
   /** Goes up when the course changes. A ghost or a challenge of the old one would fly through the new houses. */
   edition?: number;
-  /** The rhythms of the editions before, the oldest first. Links that people have sent still lead to them. */
-  earlier?: readonly Night['rhythm'][];
+  /** What was different in the editions before, the oldest first. Links that people have sent still lead to them. */
+  earlier?: readonly Partial<Pick<Night, 'rhythm' | 'curtains'>>[];
   /** Metres between hazards. */
   hazardGap: Ramp;
   /** How much closer than usual clouds and balloons float to the good line, metres at the hardest point. */
@@ -42,6 +42,8 @@ export interface Night {
   giantAt?: number;
   /** For people who know the way: arches close behind one another, a snowman at the beginning, no cocoa before the giant. */
   harsh?: boolean;
+  /** Curtains of lanterns across the whole street. The way on is above or below them. */
+  curtains?: number;
   /** The magpie comes with stolen presents after this many metres, on an endless night again and again. */
   magpieAt?: number;
   /** Headline after a night that ends a part of the story. */
@@ -150,6 +152,9 @@ export const NIGHTS: readonly Night[] = [
     hazards: { tower: 3, balloon: 3, cloud: 2 },
     houses: { townhouse: 3, highrise: 3, gingerbread: 1 },
     magpieAt: 1050,
+    curtains: 5,
+    edition: 2,
+    earlier: [{ curtains: undefined }],
     wind: 1,
     daringly: { seed: 29 },
   },
@@ -184,7 +189,7 @@ export const NIGHTS: readonly Night[] = [
     // Three, five, three: before anybody gets used to it there is something else.
     rhythm: [0.6, 0.6, 1.8, 0.6, 0.6, 0.6, 0.6, 2.2, 0.6, 0.6, 1.8],
     edition: 3,
-    earlier: [undefined, [0.6, 0.6, 1.8]],
+    earlier: [{ rhythm: undefined }, { rhythm: [0.6, 0.6, 1.8] }],
     hazardGap: [66, 36],
     daring: 2.1,
     hazards: { geyser: 4, lollipop: 4, cloud: 1 },
@@ -222,7 +227,7 @@ export const NIGHTS: readonly Night[] = [
     gap: [58, 41],
     rhythm: RHYTHMS.gallop,
     edition: 3,
-    earlier: [undefined, [0.6, 1.2, 0.6, 1.6]],
+    earlier: [{ rhythm: undefined }, { rhythm: [0.6, 1.2, 0.6, 1.6] }],
     hazardGap: [62, 35],
     daring: 2.2,
     hazards: { jack: 4, plane: 3, pine: 2, snowman: 1 },
@@ -244,7 +249,7 @@ export const NIGHTS: readonly Night[] = [
     gap: [57, 41],
     rhythm: RHYTHMS.fours,
     edition: 2,
-    earlier: [undefined],
+    earlier: [{ rhythm: undefined }],
     hazardGap: [62, 35],
     daring: 2.1,
     hazards: { rocket: 6, balloon: 2, tower: 1 },
@@ -278,7 +283,7 @@ export const ENDLESS: Night = {
 export const courseId = ({ id, edition }: Night): string => (edition ? `${id}-${edition}` : id);
 
 /** Nights as they were before their houses moved. */
-export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((rhythm, i) => ({ ...night, rhythm, edition: i ? i + 1 : undefined })));
+export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, ...before, edition: i ? i + 1 : undefined })));
 
 /** Where the best flight over the second course of a night is kept. A course that has changed gets a new edition: a ghost of the old one would fly through its houses. */
 export const daringCourse = ({ id, daringly }: Night): string => `${id}!${daringly?.edition ?? ''}`;
@@ -294,7 +299,7 @@ export const endlessNight = (seed: number): Night => {
 export const daringNight = (night: Night): Night => {
   const scale = ([start, end]: Ramp, by: number): Ramp => [start * by, end * by];
   const { daring, seed, gap } = { ...night, ...night.daringly };
-  return { ...night, rhythm: undefined, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
+  return { ...night, rhythm: undefined, curtains: undefined, seed, gap, speed: scale(night.speed, DARING.speed), hazardGap: scale(night.hazardGap, DARING.hazards), harsh: true, daring: daring + DARING.closer, wind: night.wind * 1.3 };
 };
 
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };

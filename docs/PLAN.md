@@ -69,6 +69,10 @@ one step and pays 250 points times the multiplier. However the danger sways, nob
 the stars. A pilot who takes all of them gets up to a quarter more points and misses a few presents. There are none on
 gentle flights and with the last heart.
 
+Five curtains of lanterns hang across Lantern City, each over the upper or the lower half of the way, high and low in
+turn. They are the reason to steer up and down: before, players used the height 1 to 3 percent of the time. The good line
+leads through, nothing else dangerous is within 40 metres, no throw is due there, and gentle flights go straight through.
+
 In the middle of nights 5, 7 and 9 and of Endless Night a magpie drops stolen presents beside the good line: a
 chase for points in between the chimneys. No star depends on it.
 
