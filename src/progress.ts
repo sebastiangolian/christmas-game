@@ -127,27 +127,29 @@ export const totalWreaths = (progress: Progress): number => NIGHTS.filter((night
 
 export const totalCrowns = (progress: Progress): number => NIGHTS.filter((night) => progress[night.id]?.crown).length;
 
-export const isUnlocked = (progress: Progress, sleigh: SleighLook): boolean =>
-  totalStars(progress) >= sleigh.stars && totalWreaths(progress) >= (sleigh.wreaths ?? 0) && totalCrowns(progress) >= (sleigh.crowns ?? 0);
+/** `windows`: how many windows of the calendar are open. */
+export const isUnlocked = (progress: Progress, sleigh: SleighLook, windows = 0): boolean =>
+  totalStars(progress) >= sleigh.stars && totalWreaths(progress) >= (sleigh.wreaths ?? 0) && totalCrowns(progress) >= (sleigh.crowns ?? 0) && windows >= (sleigh.windows ?? 0);
 
 /** What is still missing for a sleigh, as a sentence. */
-export const needOf = (progress: Progress, { stars, crowns = 0, wreaths = 0 }: SleighLook): string => {
+export const needOf = (progress: Progress, { stars, crowns = 0, wreaths = 0, windows = 0 }: SleighLook, open = 0): string => {
   const missing = [
     [stars - totalStars(progress), 'star', 'stars'], [crowns - totalCrowns(progress), 'crown', 'crowns'], [wreaths - totalWreaths(progress), 'night with every wreath', 'nights with every wreath'],
+    [windows - open, 'window of the calendar', 'windows of the calendar'],
   ] as const;
   const parts = missing.filter(([count]) => count > 0).map(([count, one, many]) => `${count} more ${count === 1 ? one : many}`);
   return parts.length ? `${parts.join(' and ')} will bring it.` : '';
 };
 
 /** The chosen sleigh, or the classic one when the choice is not available. */
-export const currentSleigh = (progress: Progress, id: string): SleighLook => {
+export const currentSleigh = (progress: Progress, id: string, windows = 0): SleighLook => {
   const sleigh = sleighById(id);
-  return isUnlocked(progress, sleigh) ? sleigh : SLEIGHS[0];
+  return isUnlocked(progress, sleigh, windows) ? sleigh : SLEIGHS[0];
 };
 
 /** Sleighs that a flight has brought into the workshop. */
-export const newSleighs = (before: Progress, now: Progress): SleighLook[] =>
-  SLEIGHS.filter((sleigh) => !isUnlocked(before, sleigh) && isUnlocked(now, sleigh));
+export const newSleighs = (before: Progress, now: Progress, windowsBefore = 0, windows = 0): SleighLook[] =>
+  SLEIGHS.filter((sleigh) => !isUnlocked(before, sleigh, windowsBefore) && isUnlocked(now, sleigh, windows));
 
 /** Writes down wishes that have come true, also in the middle of a flight. */
 export const grant = (progress: Progress, night: Night, wishes: readonly number[]): void => {

@@ -52,6 +52,8 @@ export interface DailyRecord {
   rating: 0 | 1 | 2 | 3;
   /** Days in a row. */
   streak: number;
+  /** The most days in a row that there have ever been. */
+  longest?: number;
 }
 
 /** Flown on the other side of the date line, before a journey to the west. Further ahead only a wrong clock can be. */
@@ -64,5 +66,21 @@ export const streakOn = (record: DailyRecord | null, today: string): number =>
 export const recordDaily = (before: DailyRecord | null, today: string, { score, rating }: Pick<DailyRecord, 'score' | 'rating'>): DailyRecord => {
   if (before && isTomorrow(before, today)) return before;
   if (before?.day === today) return { ...before, score: Math.max(before.score, score), rating: Math.max(before.rating, rating) as DailyRecord['rating'] };
-  return { day: today, score, rating, streak: streakOn(before, today) + 1 };
+  const streak = streakOn(before, today) + 1;
+  return { day: today, score, rating, streak, longest: Math.max(longestOf(before), streak) };
 };
+
+export const longestOf = (record: DailyRecord | null): number => Math.max(record?.longest ?? 0, record?.streak ?? 0);
+
+/** When it is for the player: the first words on the title. */
+export const seasonOf = (day: string): string => {
+  const [month, date] = day.split('-').slice(1).map(Number) as [number, number];
+  if (month === 12 && date < 24) return `${24 - date} ${date === 23 ? 'night' : 'nights'} until Christmas Eve`;
+  if (month === 12 && date === 31) return "New Year's Eve, one hour before midnight";
+  if (month === 12 && date > 26) return 'The quiet nights before New Year';
+  if (month === 1 && date < 7) return 'The first nights of a new year';
+  return month === 12 ? 'Christmas Eve, one hour before dawn' : 'Somewhere it is always Christmas Eve';
+};
+
+/** From the last days of December people wish each other something else. */
+export const isNewYear = (day: string): boolean => day.slice(5) > '12-28' || day.slice(5) < '01-15';

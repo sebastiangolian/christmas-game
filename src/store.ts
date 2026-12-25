@@ -60,11 +60,11 @@ export interface Saved {
 
 /** The record of the daily flight, or nothing when a part of it makes no sense. */
 export const readDaily = (data: unknown): DailyRecord | null => {
-  const { day, score, rating, streak } = (data ?? {}) as Record<string, unknown>;
+  const { day, score, rating, streak, longest } = (data ?? {}) as Record<string, unknown>;
   const stars = ([0, 1, 2, 3] as const).find((value) => value === rating);
   const count = (value: unknown): value is number => typeof value === 'number' && value >= 0 && Number.isFinite(value);
   if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day) || !count(score) || !count(streak) || stars === undefined) return null;
-  return { day, score, rating: stars, streak };
+  return { day, score, rating: stars, streak, ...(count(longest) ? { longest } : {}) };
 };
 
 export const readAmount = (data: unknown): number => (typeof data === 'number' && data > 0 && Number.isFinite(data) ? Math.floor(data) : 0);

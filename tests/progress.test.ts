@@ -31,16 +31,19 @@ it('stays on the last night when all are done', () => {
   expect(nextNight(progress)).toBe(NIGHTS.at(-1));
 });
 
-it('opens sleighs with stars, and the last ones with crowns and wreaths', () => {
+it('opens sleighs with stars, and the last ones with crowns, wreaths and windows', () => {
   const progress: Progress = {};
   expect(SLEIGHS.filter((sleigh) => isUnlocked(progress, sleigh)).map(({ id }) => id)).toEqual(['classic']);
   expect(currentSleigh(progress, 'gold').id).toBe('classic');
   for (const night of NIGHTS) record(progress, night, result(3, 1));
-  expect(SLEIGHS.filter((sleigh) => !isUnlocked(progress, sleigh)).map(({ id }) => id)).toEqual(['storm', 'comet', 'forest']);
+  expect(SLEIGHS.filter((sleigh) => !isUnlocked(progress, sleigh)).map(({ id }) => id)).toEqual(['storm', 'comet', 'forest', 'candlelight', 'advent']);
   const before = structuredClone(progress);
   for (const night of NIGHTS) record(progress, night, { ...result(3, 0), allWreaths: true }, true);
   expect(newSleighs(before, progress).map(({ id }) => id)).toEqual(['storm', 'comet', 'forest']);
-  expect(SLEIGHS.every((sleigh) => isUnlocked(progress, sleigh))).toBe(true);
+  expect(SLEIGHS.every((sleigh) => isUnlocked(progress, sleigh, 24))).toBe(true);
+  expect(newSleighs(progress, progress, 6, 23).map(({ id }) => id)).toEqual(['candlelight']);
+  expect(currentSleigh(progress, 'advent', 23).id).toBe('classic');
+  expect(needOf(progress, SLEIGHS.find(({ id }) => id === 'advent')!, 20)).toBe('4 more windows of the calendar will bring it.');
   expect(currentSleigh(progress, 'gold').id).toBe('gold');
   expect(currentSleigh(progress, 'spaceship').id).toBe('classic');
   expect(newSleighs({}, { hollow: { rating: 3, score: 1 }, pines: { rating: 2, score: 1 } }).map(({ id }) => id)).toEqual(['evergreen', 'midnight']);

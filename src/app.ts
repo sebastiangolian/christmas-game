@@ -3,8 +3,8 @@ import { adviceFor } from './game/advice';
 import { silentNight, SONGS } from './audio/songs';
 import { Sound } from './audio/sound';
 import { isDay, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
-import { dayName, monthOf } from './game/calendar';
-import { dailyFlight, dayOf } from './game/daily';
+import { dayName, monthOf, openCount } from './game/calendar';
+import { dailyFlight, dayOf, isNewYear } from './game/daily';
 import { HALF_WIDTH } from './game/course';
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { HANGING, KEEPSAKES, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
@@ -68,6 +68,8 @@ export class Game {
   private day = '';
   /** The day from the calendar when it is not today. */
   private past: string | null = null;
+  /** The day that the open panel is about. */
+  private shownDay = '';
   private trace = new Trace();
   /** The best flight so far on this course. */
   private rival: Rival | null = null;
@@ -111,7 +113,7 @@ export class Game {
     // The scene is a picture; everything it tells is also in the display and the panels.
     this.surface.setAttribute('aria-hidden', 'true');
     root.replaceChildren(this.surface);
-    this.stage = new Stage(this.surface, QUALITY[this.pace.quality], currentSleigh(this.saved.nights, this.saved.sleigh), currentTeam(this.saved.nights, this.saved.team));
+    this.stage = new Stage(this.surface, QUALITY[this.pace.quality], currentSleigh(this.saved.nights, this.saved.sleigh, openCount(this.saved.windows)), currentTeam(this.saved.nights, this.saved.team));
     this.stage.onWhistle = () => this.state === 'flying' && this.sound.whistle();
     this.hud = new Hud(() => this.pause(), () => this.input.throwNow());
     this.menus = new Menus((action, night) => this.act(action, night), (name) => this.sign(name));
@@ -152,6 +154,7 @@ export class Game {
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
+      else this.turnDay();
       // Whoever closes the game while the tree lights up keeps the night: the result is what saves it.
       if (document.hidden && this.state === 'ending') {
         if (this.flight.phase === 'arrived') this.stage.skipCelebration();
@@ -159,6 +162,7 @@ export class Game {
       }
       this.sound.hold(document.hidden);
     });
+    setInterval(() => this.turnDay(), 60_000);
     onSavedElsewhere((saved) => this.adopt(saved));
     window.addEventListener('hashchange', () => {
       // Said on the title, at once when nothing else is going on.
@@ -169,6 +173,11 @@ export class Game {
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
+  /** An app that was left open for days still shows the flight and the row of that day. */
+  private turnDay(): void {
+    if ((this.state === 'title' || this.state === 'map' || this.state === 'calendar') && this.shownDay !== dayOf(new Date())) this.enter(this.state);
+  }
+
   /** Another tab went on; this one must not write over it with what it remembers. */
   private adopt(saved: Saved): void {
     const { sleigh, team, settings } = this.saved;
@@ -176,7 +185,7 @@ export class Game {
     this.hud.known = this.saved.known;
     this.sound.set(saved.settings.music, saved.settings.effects);
     if (saved.settings.picture !== settings.picture) this.applyPicture();
-    if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh), currentTeam(saved.nights, saved.team));
+    if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh, openCount(saved.windows)), currentTeam(saved.nights, saved.team));
     if (this.state === 'gather' && !saved.party) this.menus.forgetEvening();
     // Names that somebody is typing stay.
     if ((this.idle && this.state !== 'gather') || this.state === 'paused') this.enter(this.state);
@@ -371,11 +380,11 @@ export class Game {
     if (action === 'sleigh' || action === 'team') {
       const look = action === 'sleigh' ? sleighById(id!) : null;
       const team = action === 'team' ? teamById(id!) : null;
-      if ((look && !isUnlocked(nights, look)) || (team && !hasTeam(nights, team))) {
+      if ((look && !isUnlocked(nights, look, openCount(this.saved.windows))) || (team && !hasTeam(nights, team))) {
         // Not there yet, but worth a look.
         this.previewing = true;
-        this.stage.changeSleigh(look ?? currentSleigh(nights, this.saved.sleigh), team ?? currentTeam(nights, this.saved.team));
-        this.menus.showNeed(look ? `${look.name}: only to look at. ${needOf(nights, look)}` : `${team!.name}: only to look at. ${needOfTeam(nights, team!)}`);
+        this.stage.changeSleigh(look ?? currentSleigh(nights, this.saved.sleigh, openCount(this.saved.windows)), team ?? currentTeam(nights, this.saved.team));
+        this.menus.showNeed(look ? `${look.name}: only to look at. ${needOf(nights, look, openCount(this.saved.windows))}` : `${team!.name}: only to look at. ${needOfTeam(nights, team!)}`);
         return;
       }
       this.saved[action] = id!;
@@ -431,9 +440,9 @@ export class Game {
 
   /** The sleigh and the team that the player has chosen. */
   private dress(): void {
-    const { nights, sleigh, team } = this.saved;
+    const { nights, sleigh, team, windows } = this.saved;
     this.previewing = false;
-    this.stage.changeSleigh(currentSleigh(nights, sleigh), currentTeam(nights, team));
+    this.stage.changeSleigh(currentSleigh(nights, sleigh, openCount(windows)), currentTeam(nights, team));
   }
 
   /** A new evening with the players of the panel, or once more with the same ones. */
@@ -469,7 +478,7 @@ export class Game {
     } else if (action === 'postcard') {
       this.state = 'postcard';
       document.body.dataset.state = 'postcard';
-      this.greeting = GREETINGS.indexOf(this.night.land === 'newyear' ? 'Happy New Year!' : 'Merry Christmas!');
+      this.greeting = GREETINGS.indexOf(this.night.land === 'newyear' || isNewYear(dayOf(new Date())) ? 'Happy New Year!' : 'Merry Christmas!');
       this.photo = this.stage.photo(PHOTO.width, PHOTO.height);
       this.menus.postcard(canShareFiles(), this.saved.signature, this.challenge && (this.challenge.name || 'your friend'));
       this.showCard();
@@ -581,6 +590,7 @@ export class Game {
   private enter(state: State): void {
     const from = this.state;
     this.state = state;
+    this.shownDay = dayOf(new Date());
     if (this.previewing) this.dress();
     if (state === 'camera') this.orbit.start();
     else this.orbit.stop();
@@ -593,7 +603,7 @@ export class Game {
     hud.element.hidden = this.idle || state === 'camera' || state === 'result' || state === 'turn';
     document.body.dataset.state = state;
     if (state === 'title') {
-      menus.title(this.saved.settings, !Object.keys(this.saved.nights).length);
+      menus.title(this.saved, dayOf(new Date()));
       const { damage } = this.inbox;
       if (damage) {
         menus.notice(damage);

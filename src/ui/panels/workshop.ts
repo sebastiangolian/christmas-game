@@ -1,3 +1,4 @@
+import { openCount } from '../../game/calendar';
 import { keepsakeName, keepsakes } from '../../game/keepsakes';
 import { NIGHTS } from '../../game/nights';
 import { SLEIGHS } from '../../game/sleighs';
@@ -14,14 +15,15 @@ const tabs = (open: 'workshop' | 'stable' | 'tree'): string => `
     .join('')}</div>`;
 
 /** Santa's workshop. The sleigh itself is shown by the scene. */
-export const workshop = ({ nights: progress, sleigh }: Saved): string => {
-  const current = currentSleigh(progress, sleigh);
+export const workshop = ({ nights: progress, sleigh, windows }: Saved): string => {
+  const count = openCount(windows);
+  const current = currentSleigh(progress, sleigh, count);
   const items = SLEIGHS.map((look) => {
-    const open = isUnlocked(progress, look);
+    const open = isUnlocked(progress, look, count);
     const swatch = `<i class="swatch" style="--body:${look.body};--dark:${look.dark};--trim:${look.trim};--dust:${look.dust}"></i>`;
     return open
       ? `<li><button type="button" class="sleigh" data-action="sleigh" data-id="${look.id}" aria-pressed="${look === current}" ${look === current ? 'data-focus' : ''}>${swatch}<span>${look.name}</span></button></li>`
-      : `<li><button type="button" class="sleigh is-locked" data-action="sleigh" data-id="${look.id}">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${totalWreaths(progress)}/${look.wreaths} nights` : look.crowns ? `${icons.crown}${totalCrowns(progress)}/${look.crowns} crowns` : `${icons.star}${totalStars(progress)}/${look.stars} stars`}</small></span></button></li>`;
+      : `<li><button type="button" class="sleigh is-locked" data-action="sleigh" data-id="${look.id}">${swatch}<span>${look.name}<small>${look.wreaths ? `${icons.wreath}Wreaths of ${totalWreaths(progress)}/${look.wreaths} nights` : look.crowns ? `${icons.crown}${totalCrowns(progress)}/${look.crowns} crowns` : look.windows ? `${icons.calendar}${count}/${look.windows} windows` : `${icons.star}${totalStars(progress)}/${look.stars} stars`}</small></span></button></li>`;
   });
   return `
     <section class="panel" aria-labelledby="panel-title">

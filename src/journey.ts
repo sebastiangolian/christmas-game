@@ -1,5 +1,5 @@
 import { joinedWindows, readWindows } from './game/calendar';
-import type { DailyRecord } from './game/daily';
+import { longestOf, type DailyRecord } from './game/daily';
 import { FIRST_DAY, isDay } from './game/challenge';
 import { readLogbook, type Logbook } from './game/logbook';
 import { ENDLESS, NIGHTS } from './game/nights';
@@ -46,8 +46,8 @@ const dayAfter = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`
 const numberOf = (day: string): number => Date.parse(`${day}T00:00:00Z`) / DAY;
 
 /** Another device may be a day ahead in another part of the world, but no more, and no row is older than the game. */
-const isPossible = ({ day, score, streak }: DailyRecord, today: string): boolean =>
-  isDay(day) && numberOf(day) <= numberOf(today) + 1 && score <= MOST.score && Number.isInteger(streak) && streak >= 1 && streak <= numberOf(day) - numberOf(FIRST_DAY) + 1;
+const isPossible = ({ day, score, streak, longest = streak }: DailyRecord, today: string): boolean =>
+  isDay(day) && numberOf(day) <= numberOf(today) + 1 && score <= MOST.score && Number.isInteger(streak) && streak >= 1 && Number.isInteger(longest) && Math.max(streak, longest) <= numberOf(day) - numberOf(FIRST_DAY) + 1;
 
 /** The journey for another device, as the part of the address behind the `#`. No server has to keep it. */
 export const writeJourney = (journey: Luggage, today: string): string => {
@@ -79,7 +79,8 @@ const joinedDays = (a: DailyRecord | null, b: DailyRecord | null): DailyRecord |
   const first = ({ day, streak }: DailyRecord): number => numberOf(day) - streak + 1;
   const touch = first(late) <= numberOf(early.day) + 1;
   const best = early.day === late.day ? { score: Math.max(a.score, b.score), rating: Math.max(a.rating, b.rating) as DailyRecord['rating'] } : {};
-  return { ...late, ...best, streak: touch ? numberOf(late.day) - Math.min(first(early), first(late)) + 1 : late.streak };
+  const streak = touch ? numberOf(late.day) - Math.min(first(early), first(late)) + 1 : late.streak;
+  return { ...late, ...best, streak, longest: Math.max(longestOf(a), longestOf(b), streak) };
 };
 
 /** The larger numbers, not the sum: the same link may be opened twice, and a journey may come back home. */

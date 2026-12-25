@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Course } from '../src/game/course';
-import { dailyFlight, dayBefore, dayOf, recordDaily, streakOn, TWISTS } from '../src/game/daily';
+import { dailyFlight, dayBefore, dayOf, isNewYear, recordDaily, seasonOf, streakOn, TWISTS } from '../src/game/daily';
 import { Flight, RULES } from '../src/game/flight';
 import { autopilot } from '../src/game/pilot';
 import { rate } from '../src/game/rating';
@@ -64,6 +64,18 @@ describe("today's flight", () => {
   });
 });
 
+it('knows what time of the year it is', () => {
+  const said = (day: string) => seasonOf(`2026-${day}`);
+  expect(said('12-01')).toBe('23 nights until Christmas Eve');
+  expect(said('12-23')).toBe('1 night until Christmas Eve');
+  for (const day of ['12-24', '12-25', '12-26']) expect(said(day)).toBe('Christmas Eve, one hour before dawn');
+  expect(said('12-27')).toContain('before New Year');
+  expect(said('12-31')).toContain('midnight');
+  expect(said('01-06')).toContain('new year');
+  for (const day of ['01-07', '07-15', '11-30']) expect(said(day)).toBe('Somewhere it is always Christmas Eve');
+  expect(['2026-12-28', '2026-12-29', '2027-01-14', '2027-01-15'].map(isNewYear)).toEqual([false, true, true, false]);
+});
+
 describe('days in a row', () => {
   it('knows the day before, also in a new month and a new year', () => {
     expect(dayBefore('2027-01-01')).toBe('2026-12-31');
@@ -76,10 +88,11 @@ describe('days in a row', () => {
     expect(record.streak).toBe(1);
     record = recordDaily(record, '2026-12-24', { score: 900, rating: 3 });
     record = recordDaily(record, '2026-12-24', { score: 300, rating: 2 });
-    expect(record).toEqual({ day: '2026-12-24', score: 900, rating: 3, streak: 2 });
+    expect(record).toEqual({ day: '2026-12-24', score: 900, rating: 3, streak: 2, longest: 2 });
     expect(streakOn(record, '2026-12-25')).toBe(2);
     expect(streakOn(record, '2026-12-26')).toBe(0);
-    expect(recordDaily(record, '2026-12-26', { score: 1, rating: 1 }).streak).toBe(1);
+    // The longest row stays in memory.
+    expect(recordDaily(record, '2026-12-26', { score: 1, rating: 1 })).toMatchObject({ streak: 1, longest: 2 });
   });
 
   it('survives a clock that goes back, such as on a journey to the west', () => {
@@ -88,7 +101,7 @@ describe('days in a row', () => {
     expect(streakOn(record, '2026-12-24')).toBe(2);
     expect(recordDaily(record, '2026-12-26', { score: 100, rating: 1 }).streak).toBe(3);
     // A clock that was years ahead must not stop the daily flights for years.
-    expect(recordDaily({ ...record, day: '2031-01-01' }, '2026-12-24', { score: 100, rating: 1 })).toEqual({ day: '2026-12-24', score: 100, rating: 1, streak: 1 });
+    expect(recordDaily({ ...record, day: '2031-01-01' }, '2026-12-24', { score: 100, rating: 1 })).toEqual({ day: '2026-12-24', score: 100, rating: 1, streak: 1, longest: 2 });
   });
 
   it('is remembered, and nonsense is not', () => {

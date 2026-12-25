@@ -47,11 +47,11 @@ it('counts days in a row, and only flights that reach the tree', () => {
   const saved = start({ hollow: { rating: 1, score: 1 } });
   saved.daily = { day: '2026-12-24', score: 9000, rating: 3, streak: 4 };
   saved.traces['2026-12-24'] = flown(9000).toString();
-  expect(land(saved, { night: daily, flight: { s: 900, phase: 'lost' }, rating: 0 })).toEqual({ newBest: false, news: [] });
+  expect(land(saved, { night: daily, flight: { s: 900, phase: 'lost' }, rating: 0 })).toEqual({ newBest: false, news: ['Only a flight that reaches the tree counts for the day.'] });
   expect(saved.daily.day).toBe('2026-12-24');
   expect(land(saved, { night: daily, rating: 2 })).toEqual({ newBest: false, news: ['5 days in a row!', 'Tomorrow brings another flight.'] });
   expect(land(saved, { night: daily, score: 1200 })).toEqual({ newBest: true, news: ['Your best flight today!'] });
-  expect(saved.daily).toEqual({ day: TODAY, score: 1200, rating: 2, streak: 5 });
+  expect(saved.daily).toEqual({ day: TODAY, score: 1200, rating: 2, streak: 5, longest: 5 });
   expect(saved.nights.daily).toBeUndefined();
   // The flight of yesterday is gone, the one of today stays.
   expect(Object.keys(saved.traces)).toEqual([TODAY]);
@@ -80,7 +80,7 @@ it('opens the window of a day that was missed, and leaves the row of days alone'
   saved.daily = { day: TODAY, score: 9000, rating: 3, streak: 4 };
   saved.traces[TODAY] = flown(9000).toString();
   const late = { night: daily, day: '2026-12-20', late: true };
-  expect(land(saved, { ...late, flight: { s: 900, phase: 'lost' } }).news).toEqual([]);
+  expect(land(saved, { ...late, flight: { s: 900, phase: 'lost' } }).news).toEqual(['Only a flight that reaches the tree opens its window.']);
   expect(saved.windows).toEqual({});
   expect(land(saved, late)).toEqual({ newBest: false, news: ['Another window of your calendar is open.'] });
   expect(land(saved, { ...late, rating: 3 }).news).toEqual([]);
@@ -95,4 +95,20 @@ it('tells when every window of a month is open', () => {
   saved.windows = { '2026-12': `${'1'.repeat(24)}.${'1'.repeat(6)}` };
   expect(land(saved, { night: daily }).news).toContain('Every window of December is open!');
   expect(land(saved, { night: daily }).news).not.toContain('Every window of December is open!');
+});
+
+it('says when a row of days has ended, and remembers the longest one', () => {
+  const saved = start({ hollow: { rating: 1, score: 1 } });
+  saved.daily = { day: '2026-12-22', score: 9000, rating: 3, streak: 6 };
+  expect(land(saved, { night: daily }).news).toContain('A new row of days begins. Your longest one: 6.');
+  expect(land(saved, { night: daily }).news.join()).not.toContain('A new row');
+  expect(saved.daily).toMatchObject({ streak: 1, longest: 6 });
+});
+
+it('brings sleighs for open windows', () => {
+  const saved = start({ hollow: { rating: 1, score: 1 } });
+  saved.windows = { '2026-12': '1'.repeat(6) };
+  expect(land(saved, { night: daily, day: '2026-12-20', late: true }).news).toEqual(['Another window of your calendar is open.', 'New in the workshop: Candlelight.']);
+  saved.windows = { '2026-12': '1'.repeat(23) };
+  expect(land(saved, { night: daily }).news).toContain('New in the workshop: Advent.');
 });

@@ -1,21 +1,31 @@
+import { dailyFlight, seasonOf, streakOn } from '../../game/daily';
 import type { Level } from '../../game/flight';
 import type { Luggage } from '../../journey';
 import { totalCrowns, totalStars, totalWishes } from '../../progress';
 import type { Night } from '../../game/nights';
-import type { Settings } from '../../store';
+import type { Saved } from '../../store';
 import { icons } from '../icons';
 import { escape } from '../text';
 import { number, switches } from './parts';
 
-export const title = (settings: Settings, first: boolean): string => {
+/** What today has for somebody who has been here before. */
+const todays = ({ daily }: Saved, today: string): string => {
+  const streak = streakOn(daily, today);
+  const flown = daily?.day === today;
+  return `<button type="button" data-action="fly" data-id="daily">${icons.calendar} Today's flight${flown ? ` <span class="done">${icons.check}<span class="sr">flown</span></span>` : `: ${dailyFlight(today).twist.name}`}${streak > 1 ? ` <span class="streak">${icons.flame}${streak}<span class="sr"> days in a row</span></span>` : ''}</button>`;
+};
+
+export const title = (saved: Saved, today: string): string => {
+  const { settings, nights } = saved;
   return `
     <main class="title">
-      <p class="eyebrow">Christmas Eve, one hour before dawn</p>
+      <p class="eyebrow">${seasonOf(today)}</p>
       <h1><span>Starlight</span> <span>Sleigh</span></h1>
       <p class="lead">Fly low, line up the ring and drop every present down its chimney.</p>
       <button type="button" class="main-button" data-action="play" data-focus>${icons.play} Start flying</button>
       <div class="others">
-        ${first ? `<button type="button" data-action="child">${icons.gentle} Fly with a small child</button>` : ''}
+        ${Object.keys(nights).length ? '' : `<button type="button" data-action="child">${icons.gentle} Fly with a small child</button>`}
+        ${totalStars(nights) ? todays(saved, today) : ''}
         <button type="button" data-action="gather">${icons.people} Play together</button>
       </div>
       ${switches(settings)}
