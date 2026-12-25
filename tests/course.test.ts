@@ -76,6 +76,24 @@ it.each(NIGHTS.filter(({ rhythm }) => rhythm))('$name has volleys and squares to
   houses.slice(1).forEach(({ x }, i) => beats[i]! < 0.8 && expect(Math.abs(x - houses[i]!.x)).toBeLessThanOrEqual(3));
 });
 
+it('every land of Endless Night keeps its rhythm, and pines and peaks stay even', () => {
+  const variation = new Map<string, number[]>();
+  for (const seed of [0, 1, 2, 3, 4, 5, 6]) {
+    const night = endlessNight(seed);
+    const houses = new Course(night, seed).targetsUpTo(8000);
+    houses.slice(1).forEach(({ s }, i) => {
+      const { land, mix } = landAt(night, houses[i]!.s);
+      const usual = ramp(night.gap, difficulty(night, houses[i]!.s));
+      if (!mix) variation.set(land, [...(variation.get(land) ?? []), (s - houses[i]!.s) / usual]);
+      // Never longer than somebody can wait for the next one.
+      expect((s - houses[i]!.s) / ramp(night.speed, difficulty(night, s))).toBeLessThan(6.5);
+    });
+  }
+  const spread = (land: string) => { const gaps = variation.get(land)!; return Math.max(...gaps) - Math.min(...gaps); };
+  for (const land of ['hollow', 'harbour', 'city', 'candy', 'pole']) expect(spread(land), land).toBeGreaterThan(0.9);
+  for (const land of ['pines', 'peaks']) expect(spread(land), land).toBeLessThan(0.7);
+});
+
 it('gives ids that do not repeat', () => {
   const chunks = chunksOf(new Course(ENDLESS, 3), 8000);
   for (const kind of ['stars', 'hazards', 'pickups'] as const) {

@@ -821,7 +821,7 @@ test('an endless flight can be a challenge too: who flies further?', async ({ pa
   await expect(page.getByRole('img', { name: /postcard/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Send a challenge' }).click();
   const link = await page.getByRole('textbox', { name: 'Link to the challenge' }).inputValue();
-  expect(link).toContain(`#race=2.endless-${seed}-`);
+  expect(link).toContain(`#race=2.endless2-${seed}-`);
 
   // A friend who has not opened Endless Night yet.
   const friend = await (await browser.newContext()).newPage();

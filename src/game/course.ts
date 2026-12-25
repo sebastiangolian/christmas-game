@@ -2,7 +2,7 @@ import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { HOUSES, type HouseKind } from './houses';
 import { distanceTo, hazardShapes, PLANE, rocketPhase } from './hazards';
-import { arrival, difficulty, landAt, madeOf, ramp, type HazardKind, type Night, NIGHTS } from './nights';
+import { arrival, difficulty, landAt, madeOf, ramp, rhythmAt, type HazardKind, type Night, NIGHTS } from './nights';
 
 /** Distances are in metres: x to the right, y up, s forward along the flight. */
 export const CHUNK = 80;
@@ -153,7 +153,8 @@ export class Course {
     const last = this.openFrom - OUTRO;
     while (!this.complete && (targetHouses.at(-1)?.s ?? 0) <= s) {
       const previous = targetHouses.at(-1);
-      const beat = night.rhythm?.[(targetHouses.length + night.rhythm.length - 1) % night.rhythm.length] ?? 1;
+      const rhythm = previous && rhythmAt(night, previous.s);
+      const beat = rhythm?.[(targetHouses.length + rhythm.length - 1) % rhythm.length] ?? 1;
       const gap = previous ? ramp(night.gap, difficulty(night, previous.s)) * random.range(0.85, 1.15) * beat : INTRO;
       const row = Math.max(
         Math.round(((previous?.s ?? 0) + gap) / ROW - 0.5),

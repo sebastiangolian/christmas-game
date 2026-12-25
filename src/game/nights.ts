@@ -26,6 +26,8 @@ export interface Night {
   gap: Ramp;
   /** Gaps are longer and shorter in turn, as shares of the usual one: a quick volley and then a square to breathe. */
   rhythm?: readonly number[];
+  /** Every land on the way brings the rhythm of its own. */
+  changing?: boolean;
   /** Goes up when the course changes. A ghost or a challenge of the old one would fly through the new houses. */
   edition?: number;
   /** The rhythms of the editions before, the oldest first. Links that people have sent still lead to them. */
@@ -59,6 +61,12 @@ export const RHYTHMS = { threes: [0.6, 0.6, 1.8], gallop: [0.55, 1.45], fours: [
 
 /** Arches and snowmen want a sleigh that has time to turn away. A volley there would only be harder. */
 const EVEN: ReadonlySet<Land> = new Set(['pines', 'peaks', 'blizzard']);
+
+/** On a flight through several lands every one keeps its own. */
+const RHYTHM_OF: Partial<Record<Land, Night['rhythm']>> = { hollow: RHYTHMS.gallop, harbour: RHYTHMS.threes, city: RHYTHMS.fours, candy: RHYTHMS.threes, pole: RHYTHMS.gallop };
+
+/** The rhythm at a distance. */
+export const rhythmAt = (night: Night, s: number): Night['rhythm'] => (night.changing ? RHYTHM_OF[landAt(night, s).land] : night.rhythm);
 
 /** For a course that nobody has chosen by hand: one of the rhythms, or an even one. */
 export const rhythmFor = (seed: number, land: Land): Night['rhythm'] => (EVEN.has(land) ? undefined : [undefined, ...Object.values(RHYTHMS)][Random.for(seed, 77).int(0, 3)]);
@@ -263,6 +271,7 @@ export const ENDLESS: Night = {
   houses: { cottage: 1 },
   magpieAt: 1500,
   wind: 1,
+  changing: true,
 };
 
 /** What a course is called in links and on the shelf of best flights. */

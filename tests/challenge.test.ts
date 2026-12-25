@@ -47,8 +47,12 @@ it('sends the same endless course, and the metres', () => {
   const course = endlessCourse(987654, 12_345);
   expect(metresOf(course)).toBe(12_345);
   expect(nightOf(course)).toEqual(endlessNight(987654));
+  // Links from before the lands had a rhythm lead to an even course.
+  const before = nightOf('endless-987654-12345')!;
+  expect(before.changing).toBe(false);
+  expect(new Course(before, 987654).targetsUpTo(3000)).not.toEqual(new Course(endlessNight(987654), 987654).targetsUpTo(3000));
   for (const id of ['hollow', '2026-12-25']) expect(metresOf(id)).toBeNull();
-  for (const odd of ['endless', 'endless-1', 'endless-1-0', 'endless-1-1e9', 'endless-x-5', 'endless-1234567-5', 'endless-1-1234567', 'endless--1-5']) expect(nightOf(odd), odd).toBeNull();
+  for (const odd of ['endless', 'endless-1', 'endless3-1-5', 'endless2-1-0', 'endless-1-0', 'endless-1-1e9', 'endless-x-5', 'endless-1234567-5', 'endless-1-1234567', 'endless--1-5']) expect(nightOf(odd), odd).toBeNull();
   expect(verdict(5000, 'Maja', 4000, 'metres')).toMatchObject({ message: '5,000 metres against 4,000.', won: true });
 });
 

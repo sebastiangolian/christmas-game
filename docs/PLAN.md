@@ -59,7 +59,7 @@ Night 10 is an encore, a week later.
 
 Chimneys in Candy Canyon, at the North Pole and on New Year's Eve come in a rhythm of their own: volleys of three
 and five, a gallop, volleys of four, nearly in line, and then two to five seconds to breathe. Today's flight (from 27 December 2026)
-and evenings together draw one of them. Pines, peaks, the blizzard, daring flights and snowball fights stay even: there a
+and evenings together draw one of them, and every land of Endless Night brings its own. Pines, peaks, the blizzard, daring flights and snowball fights stay even: there a
 sleigh that flies straight on cannot get out of the way. A course that changes gets a new `edition`, so old links still
 lead to the old houses.
 
