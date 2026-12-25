@@ -16,7 +16,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'unpack' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -101,6 +101,11 @@ export class Menus {
     }
     const picture = this.element.querySelector('[data-picture]');
     if (picture) picture.textContent = PICTURE[settings.picture];
+  }
+
+  /** The browser has given the whole screen, or taken it back. */
+  showScreen(full: boolean): void {
+    this.element.querySelector('[data-action="screen"]')?.setAttribute('aria-pressed', String(full));
   }
 
   map(saved: Saved, today: string, here: string, focus: string): void {

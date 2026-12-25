@@ -28,6 +28,7 @@ import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action } from './ui/menus';
 import type { WishState } from './ui/panels/parts';
+import { canFill, isFull, toggleFull } from './ui/screen';
 import { canShareFiles, sendLink, sendPicture, sendsPictures } from './ui/sending';
 
 type State = 'title' | 'challenge' | 'arrival' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
@@ -118,6 +119,7 @@ export class Game {
     calm.addEventListener('change', follow);
     follow();
     window.addEventListener('keydown', (event) => {
+      if (event.code === 'KeyF' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !(event.target instanceof HTMLInputElement) && canFill()) void toggleFull();
       const arrow = arrowOf(event.code);
       // Left and right belong to a text, up and down to a list that scrolls.
       if (!arrow || (event.target instanceof HTMLInputElement && arrow[0]) || (event.target instanceof HTMLUListElement && arrow[1])) return;
@@ -132,6 +134,11 @@ export class Game {
     this.surface.addEventListener('webglcontextlost', () => this.pause());
     // Another window took the keyboard, so nobody steers the sleigh.
     window.addEventListener('blur', () => this.pause());
+    document.addEventListener('fullscreenchange', () => {
+      this.menus.showScreen(isFull());
+      // Escape has closed the full screen instead of stopping the flight.
+      if (!isFull()) this.pause();
+    });
     window.addEventListener('gamepaddisconnected', () => this.input.device === 'pad' && this.pause());
     window.addEventListener('resize', () => {
       this.stage.resize();
@@ -318,6 +325,7 @@ export class Game {
     this.sound.click();
     if (action === 'postcard' || action === 'greeting' || action === 'save' || action === 'share' || action === 'challenge' || action === 'result') return this.post(action);
     if (action === 'carry') return void this.carry();
+    if (action === 'screen') return void toggleFull();
     if (action === 'picture') {
       const { settings } = this.saved;
       settings.picture = PICTURES[(PICTURES.indexOf(settings.picture) + 1) % PICTURES.length]!;

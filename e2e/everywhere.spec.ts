@@ -411,3 +411,27 @@ test('a list that goes on below its edge says so', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(list).not.toHaveClass(/has-more/);
 });
+
+test('fills the whole screen, and leaving it stops the flight', async ({ page }) => {
+  await open(page);
+  const button = page.getByRole('button', { name: 'Full screen' });
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+  // What the browser does on its own with a long press of Escape.
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('f');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('an F in a name is only a letter', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('textbox', { name: 'Name of player 1' }).pressSequentially('Filip f');
+  await expect(page.getByRole('textbox', { name: 'Name of player 1' })).toHaveValue('Filip f');
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+});

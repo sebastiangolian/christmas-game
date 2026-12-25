@@ -2,6 +2,7 @@ import { LEVELS, type Level } from '../../game/flight';
 import { wishesOf } from '../../game/wishes';
 import type { Settings, Volume } from '../../store';
 import { icons } from '../icons';
+import { canFill, isFull } from '../screen';
 
 export const number = new Intl.NumberFormat('en-US');
 
@@ -25,7 +26,8 @@ const loudness = (action: keyof typeof LOUDNESS, volume: Volume): string =>
 
 export const switches = ({ music, effects, picture }: Settings): string =>
   `<div class="toggles">${loudness('music', music)}${loudness('effects', effects)}
-    <button type="button" class="toggle" data-action="picture">${icons.picture}<span>Picture: <b data-picture>${PICTURE[picture]}</b></span></button></div>`;
+    <button type="button" class="toggle" data-action="picture">${icons.picture}<span>Picture: <b data-picture>${PICTURE[picture]}</b></span></button>
+    ${canFill() ? `<button type="button" class="toggle" data-action="screen" aria-pressed="${isFull()}">${icons.screen}<span>Full screen</span></button>` : ''}</div>`;
 
 export const rating = (stars: number, label = `${stars} of 3 stars`): string => `
   <span class="rating" role="img" aria-label="${label}">
