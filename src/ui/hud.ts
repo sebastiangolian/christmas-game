@@ -197,7 +197,7 @@ export class Hud {
 
   /** The first free line below the last seconds of the year and the wishes that came true. */
   private newsLine(): number {
-    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? (this.element.querySelector('.float-count') ? 2.6 : 1.2) : 0));
+    return this.firstLine() + this.line * (this.element.querySelectorAll('.float-wish').length + (this.countdown < 11 ? (this.element.querySelector('.float-count') ? 3.1 : 1.2) : 0));
   }
 
   /** Words in the middle of the picture, where the way ahead is, one at a time. They rise a little, so they begin below the wishes. Whatever matters less waits for nobody and is left out. */

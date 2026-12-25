@@ -990,6 +990,11 @@ test("New Year's Eve counts down to midnight", async ({ page }) => {
     while (flight.finish - flight.s > flight.speed * 5) window.sleigh.skip(0.1);
   });
   await expect(page.locator('.float-count', { hasText: /^[1-5]$/ }).first()).toBeVisible();
+  // Without a graphics card the last seconds would take a minute.
+  await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    while (flight.finish - flight.s > flight.speed * 0.6) window.sleigh.skip(0.05);
+  });
   await expect(page.locator('.float-midnight', { hasText: 'Happy New Year!' })).toBeVisible({ timeout: 25_000 });
   // The words fit on the smallest phone, also at the moment when they are largest.
   expect(await page.locator('.float-midnight').evaluate((item) => (item as HTMLElement).offsetWidth)).toBeLessThan(320 / 1.12);
