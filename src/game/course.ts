@@ -2,7 +2,7 @@ import { clamp, smoothstep } from '../core/math';
 import { Random } from '../core/random';
 import { HOUSES, type HouseKind } from './houses';
 import { CURTAIN, distanceTo, hazardShapes, PLANE, rocketPhase } from './hazards';
-import { arrival, difficulty, landAt, madeOf, ramp, rhythmAt, type HazardKind, type Land, type Night, NIGHTS } from './nights';
+import { arrival, difficulty, LAND_LENGTH, landAt, madeOf, ramp, rhythmAt, type HazardKind, type Land, type Night, NIGHTS } from './nights';
 
 /** Distances are in metres: x to the right, y up, s forward along the flight. */
 export const CHUNK = 80;
@@ -94,6 +94,7 @@ export interface Hazard {
 /** Something to dive to, beside or under the way: a giant jelly or a buoy. It hurts nobody. */
 export interface Spot {
   id: number;
+  kind: 'jelly' | 'buoy';
   x: number;
   s: number;
 }
@@ -105,8 +106,17 @@ const BOUNCE = [[-15, 13.4], [-11, 12.4], [-7, 11.4], [3, 13.2], [7, 16.2], [11,
 /** A buoy is lit by a sleigh that comes down to its lamp, a moment before it is there: so everybody sees it shine. All of them together bring something more. */
 export const BUOY = { ahead: 11, points: 100, all: 500 };
 const DIP = [[-15, 13.6], [-11, 12.4], [-7, 11.4], [-3, 11], [3, 11], [7, 11.8], [11, 13], [15, 14.2]] as const;
-const FIRST_SPOT = { jellies: 400, buoys: 240 };
-const SPOTS_APART = { jellies: 230, buoys: 150 };
+/**
+ * The room each needs. `before`, `behind`: metres without a danger. `after`, `until`: metres from the throw before and
+ * to the next one. `house`: metres to a wall, `aside`: to the good line. Whoever is thrown up by a jelly needs more.
+ */
+const SPOT = {
+  jelly: { before: 34, behind: 30, after: 16, until: 36, house: 4.6, aside: [0, 2, -2, 4, -4], apart: 230 },
+  buoy: { before: 40, behind: 26, after: 29, until: 18, house: 3, aside: [0, 2, -2, 4, -4, 6, -6, 8, -8], apart: 150 },
+} as const;
+/** In every land of Endless Night that has them. */
+const ENDLESS_FEASTS = 0.5;
+const ENDLESS_SPOTS: Partial<Record<Land, Pick<Night, 'jellies' | 'buoys'>>> = { candy: { jellies: 3 }, harbour: { buoys: 3 } };
 
 /** Five special stars that lead past something dangerous, within an arm's length of it. */
 export interface Dare {
@@ -216,7 +226,7 @@ export class Course {
   private marked = false;
   private hung: { s: number; high: boolean }[] | null = null;
   private standing: Blocker[] | null = null;
-  private low: Spot[] | null = null;
+  private readonly low = new Map<number, readonly Spot[]>();
   /** Where the last arch of a part stands, for the part behind it. */
   private readonly lastArch = new Map<number, number>();
 
@@ -257,6 +267,8 @@ export class Course {
       // The first ones are plain, so that a golden one is a surprise; on a golden night all are.
       const gold = golds === 1 || (id > 3 && random.chance(golds));
       targetHouses.push({ ...house, target: { id, ...chimneyOf(house), gold } });
+      // In a flight through many lands a house is marked as soon as the next one is known.
+      if (night.lands && id) this.markFeast(id - 1, landAt(night, targetHouses[id - 1]!.s).land === 'pole' ? ENDLESS_FEASTS : 0);
     }
     return targetHouses;
   }
@@ -269,7 +281,7 @@ export class Course {
     const busy = [...this.curtains, ...this.blockers].map(({ s }) => s);
     let islands = 0;
     houses.forEach(({ target }, i) => {
-      const { id, x, s, gold } = target!;
+      const { id, x, s } = target!;
       const lead = throwLead(night, s);
       const random = Random.for(seed, 613, id);
       const isCalm = busy.every((at) => at < s - lead - 45 || at > s - lead + 20);
@@ -278,9 +290,16 @@ export class Course {
         target!.drift = { reach: DRIFT.reach * (islands < 2 || this.calm ? 0.5 : 1) * (random.chance(0.7) ? Math.sign(x) : -Math.sign(x)), lead };
         islands++;
       }
-      const room = (houses[i + 1]?.s ?? s) - s;
-      if (s > FEAST.first && s < this.countFrom && !gold && room > FEAST.room && !houses[i - 1]?.target!.feast && random.chance(night.feasts ?? 0)) target!.feast = true;
+      this.markFeast(i, night.feasts ?? 0, random);
     });
+  }
+
+  /** Many live here, if there is time for three presents. */
+  private markFeast(i: number, share: number, random = Random.for(this.seed, 613, i)): void {
+    const { target } = this.targetHouses[i]!;
+    const { s, gold } = target!;
+    const room = (this.targetHouses[i + 1]?.s ?? s) - s;
+    if (s > FEAST.first && s < this.countFrom && !gold && room > FEAST.room && !this.targetHouses[i - 1]?.target!.feast && random.chance(share)) target!.feast = true;
   }
 
   /** Ten, nine, eight: one chimney for every second to midnight. */
@@ -455,46 +474,60 @@ export class Course {
     return (this.standing = chosen.sort((a, b) => a.s - b.s));
   }
 
-  /** In the longest gaps between two throws, where nothing else is in the way there or up again. */
+  /** Jellies and buoys of a night that ends. */
   get spots(): readonly Spot[] {
-    if (this.low) return this.low;
-    this.low = [];
+    return this.spotsAt(0);
+  }
+
+  /** Those in the same part of the course as this place: the whole night, or one land of Endless Night. None is close to the border of a part. */
+  spotsAt(s: number): readonly Spot[] {
     const { night, openFrom } = this;
-    const count = night.jellies ?? night.buoys;
-    if (!count) return this.low;
-    const houses = this.targetsUpTo(openFrom);
-    // Whoever is thrown up by a jelly needs more room than somebody who only comes down to a lamp.
+    const part = night.lands ? Math.max(0, Math.floor(s / LAND_LENGTH)) : 0;
+    let spots = this.low.get(part);
+    if (!spots) {
+      const start = part * LAND_LENGTH;
+      const { jellies, buoys } = night.lands ? ENDLESS_SPOTS[landAt(night, start).land] ?? {} : night;
+      const [first, last] = night.lands ? [start + 100, start + LAND_LENGTH - 180] : [jellies ? 400 : 240, Math.min(openFrom - LAST_CURTAIN, this.countFrom - 60)];
+      this.low.set(part, (spots = jellies ? this.place('jelly', jellies, first, last) : buoys ? this.place('buoy', buoys, first, last) : []));
+    }
+    return spots;
+  }
+
+  /** In the longest gaps between two throws, where nothing else is in the way there or up again. */
+  private place(kind: Spot['kind'], count: number, first: number, last: number): readonly Spot[] {
+    const { night } = this;
+    const { before, behind, after, until, house: beside, aside, apart } = SPOT[kind];
+    const houses = this.targetsUpTo(last + 200).filter(({ s }) => s > first - 200 && s < last + 200);
     const throws = houses.map(({ s }) => s - throwLead(night, s));
     const found: (Spot & { room: number })[] = [];
-    const dangers = Array.from({ length: Math.ceil(openFrom / CHUNK) }, (_, i) => this.dangersOf(i)).flat();
+    const from = Math.max(0, Math.floor((first - CHUNK) / CHUNK));
+    const dangers = Array.from({ length: Math.ceil((last + CHUNK) / CHUNK) - from }, (_, i) => this.dangersOf(from + i)).flat();
     const isFree = (x: number, s: number): boolean =>
-      dangers.every((danger) => danger.s < s - (night.jellies ? 34 : 40) || danger.s > s + (night.jellies ? 30 : 26) || Math.abs(danger.x - x) > (danger.kind === 'cloud' ? 9 : 7)) &&
-      houses.every((house) => Math.abs(house.s - s) > ROW || Math.abs(house.x - x) > HOUSES[house.kind].width / 2 + (night.jellies ? 4.6 : 3)) &&
+      dangers.every((danger) => danger.s < s - before || danger.s > s + behind || Math.abs(danger.x - x) > (danger.kind === 'cloud' ? 9 : 7)) &&
+      houses.every((house) => Math.abs(house.s - s) > ROW || Math.abs(house.x - x) > HOUSES[house.kind].width / 2 + beside) &&
       this.blockers.every((blocker) => Math.abs(blocker.s - s) > 50) &&
       !(night.magpieAt && s > night.magpieAt - 60 && s < night.magpieAt + 360);
     throws.slice(1).forEach((next, n) => {
-      const [from, to] = night.jellies ? [throws[n]! + 16, next - 36] : [throws[n]! + 29, next - 18];
-      for (let s = Math.ceil(from); s < to; s += 3) {
+      for (let s = Math.ceil(throws[n]! + after); s < next - until; s += 3) {
         const line = this.guide(s).x;
-        const aside = (night.jellies ? [0, 2, -2, 4, -4] : [0, 2, -2, 4, -4, 6, -6, 8, -8]).find((by) => Math.abs(line + by) < 10 && isFree(line + by, s));
-        if (aside === undefined) continue;
-        found.push({ id: n, x: line + aside, s, room: next - throws[n]! });
+        const by = aside.find((way) => Math.abs(line + way) < 10 && isFree(line + way, s));
+        if (by === undefined) continue;
+        found.push({ id: houses[n]!.target!.id, kind, x: line + by, s, room: next - throws[n]! });
         return;
       }
     });
-    const last = Math.min(openFrom - LAST_CURTAIN, this.countFrom - 60);
-    const sort = night.jellies ? 'jellies' : 'buoys';
+    const chosen: Spot[] = [];
     for (const { room: _, ...spot } of found.sort((a, b) => b.room - a.room || a.s - b.s)) {
-      if (this.low.length < count && spot.s > FIRST_SPOT[sort] && spot.s < last && this.low.every(({ s }) => Math.abs(s - spot.s) > SPOTS_APART[sort])) this.low.push(spot);
+      if (chosen.length < count && spot.s > first && spot.s < last && chosen.every(({ s }) => Math.abs(s - spot.s) > apart)) chosen.push(spot);
     }
-    return this.low.sort((a, b) => a.s - b.s);
+    return chosen.sort((a, b) => a.s - b.s);
   }
 
   /** Stars show the way down and up again. The good line stays as it is. */
   private addSpots(chunk: Chunk, start: number, end: number): void {
-    this.spots.forEach((spot, i) => {
+    this.spotsAt(start).forEach((spot, i) => {
       if (spot.s >= start && spot.s < end) chunk.spots.push(spot);
-      (this.night.jellies ? BOUNCE : DIP).forEach(([by, y], n) => {
+      (spot.kind === 'jelly' ? BOUNCE : DIP).forEach(([by, y], n) => {
         const s = spot.s + by;
         if (s >= start && s < end) chunk.stars.push({ id: chunk.index * 100 + 40 + (i % 3) * 10 + n, x: spot.x, y, s });
       });
@@ -580,7 +613,7 @@ export class Course {
         const free =
           chunk.houses.every((other) => other.s !== s || Math.abs(other.x - x) > width + HOUSES[other.kind].width / 2 + 0.8 + (other.target?.drift ? DRIFT.reach + 1.5 : 0)) &&
           chunk.hazards.every((hazard) => Math.abs(hazard.s - s) > 7 || Math.abs(hazard.x - x) > width + 3) &&
-          this.spots.every((spot) => Math.abs(spot.s - s) > 9 || Math.abs(spot.x - x) > width + 4.4);
+          this.spotsAt(s).every((spot) => Math.abs(spot.s - s) > 9 || Math.abs(spot.x - x) > width + 4.4);
         if (wanted && free) chunk.houses.push({ kind, x, s, facing, look });
       }
     }
@@ -730,7 +763,7 @@ export class Course {
       const s = start + random.range(8, CHUNK - 8);
       const { x, y } = this.guide(s);
       // Whoever is thrown up by a jelly would fly over it.
-      const free = [...chunk.hazards, ...chunk.pickups].every((thing) => Math.abs(thing.s - s) > 15) && this.spots.every((spot) => s < spot.s - 16 || s > spot.s + (this.night.jellies ? 42 : 24));
+      const free = [...chunk.hazards, ...chunk.pickups].every((thing) => Math.abs(thing.s - s) > 15) && this.spotsAt(s).every((spot) => s < spot.s - 16 || s > spot.s + (spot.kind === 'jelly' ? 42 : 24));
       if (!free) continue;
       chunk.wreaths.push({ id: chunk.index, x, y: clamp(y + random.range(-1.5, 1.5), MIN_Y + 1.5, MAX_Y - 1.5), s });
       return;

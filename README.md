@@ -60,7 +60,7 @@ F, or the button on the title and in the pause, gives the game the whole screen.
 - A day that was missed is not lost: in the **calendar** its flight waits behind a window, like in an Advent calendar. Open windows bring two sleighs.
 - The second flight over a night is a race. Elf Pim flies along as a pale sleigh, after him Mrs. Claus, and then the North Wind, who takes every trail of blue stars: follow him and see where the points are. The map counts who is beaten, on the ten nights and on today's flight. Fifteen and thirty of them bring a sleigh. Whoever has beaten all three flies against the own best flight.
 - **Gentle** flights are for children: five hearts, and Santa throws by himself; a tap on a chimney is enough to fly there, and reaching the tree is a star. A night without a star offers one. **Daring** ones are for experts: two hearts, faster, on courses of their own, and a crown for three stars.
-- On Daring, Endless Night is **Race the dawn**: no hearts, thirty seconds of night, and every present buys some more. The sky turns pink when they run out.
+- On Daring, Endless Night is **Race the dawn**: no hearts, thirty seconds of night, and every present buys some more, a snowman, a jelly or a buoy one second. The sky turns pink when they run out.
 - Every night with a star hangs a **keepsake** on your tree. It stands at the end of every flight, and in the workshop.
 - **Take a picture** in a pause: look around the sleigh, come closer, and save what you see.
 

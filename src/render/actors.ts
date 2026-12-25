@@ -324,9 +324,9 @@ export class Actors {
         if (count >= MAX_STARS || item.s < flight.s - (plain ? 40 : 12) || flight.takenStars.has(item.id) || (closeUp && item.s - flight.s > -4 && item.s - flight.s < 14)) continue;
         this.placeStar(count++, item, time);
       }
-      for (const { id, x, s } of chunk.spots) {
+      for (const { id, kind, x, s } of chunk.spots) {
         if (s < flight.s - 10) continue;
-        if (flight.night.buoys) {
+        if (kind === 'buoy') {
           this.buoys[flight.lit.has(id) ? 'lit' : 'dark'].take().position.set(x, 0, -s);
           continue;
         }

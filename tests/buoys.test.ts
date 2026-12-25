@@ -35,10 +35,10 @@ it('whoever comes down to them lights them all, sees further every time and miss
   const flight = new Flight(night, night.seed);
   const clear: number[] = [];
   const events = fly(flight, (now) => {
-    if (now.clearness !== clear.at(-1)) clear.push(now.clearness);
+    if (now.air !== clear.at(-1)) clear.push(now.air);
     return keeper(now);
   });
-  expect(clear).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+  expect(clear.map((air) => Math.round(air * 10))).toEqual([-10, -6, -2, 2, 6, 10]);
   const lit = events.flatMap((event) => (event.type === 'lit' ? [event] : []));
   expect(lit.map(({ count, all }) => [count, all])).toEqual([1, 2, 3, 4, 5].map((count) => [count, 5]));
   expect(lit.at(-1)!.points).toBeGreaterThan(BUOY.all);
@@ -53,11 +53,11 @@ it('stays dark under somebody who flies over it or beside it', () => {
     Object.assign(flight, { s: buoy!.s - 20, x, y });
     fly(flight, () => ({ x: 0, y: 0, goal: { x, y }, throwing: false }), 1.5);
     expect(flight.lit.size).toBe(0);
-    expect(flight.clearness).toBe(0);
+    expect(flight.air).toBe(-1);
   }
 });
 
 it('other nights have no fog to lift', () => {
-  expect(new Flight(NIGHTS[0]!, 1).clearness).toBe(0);
-  expect(new Flight(NIGHTS.find(({ id }) => id === 'candy')!, 5).clearness).toBe(0);
+  expect(new Flight(NIGHTS[0]!, 1).air).toBe(0);
+  expect(new Flight(NIGHTS.find(({ id }) => id === 'candy')!, 5).air).toBe(0);
 });
