@@ -1,16 +1,15 @@
 import { dailyFlight } from './daily';
+import { giftNight, isGift } from './gift';
+import { NAME_LENGTH, tidy } from './link';
 import type { Level } from './rules';
 import { courseId, EARLIER, endlessNight, NIGHTS, type Night } from './nights';
 import { seal, unseal } from './seal';
 import { teamById, type Team } from './teams';
 import { Trace } from './trace';
 
-/** Longest name on a postcard or in a challenge. */
-export const NAME_LENGTH = 28;
-
 /** A flight that somebody has sent to a friend. The link holds all of it, so no server has to know about it. */
 export interface Challenge {
-  /** Id of the night, the day of a daily flight, or what `endlessCourse` writes. */
+  /** Id of the night or of a gift, the day of a daily flight, or what `endlessCourse` writes. */
   course: string;
   /** Both fly by the same rules. */
   level: Level;
@@ -45,17 +44,15 @@ export const metresOf = (course: string): number | null => {
 /** The night of a course, or nothing when there is no such course. */
 export const nightOf = (course: string): Night | null => {
   if (metresOf(course) !== null) return { ...endlessNight(Number(course.split('-')[1])), changing: course.startsWith('endless2') };
+  if (isGift(course)) return giftNight(course);
   return isDay(course) ? dailyFlight(course).night : ([...NIGHTS, ...EARLIER].find((night) => courseId(night) === course) ?? null);
 };
 
 /** The part of the address behind the `#`. Browsers do not send it to the server. */
 export const writeChallenge = ({ course, level, team, name, trace }: Challenge): string =>
-  sealed([VERSION, course, LEVEL_SIGNS.indexOf(level), team.id, trace.toString(), encodeURIComponent(tidy(name)).replace(/\./g, '%2E')].join('.'));
+  sealed([VERSION, course, LEVEL_SIGNS.indexOf(level), team.id, trace.toString(), encodeURIComponent(tidy(name, NAME_LENGTH)).replace(/\./g, '%2E')].join('.'));
 
 export const sealed = (text: string): string => seal(KEY, text);
-
-/** Names come from strangers: one line, without invisible signs, and short. */
-const tidy = (name: string): string => [...name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('');
 
 export const readChallenge = (hash: string): Challenge | null => {
   const link = unseal(KEY, hash);
@@ -68,7 +65,7 @@ export const readChallenge = (hash: string): Challenge | null => {
   const level = LEVEL_SIGNS[Number(sign)];
   if ((version !== VERSION && !first) || !level || !trace || !trace.total || !nightOf(course)) return null;
   try {
-    return { course, level, team: teamById(team), name: tidy(decodeURIComponent(name)), trace };
+    return { course, level, team: teamById(team), name: tidy(decodeURIComponent(name), NAME_LENGTH), trace };
   } catch {
     return null; // Half of a letter at the end of a link that was cut off.
   }

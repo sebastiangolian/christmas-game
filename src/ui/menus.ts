@@ -1,5 +1,6 @@
 import type { Level } from '../game/rules';
 import type { Luggage } from '../journey';
+import type { Gift } from '../game/gift';
 import type { Night } from '../game/nights';
 import { FEWEST_PLAYERS, MOST_PLAYERS, type Party, type Player } from '../game/party';
 import type { Result } from '../game/rating';
@@ -8,6 +9,7 @@ import type { Saved, Settings } from '../store';
 import type { Device } from '../input';
 import * as inFlight from './panels/flight';
 import type { ResultDetails } from './panels/flight';
+import { gift, landsFor, wrap, type Parcel } from './panels/gift';
 import * as journey from './panels/journey';
 import { levelText, LOUDNESS, PICTURE, VOLUMES, type WishState } from './panels/parts';
 import * as begin from './panels/start';
@@ -17,7 +19,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'two' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'two' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -31,17 +33,23 @@ export class Menus {
   private gathering: { players: Player[]; courses: number } = { players: [], courses: 1 };
   /** An evening that can go on. */
   private unfinished: Party | null = null;
+  /** The flight that is being wrapped for a friend. It stays until the page is closed. */
+  readonly parcel: Parcel = { land: '', surprise: 0, gentle: false, words: '', seed: 1 + (Date.now() % 999_999) };
   private quiet: { since: number; last: number } | null = null;
 
   constructor(onAction: (action: Action, id?: string) => void, onName: (name: string) => void) {
     this.element.className = 'menus';
     this.element.addEventListener('click', (event) => {
-      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-arrange]');
-      if (button && !this.quiet && !this.arrange(button)) onAction(button.dataset.action as Action, button.dataset.id);
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-arrange], [data-wrap]');
+      if (button && !this.quiet && !this.arrange(button) && !this.choose(button)) onAction(button.dataset.action as Action, button.dataset.id);
     });
     this.element.addEventListener('input', ({ target }) => {
       if (!(target instanceof HTMLInputElement) || target.readOnly) return;
-      const { player } = target.dataset;
+      const { player, words } = target.dataset;
+      if (words !== undefined) {
+        this.parcel.words = target.value;
+        return;
+      }
       if (player === undefined) onName(target.value);
       else this.gathering.players[Number(player)]!.name = target.value;
     });
@@ -183,6 +191,34 @@ export class Menus {
   /** A friend has sent a flight. */
   challenge(night: Night, rival: { name: string; score: number; metres: number | null; level: Level }): void {
     this.open('challenge', begin.challenge(night, rival));
+  }
+
+  /** A friend has sent a present. */
+  gift(night: Night, sent: Gift): void {
+    this.open('challenge', gift(night, sent));
+  }
+
+  /** A flight for a friend. */
+  wrap(saved: Saved): void {
+    const { parcel } = this;
+    const lands = landsFor(saved.nights);
+    // The furthest land that the player knows, until another one is chosen.
+    if (!lands.some(({ id }) => id === parcel.land)) parcel.land = lands.at(-1)!.id;
+    this.open('gather', wrap(saved.nights, parcel, saved.signature));
+  }
+
+  /** A choice for the present stays in this panel. */
+  private choose(button: HTMLElement): boolean {
+    const { wrap: what, id } = button.dataset;
+    if (!what) return false;
+    const { parcel } = this;
+    if (what === 'gentle') parcel.gentle = !parcel.gentle;
+    if (what === 'land') parcel.land = id!;
+    if (what === 'surprise') parcel.surprise = Number(id);
+    for (const other of this.element.querySelectorAll<HTMLElement>(`[data-wrap="${what}"]`)) other.setAttribute('aria-pressed', String(what === 'gentle' ? parcel.gentle : other === button));
+    // A link that is shown already leads to what was chosen before.
+    this.element.querySelector('.link')!.textContent = '';
+    return true;
   }
 
   /** The player's own journey has come from another device. */

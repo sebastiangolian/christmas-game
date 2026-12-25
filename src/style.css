@@ -341,6 +341,25 @@ button:disabled { opacity: 0.35; cursor: default; }
 @media (max-height: 480px) { .gather > .buttons { margin: 0.6rem -1.2rem -0.9rem; } }
 .gather .resume { margin: 0.8rem 0; }
 
+/* A flight as a present */
+.wraps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; margin-top: 0.5rem; }
+.wraps button { min-height: 2.75rem; padding: 0.3rem 0.9rem; font-size: 0.95rem; }
+.wraps img { width: 1.9rem; height: 1.9rem; margin-left: -0.45rem; border-radius: 50%; object-fit: cover; }
+.wrap [aria-pressed='true'] { border-color: var(--gold); background: rgb(255 212 92 / 0.2); }
+.wrap .words { flex: 1 1 18rem; }
+.wrap .words input { width: 100%; }
+.wrap .link:empty { display: none; }
+/* Above the buttons, which stay at the lower edge. */
+.wrap .link { margin-bottom: 1.4rem; scroll-margin-bottom: 6rem; }
+.menus .wrap { width: min(46rem, 100%); }
+.parcel { position: relative; overflow: hidden; border-radius: 0.9rem; }
+.parcel img { filter: blur(5px) saturate(1.2); scale: 1.08; }
+.parcel::before, .parcel i { content: ''; position: absolute; z-index: 1; background: linear-gradient(90deg, #b81f3a, #f0485f 50%, #b81f3a); }
+.parcel::before { inset: 0 calc(50% - 0.8rem); }
+.parcel i { inset: calc(50% - 0.8rem) 0; background: linear-gradient(#b81f3a, #f0485f 50%, #b81f3a); }
+.parcel svg { position: absolute; z-index: 2; inset: 0; margin: auto; width: 5rem; height: 5rem; filter: drop-shadow(0 0.3rem 0.6rem rgb(6 12 38 / 0.6)); }
+.present .words { font-size: 1.25rem; font-weight: 650; color: var(--gold); overflow-wrap: anywhere; text-wrap: balance; }
+
 /* A challenge from a friend */
 .link { color: var(--dim); font-size: 0.95rem; }
 .link input { display: block; width: 100%; margin-top: 0.5rem; font: inherit; color: var(--ink); padding: 0.4rem 1rem; border-radius: 99px; border: 1.5px solid var(--edge); background: rgb(6 12 38 / 0.6); user-select: text; -webkit-user-select: text; }

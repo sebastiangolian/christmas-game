@@ -31,6 +31,7 @@ export const title = (saved: Saved, today: string): string => {
         ${Object.keys(nights).length ? '' : `<button type="button" data-action="child">${icons.gentle} Fly with a small child</button>`}
         ${totalStars(nights) ? todays(saved, today) : ''}
         <button type="button" data-action="gather">${icons.people} ${evening ? `Go on together: ${escape(evening.players[evening.turn]!.name)}'s turn` : 'Play together'}</button>
+        ${totalStars(nights) ? `<button type="button" data-action="wrap">${icons.gift} Give a flight</button>` : ''}
       </div>
       ${switches(settings)}
     </main>`;
