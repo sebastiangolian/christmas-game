@@ -43,7 +43,7 @@ export class Menus {
       else this.gathering.players[Number(player)]!.name = target.value;
     });
     // The head of the map gets a ground of its own as soon as cards go below it.
-    this.element.addEventListener('scroll', () => this.element.querySelector('.map')?.classList.toggle('is-scrolled', this.element.scrollTop > 8));
+    this.element.addEventListener('scroll', () => this.markHead());
     for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => this.pressed(), { capture: true });
   }
 
@@ -124,14 +124,17 @@ export class Menus {
     this.open('workshop', shop.tree(saved));
   }
 
-  /** What is missing for a sleigh or a team that is only shown. */
+  /** What is missing for a sleigh or a team that is only shown; nothing brings the usual words back. */
   showNeed(text: string): void {
-    const place = this.element.querySelector('[data-needs]');
-    if (place) place.textContent = text;
+    const place = this.element.querySelector<HTMLElement>('[data-needs]');
+    if (!place) return;
+    place.dataset.usual ??= place.textContent ?? '';
+    place.textContent = text || place.dataset.usual;
   }
 
   /** Marks another choice without rebuilding the list. */
   showChoice(action: 'sleigh' | 'team', id: string): void {
+    this.showNeed('');
     for (const button of this.element.querySelectorAll(`[data-action="${action}"]`)) button.setAttribute('aria-pressed', String((button as HTMLElement).dataset.id === id));
   }
 
@@ -274,6 +277,11 @@ export class Menus {
     const first = name === 'result' ? null : this.focusFirst();
     // On a phone the next night may be further down the list.
     if (name === 'map') first?.scrollIntoView({ block: 'nearest' });
+    this.markHead();
+  }
+
+  private markHead(): void {
+    this.element.querySelector('.map')?.classList.toggle('is-scrolled', this.element.scrollTop > 8);
   }
 
   private focusFirst(): HTMLElement | null {

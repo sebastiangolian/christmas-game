@@ -5,7 +5,7 @@ import { dailyFlight, dayOf, recordDaily, type DailyRecord } from './game/daily'
 import { Flight, RULES, STEP, type Controls, type Level } from './game/flight';
 import { HANGING, KEEPSAKES, keepsakeName, keepsakes, newKeepsakes, type Keepsake } from './game/keepsakes';
 import { enter, milestone } from './game/logbook';
-import { daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
+import { daringCourse, daringNight, ENDLESS, endlessNight, landAt, NIGHTS, type Night } from './game/nights';
 import { Party, partyNights } from './game/party';
 import { autopilot } from './game/pilot';
 import { rate, type Result } from './game/rating';
@@ -17,7 +17,7 @@ import { arrowOf, moveFocus, PadMenu } from './menuKeys';
 import { Pace } from './pace';
 import { rumble } from './pads';
 import { granted, isSure, progressOf, wishesOf } from './game/wishes';
-import { currentSleigh, currentTeam, ENDLESS_STARS, hasTeam, isOpen, isUnlocked, needOf, nextNight, nightAfter, newSleighs, newTeams, grant, record, suggested, totalStars, totalWishes, type Progress } from './progress';
+import { currentSleigh, currentTeam, ENDLESS_STARS, hasTeam, isOpen, isUnlocked, needOf, needOfTeam, nextNight, nightAfter, newSleighs, newTeams, grant, record, suggested, totalStars, type Progress } from './progress';
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from './store';
 import { Hud } from './ui/hud';
@@ -76,6 +76,12 @@ export class Game {
   /** Pieces for the tree that this flight has brought. */
   private fresh: Keepsake[] = [];
   private readonly orbit: Orbit;
+  /** Metres of the longest endless flight before this one. */
+  private record = 0;
+  /** The land in which the last endless flight began. */
+  private home = '';
+  /** The flight that is in the logbook already. */
+  private logged: Flight | null = null;
   /** The last flight of this visit that was not with friends. */
   private flown: string | null = null;
   /** The scene shows a sleigh or a team that is not there yet. */
@@ -201,7 +207,7 @@ export class Game {
     const wantedLevel = level === 'daring' && !NIGHTS.includes(night) ? 'classic' : level;
     this.level = challenge?.level ?? (party ? (party.players[party.turn]!.gentle ? 'gentle' : 'classic') : wantedLevel);
     // The first flight without an end begins at home.
-    const course = this.level === 'daring' ? daringNight(night) : night === ENDLESS ? endlessNight(this.saved.distance ? Date.now() % 1e6 : 0) : night;
+    const course = this.level === 'daring' ? daringNight(night) : night === ENDLESS ? this.nextEndless() : night;
     this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : RULES[this.level]);
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, or to the flight of another day. Those are only for fun.
@@ -216,16 +222,27 @@ export class Game {
     this.stage.keepsakes = keepsakes(this.saved.nights);
     this.stage.show(this.flight, this.rival);
     this.before = structuredClone(this.saved.nights);
+    this.record = this.saved.distance;
     // New players have enough to read on their first night.
-    this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.saved.distance : 0);
+    this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0);
     if (night.id === 'daily') this.hud.announce(today.twist.name, today.twist.text);
     this.input.reset();
     this.enter('flying');
   }
 
+  /** Another land to begin in than last time. The first flight without an end begins at home. */
+  private nextEndless(): Night {
+    if (!this.saved.distance) return endlessNight(0);
+    let seed = Date.now() % 1e6;
+    if (landAt(endlessNight(seed), 0).land === this.home) seed++;
+    const night = endlessNight(seed);
+    this.home = landAt(night, 0).land;
+    return night;
+  }
+
   /** One course for good, and one for every day. */
   private get courseId(): string {
-    return `${this.night.id === 'daily' ? this.day : this.night.id}${this.level === 'daring' ? '!' : ''}`;
+    return this.night.id === 'daily' ? this.day : this.level === 'daring' ? daringCourse(this.night) : this.night.id;
   }
 
   /** The letters are about the courses that the children know. */
@@ -243,7 +260,13 @@ export class Game {
   }
 
   pause(): void {
-    if (this.state === 'flying') this.enter('paused');
+    if (this.state !== 'flying') return;
+    // A record stays one, even when the player leaves now.
+    if (this.night === ENDLESS && this.flight.s > this.saved.distance) {
+      this.saved.distance = Math.floor(this.flight.s);
+      save(this.saved);
+    }
+    this.enter('paused');
   }
 
   resume(): void {
@@ -321,7 +344,7 @@ export class Game {
         // Not there yet, but worth a look.
         this.previewing = true;
         this.stage.changeSleigh(look ?? currentSleigh(nights, this.saved.sleigh), team ?? currentTeam(nights, this.saved.team));
-        this.menus.showNeed(look ? `${look.name}: only to look at. ${needOf(nights, look)}` : `${team!.name}: only to look at. ${team!.wishes - totalWishes(nights)} more wishes bring them.`);
+        this.menus.showNeed(look ? `${look.name}: only to look at. ${needOf(nights, look)}` : `${team!.name}: only to look at. ${needOfTeam(nights, team!)}`);
         return;
       }
       this.saved[action] = id!;
@@ -335,6 +358,8 @@ export class Game {
     if (action === 'look') return this.orbit.step(id as OrbitStep);
     if (action === 'snap') return this.snap();
     if (action === 'resume') return this.resume();
+    // Whatever comes now, this flight is over.
+    if (this.still) this.log();
     if (action === 'gentle') {
       this.saved.settings.level = 'gentle';
       save(this.saved);
@@ -576,29 +601,37 @@ export class Game {
     this.frameSleigh();
   }
 
+  /** Every flight is written into the logbook once, also one that is left before its end. */
+  private log(): void {
+    if (this.logged === this.flight) return;
+    this.logged = this.flight;
+    this.saved.logbook = enter(this.saved.logbook, this.flight);
+    save(this.saved);
+  }
+
   /** Writes down what the flight has brought and shows it. */
   private finish(): void {
     const { flight, night, before, menus, challenge, party } = this;
     const result = rate(flight);
     this.trace.close(flight);
     this.landed = flight;
-    const book = this.saved.logbook;
-    this.saved.logbook = enter(book, flight);
+    this.log();
     if (party) {
       party.land(this.trace);
       this.saved.party = party.over ? null : party.toSaved();
       save(this.saved);
       return this.enter('turn');
     }
-    // What the longest flight was before this one.
-    const record = this.saved.distance;
     const race = challenge && this.rival ? verdict(flight.score, challenge.name || 'your friend', this.rival.trace.total) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
     const { newBest, news } = this.counts ? this.keep(result, wishes) : { newBest: false, news: [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : 'Only for fun: your journey has not come to this flight yet.'] };
+    const round = milestone(this.saved.logbook);
+    if (round) {
+      news.push(`${round.toLocaleString('en-US')} presents are in your logbook!`);
+      this.saved.logbook.told = round;
+    }
     // A flight for fun is in the logbook too.
-    if (!this.counts) save(this.saved);
-    const round = milestone(book, this.saved.logbook);
-    if (round) news.push(`${round.toLocaleString('en-US')} presents delivered since your first flight!`);
+    save(this.saved);
     const distance = night === ENDLESS ? Math.floor(flight.s) : null;
     // Whoever wins a challenge goes on with the journey, if the flight was a part of it.
     const next = challenge && !(race?.won && this.counts) ? undefined : nightAfter(night);
@@ -609,8 +642,8 @@ export class Game {
         progress: wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
       })),
       wreaths: [flight.wreaths, distance === null ? flight.course.wreathCount : null], bestCombo: flight.bestCombo, perfects: flight.perfects, lost: flight.phase === 'lost',
-      newBest, news, distance, record, race, daring: this.level === 'daring', postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
-      offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0,
+      newBest, news, distance, record: this.record, race, daring: this.level === 'daring', postcard: flight.phase === 'arrived' && distance === null, canGoOn: next !== undefined && isOpen(this.saved.nights, next),
+      offerGentle: !challenge && this.level === 'classic' && night !== ENDLESS && result.rating === 0 && !this.saved.nights[night.id]?.rating,
     });
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);
   }
@@ -624,7 +657,7 @@ export class Game {
     const daily = night.id === 'daily' ? this.keepDaily(result) : null;
     const best = daily ? { newBest: daily.newBest, opened: null } : record(this.saved.nights, night, result, this.level === 'daring');
     const distance = endless ? Math.floor(flight.s) : null;
-    const newBest = distance === null ? best.newBest : this.saved.distance > 0 && distance > this.saved.distance;
+    const newBest = distance === null ? best.newBest : this.record > 0 && distance > this.record;
     this.saved.distance = Math.max(this.saved.distance, distance ?? 0);
     this.keepTrace();
     save(this.saved);

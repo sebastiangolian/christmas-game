@@ -110,6 +110,12 @@ export const totalWishes = (progress: Progress): number => NIGHTS.reduce((sum, n
 
 export const hasTeam = (progress: Progress, team: Team): boolean => totalWishes(progress) >= team.wishes;
 
+/** The same for a team. */
+export const needOfTeam = (progress: Progress, { wishes }: Team): string => {
+  const count = wishes - totalWishes(progress);
+  return count === 1 ? '1 more wish will bring them.' : `${count} more wishes will bring them.`;
+};
+
 /** The chosen team, or the reindeer when the choice is not available. */
 export const currentTeam = (progress: Progress, id: string): Team => {
   const team = teamById(id);

@@ -103,10 +103,21 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       const wishes = Array.isArray(night?.wishes) ? [0, 1, 2].filter((n) => (night.wishes as unknown[]).includes(n)) : [];
       saved.nights[id] = { rating, score, ...(night?.wreaths === true ? { wreaths: true } : {}), ...(night?.crown === true ? { crown: true } : {}), ...(typeof night?.daring === 'number' && night.daring > 0 ? { daring: Math.floor(night.daring) } : {}), ...(wishes.length ? { wishes } : {}) };
     }
+    separate(saved);
   } catch {
     // Damaged data: start fresh.
   }
   return saved;
+};
+
+/** For a while a daring score was kept as the best one of the usual course. The flights themselves tell which is which. */
+const separate = ({ nights, traces }: Saved): void => {
+  for (const [id, night] of Object.entries(nights)) {
+    const best = Trace.read(traces[`${id}!`])?.total;
+    if (best === undefined || night.daring !== undefined) continue;
+    night.daring = best;
+    if (night.score === best) night.score = Trace.read(traces[id])?.total ?? 0;
+  }
 };
 
 /** Tells when another tab or the installed app has saved something newer. */

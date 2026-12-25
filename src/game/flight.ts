@@ -253,7 +253,7 @@ export class Flight {
     this.updateAim();
     // Where Santa throws, a press at the wrong moment is no mistake.
     const { target, giant, wagon } = this.aim;
-    const wanted = controls.throwing && (!this.rules.autoThrow || target !== null || giant !== null || wagon !== null);
+    const wanted = controls.throwing && (!this.rules.autoThrow || target !== null || giant === true || wagon !== null);
     if (wanted || ((this.rules.autoThrow || this.comet > 0) && this.wellAimed())) this.throwPresent();
     this.movePresents(dt);
     this.passTargets();

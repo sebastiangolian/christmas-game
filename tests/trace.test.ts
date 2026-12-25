@@ -54,3 +54,15 @@ it('is remembered, but only when it makes sense', () => {
   save(saved, storage);
   expect(load(storage).traces).toEqual({ hollow: 'AAAABBBB' });
 });
+
+it('takes a daring score apart from the usual one where an older version has mixed them', () => {
+  const [night] = NIGHTS as [(typeof NIGHTS)[number]];
+  const usual = flown().trace;
+  const other = flown({ ...night, seed: 56 }).trace;
+  const storage = (nights: object, traces: object) => ({ getItem: () => JSON.stringify({ nights, traces }) });
+  const traces = { hollow: usual.toString(), 'hollow!': other.toString() };
+  expect(load(storage({ hollow: { rating: 3, score: other.total } }, traces)).nights.hollow).toEqual({ rating: 3, score: usual.total, daring: other.total });
+  // A better usual flight stays, and nothing happens twice.
+  expect(load(storage({ hollow: { rating: 3, score: 99_999 } }, traces)).nights.hollow).toEqual({ rating: 3, score: 99_999, daring: other.total });
+  expect(load(storage({ hollow: { rating: 3, score: 5, daring: 7 } }, traces)).nights.hollow).toEqual({ rating: 3, score: 5, daring: 7 });
+});

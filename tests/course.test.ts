@@ -102,7 +102,9 @@ it('Endless Night begins in every one of its lands and visits all of them', () =
     expect(new Set(night.lands)).toEqual(new Set(ENDLESS.lands));
     // Something to do from the beginning, and nothing dangerous in the first moments.
     const chunks = chunksOf(new Course(night, seed + 20), 800);
-    expect(chunks.flatMap(({ hazards }) => hazards).length).toBeGreaterThan(5);
+    const hazards = chunks.flatMap((chunk) => chunk.hazards);
+    expect(hazards.length).toBeGreaterThan(5);
+    expect(Math.min(...hazards.map(({ s }) => s))).toBeGreaterThan(75);
   }
   expect(starts.size).toBe(7);
 });

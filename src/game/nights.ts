@@ -42,7 +42,7 @@ export interface Night {
   /** Strength of side gusts, metres per second. */
   wind: number;
   /** What a daring flight changes besides its pace: a course of its own, chosen because it can be won without a hit. */
-  daringly?: Partial<Pick<Night, 'seed' | 'daring' | 'gap'>>;
+  daringly?: Partial<Pick<Night, 'seed' | 'daring' | 'gap'>> & { edition?: number };
 }
 
 export const NIGHTS: readonly Night[] = [
@@ -162,7 +162,7 @@ export const NIGHTS: readonly Night[] = [
     magpieAt: 900,
     wind: 1.5,
     // Geysers and lollipops leave more room than chimneys and arches, so the houses come faster.
-    daringly: { seed: 1, daring: 3.1, gap: [48, 34] },
+    daringly: { seed: 1, daring: 3.1, gap: [48, 34], edition: 2 },
   },
   {
     id: 'clouds',
@@ -214,7 +214,7 @@ export const NIGHTS: readonly Night[] = [
     hazards: { rocket: 6, balloon: 2, tower: 1 },
     houses: { townhouse: 3, highrise: 3, cottage: 2 },
     wind: 1,
-    daringly: { seed: 19 },
+    daringly: { seed: 19, edition: 2 },
   },
 ];
 
@@ -236,6 +236,9 @@ export const ENDLESS: Night = {
   magpieAt: 1500,
   wind: 1,
 };
+
+/** Where the best flight over the second course of a night is kept. A course that has changed gets a new edition: a ghost of the old one would fly through its houses. */
+export const daringCourse = ({ id, daringly }: Night): string => `${id}!${daringly?.edition ?? ''}`;
 
 /** Endless Night begins in another land every time, so its first minute is not always the same. */
 export const endlessNight = (seed: number): Night => {

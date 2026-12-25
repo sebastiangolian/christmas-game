@@ -71,7 +71,7 @@ export const tree = ({ nights: progress, logbook }: Saved): string => {
       </header>
       ${tabs('tree')}
       <p>${pieces.length === NIGHTS.length ? 'A keepsake from every night! Now the whole tree shines.' : `Every night with a star gives your tree a keepsake and more light. You have ${pieces.length} of ${NIGHTS.length}.`} A crown adds a golden ring.</p>
-      ${logbook.flights ? `<p class="logbook"><b>${number.format(logbook.presents)}</b> presents delivered, <b>${number.format(Math.round(logbook.metres / 1000))} km</b> flown</p>` : ''}
+      ${logbook.flights ? `<p class="logbook">In your logbook: <b>${number.format(logbook.presents)}</b> presents, <b>${number.format(Math.round(logbook.metres / 1000))} km</b></p>` : ''}
       <ul class="sleighs" tabindex="0" aria-label="Keepsakes">${items.join('')}</ul>
     </section>`;
 };
