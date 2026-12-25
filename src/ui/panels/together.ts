@@ -21,6 +21,7 @@ export const gather = (players: readonly Player[], courses: number, unfinished: 
       ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
       <ul class="players">${rows.join('')}</ul>
       <p class="small">${icons.gentle} Gentle flight for children: five hearts, and Santa throws.</p>
+      <p class="small">${icons.gift} Two on one turn: one steers, the other throws.</p>
       <div class="card-choices">
         <button type="button" data-arrange="add" ${players.length >= MOST_PLAYERS ? 'disabled' : ''}>Add a player</button>
         <button type="button" data-arrange="courses">Courses to fly: <b>${courses}</b></button>

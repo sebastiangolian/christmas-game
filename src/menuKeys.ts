@@ -1,4 +1,4 @@
-import { activePad } from './pads';
+import { activePad, allPads } from './pads';
 
 /** Moves the focus to the nearest button in a direction, for arrow keys and gamepads. */
 export const moveFocus = (root: HTMLElement, dx: number, dy: number): void => {
@@ -57,7 +57,9 @@ export class PadMenu {
     if (!pad) return nothing;
     const down = (index: number): boolean => pad.buttons[index]?.pressed ?? false;
     const [x = 0, y = 0] = sticks ? pad.axes : [];
-    const now = down(9) ? 'start' : down(0) ? 'press' : down(1) ? 'back'
+    // Anybody may pause, also while somebody else holds a direction.
+    const starts = allPads().some(([, { buttons }]) => buttons[9]?.pressed);
+    const now = starts ? 'start' : down(0) ? 'press' : down(1) ? 'back'
       : down(14) || x < -0.6 ? 'left' : down(15) || x > 0.6 ? 'right' : down(12) || y < -0.6 ? 'up' : down(13) || y > 0.6 ? 'down' : '';
     if (now === this.held) return nothing;
     this.held = now;
