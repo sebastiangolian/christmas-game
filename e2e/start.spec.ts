@@ -485,7 +485,7 @@ test('the last star leads home, and from there to what is still open', async ({ 
   await page.keyboard.press('Escape');
   const card = page.getByRole('button', { name: /Lantern City/ });
   await expect(card).toBeFocused();
-  await expect(card).toContainText('1 letter is still open.');
+  await expect(card).toContainText(/\(\d+\): /);
   // The next flight is a usual one again.
   await page.evaluate(() => {
     window.sleigh.start('hollow');
@@ -1286,8 +1286,8 @@ test('the wishes of a night stay in sight, and one that is lost is crossed out',
   });
   await expect(goals.first()).toHaveAttribute('aria-label', 'Reach all 10 golden chimneys. Not on this flight.');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('listitem').filter({ hasText: 'Pola, 6' })).toContainText('Not on this flight');
-  await expect(page.getByRole('listitem').filter({ hasText: 'Max, 8' })).toContainText('Granted');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Pola (6)' })).toContainText('Not on this flight');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Max (8) wished' })).toContainText('Granted');
 });
 
 test('after the last night the map leads to the closest star', async ({ page }) => {
@@ -1311,7 +1311,7 @@ test('after the last night the map leads to the closest star', async ({ page }) 
   await page.getByRole('button', { name: 'Journey' }).click();
   const card = page.getByRole('button', { name: /Frozen Harbour/ });
   await expect(card).toBeFocused();
-  await expect(card).toContainText('Only 2 presents more for a star!');
+  await expect(card).toContainText('Only 2 more presents for a star!');
 });
 
 test('a daring flight counts the presents to the crown', async ({ page }) => {
@@ -1788,6 +1788,11 @@ test('two on one sleigh hear their roles before the news, and an opponent only c
     while (window.sleigh.flight.s < 70) window.sleigh.skip(1 / 60);
   });
   await expect(page.locator('.hint')).toContainText('New tonight: dark buoys');
+  // Then again until their first present, and nobody hears what only one player has to do.
+  await page.evaluate(() => {
+    while (window.sleigh.flight.s < 130) window.sleigh.skip(1 / 60);
+  });
+  await expect(page.locator('.hint')).toContainText('the other throws');
 });
 
 test('a missed day that was lost twice still has a way back, and promises no next night', async ({ page }) => {
@@ -2180,4 +2185,45 @@ test('a race says what to do, helps the one behind, and two wins make a match', 
   await page.getByRole('button', { name: 'A new match' }).click();
   await win();
   await expect(page.getByRole('dialog')).toContainText('Races won: Zosia 1, Ben 0.');
+});
+
+test('the title says where the journey goes on, and the first result has no letters from strangers', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{}'));
+  await page.goto('/?test&quality=minimal');
+  const lead = page.locator('.lead');
+  await expect(lead).toContainText('Fly low, line up the ring');
+  await page.getByRole('button', { name: 'Start flying' }).click();
+  await page.evaluate(() => {
+    const { flight } = window.sleigh;
+    window.sleigh.auto = true;
+    while (flight.delivered < 4) window.sleigh.skip(0.1);
+    flight.s = flight.finish - 5;
+    window.sleigh.skip(10);
+  });
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Letters' })).toHaveCount(0);
+  const ids = ['hollow', 'pines', 'harbour', 'peaks', 'city', 'blizzard', 'candy', 'clouds', 'pole', 'newyear'];
+  const come = async (nights: object, level = 'classic') => {
+    await page.evaluate((saved) => localStorage.setItem('starlight-sleigh', JSON.stringify(saved)), { nights, settings: { level }, told: ['stars', 'journey', 'letters'] });
+    await page.reload();
+  };
+  await come({ hollow: { rating: 1, score: 9 } });
+  await expect(lead).toHaveText('The journey goes on in Whispering Pines.');
+  await come(Object.fromEntries(ids.map((id) => [id, { rating: 2, score: 9, missing: id === 'city' ? 1 : 5 }])));
+  await expect(lead).toHaveText('Lantern City. Only 1 more present for a star!');
+  const full = (wishes: number[]) => Object.fromEntries(ids.map((id) => [id, { rating: 3, score: 9, wreaths: true, wishes: id === 'hollow' ? wishes : [0, 1, 2] }]));
+  await come(full([0, 1]));
+  await expect(lead).toHaveText('Snowy Hollow. Zosia (5): Fill all open cars of the express.');
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    const { flight } = window.sleigh;
+    flight.s = flight.finish - 5;
+    window.sleigh.skip(10);
+  });
+  // Somebody still waits here, so the way on is once more over this night.
+  await expect(page.getByRole('button', { name: 'Fly again' })).toHaveClass(/main-button/);
+  await come(full([0, 1]), 'daring');
+  await expect(lead).toContainText('still has a crown for you.');
+  await come(full([0, 1, 2]));
+  await expect(lead).toContainText('Fly low, line up the ring');
 });

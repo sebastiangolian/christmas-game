@@ -50,6 +50,8 @@ const NEW_TONIGHT: Record<string, string> = {
 /** The first chimney is close, metres. */
 const NEWS_UNTIL = 105;
 const ROLES_UNTIL = 55;
+/** Whoever has not delivered anything until here has read it. */
+const TAUGHT_UNTIL = 260;
 
 const number = new Intl.NumberFormat('en-US');
 
@@ -162,6 +164,8 @@ export class Hints {
       this.fresh ??= this.novelty(flight);
       if (this.fresh) return flight.s > 12 ? this.fresh : '';
     }
+    // Until both have found out how: their first present.
+    if (this.pair && !flight.delivered && flight.s < TAUGHT_UNTIL && flight.phase === 'flying') return ROLES[device];
     const { giant } = flight;
     if (giant && !giant.warm && giant.warmth < 2) {
       return `He is only lonely. ${flight.rules.autoThrow ? 'Fly in front of' : 'Throw presents at'} his heart!`;

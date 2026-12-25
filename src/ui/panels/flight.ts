@@ -50,6 +50,8 @@ export interface ResultDetails {
   offerGentle: boolean;
   /** It was not the first time: now the gentle flight is the better way on. */
   gentleFirst: boolean;
+  /** All stars are there, and somebody still waits for an answer here. */
+  isWanted: boolean;
   /** A star here opens the next night. */
   opensNext: boolean;
   /** The flight of a missed day: there the player comes from and goes back to. */
@@ -141,7 +143,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       ? `${percent}% delivered. This night has all of its stars already.`
       : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;
   // After a lost flight most people want to try the same night again.
-  const goOn = details.canGoOn && !details.lost && !details.triumph;
+  const goOn = details.canGoOn && !details.lost && !details.triumph && !details.isWanted;
   const { near } = details;
   const nextNight = near
     ? `<button type="button" data-action="fly" data-id="${near.id}">${near.name}: ${near.missing} more for a star</button>`
@@ -156,14 +158,14 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       ${endless ? '' : rating(result.rating)}
       <p>${message}</p>
       ${details.behind && !race ? `<p class="behind">${icons.race} ${details.behind}</p>` : ''}
-      ${details.advice && details.news.length < 3 ? `<p class="advice">${details.advice}</p>` : ''}
+      ${details.advice && details.news.length < (result.rating < 3 ? 3 : 1) ? `<p class="advice">${details.advice}</p>` : ''}
       ${details.offerGentle ? `<p>A gentle flight has five hearts, and Santa throws by himself.${details.gentleFirst && details.opensNext ? ' Its stars open the next night too.' : ''}</p>` : ''}
       ${newsLines(details.news)}
       <dl class="numbers">
         <div ${details.newBest && !endless ? 'class="is-best"><dt>New best' : '><dt>Score'}</dt><dd>${number.format(result.score)}</dd>${!details.newBest && !endless && details.level !== 'gentle' && details.before.score > result.score ? `<dd class="was">Best ${number.format(details.before.score)}</dd>` : ''}</div>
         <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>
-        <div><dt>Perfect</dt><dd>${details.perfects}</dd></div>
-        <div><dt>Best row</dt><dd>${details.bestCombo}</dd></div>
+        <div class="is-extra"><dt>Perfect</dt><dd>${details.perfects}</dd></div>
+        <div class="is-extra"><dt>Best row</dt><dd>${details.bestCombo}</dd></div>
         <div><dt>Wreaths</dt><dd>${details.wreaths[0]}${details.wreaths[1] === null ? '' : `/${details.wreaths[1]}`}</dd></div>
       </dl>
       ${letters(night.id, details.wishes, true)}

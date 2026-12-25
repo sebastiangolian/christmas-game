@@ -249,6 +249,8 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 .news { color: var(--pine); font-weight: 700; }
 .news.is-more { color: var(--ink); font-size: 0.86em; font-weight: 500; }
 .behind svg { display: inline; width: 1.2em; height: 1.2em; vertical-align: -0.2em; }
+/* A phone tells what counts, and the numbers for experts wait for a larger window. */
+@media (max-height: 480px), (max-width: 640px) { .numbers .is-extra { display: none; } }
 .numbers .was { color: var(--dim); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
 
 @media (max-height: 800px) {

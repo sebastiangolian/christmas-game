@@ -8,19 +8,18 @@ import { beatenOn, nextOpponent } from '../../game/rivals';
 import { ENDLESS_STARS, isComplete, isOpen, totalCrowns, totalStars, type NightRecord, type Progress } from '../../progress';
 import type { Saved } from '../../store';
 import { icons } from '../icons';
+import { goalOn } from './goal';
 import { DAWN_NAME, levels, number, rating } from './parts';
 
-const presents = (count: number): string => `${count} ${count === 1 ? 'present' : 'presents'}`;
-
-/** What a night has brought so far. */
-const best = (id: string, record: NightRecord | undefined, level: Level): string => {
+/** What a night has brought so far. `isFull`: every night has three stars, so they say nothing any more. */
+const best = (id: string, record: NightRecord | undefined, level: Level, isFull: boolean): string => {
   const medal = (icon: string, label: string): string => `<span class="medal" role="img" aria-label="${label}">${icon}</span>`;
   const score = (points: number | undefined): string => (points ? `<b>${number.format(points)}</b>` : '');
   // On the courses for experts only their own results count.
   if (level === 'daring') return `<span class="card-best">${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : `<span class="card-hint">${record?.missingCrown ? `Crown: ${record.missingCrown} more` : 'No crown yet'}</span>`}${score(record?.daring)}</span>`;
   const wishes = record?.wishes?.length ?? 0;
   const beaten = beatenOn(id, record?.classic);
-  return `<span class="card-best">${rating(record?.rating ?? 0)}${record?.wreaths ? medal(icons.wreath, 'All wreaths caught') : ''}${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : ''}${record?.rating || wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${wishes}/3</span><span class="sr">${wishes} of 3 letters answered</span></span>` : ''}${beaten ? `<span class="wish-count">${icons.race}<span aria-hidden="true">${beaten}/3</span><span class="sr">${beaten} of 3 opponents beaten</span></span>` : ''}${score(record?.score)}</span>`;
+  return `<span class="card-best">${isFull ? '<span class="sr">3 of 3 stars</span>' : rating(record?.rating ?? 0)}${record?.wreaths ? medal(icons.wreath, 'All wreaths caught') : ''}${record?.crown ? medal(icons.crown, 'Crown of a daring flight') : ''}${record?.rating || wishes ? `<span class="wish-count">${icons.letter}<span aria-hidden="true">${wishes}/3</span><span class="sr">${wishes} of 3 letters answered</span></span>` : ''}${beaten ? `<span class="sr">${beaten} of 3 opponents beaten</span>` : ''}${score(record?.score)}</span>`;
 };
 
 /** Every night, today's flight and Endless Night. `here`: the card that stands out, `focus`: the one that is chosen, or the workshop. */
@@ -32,12 +31,8 @@ export const cards = ({ nights: progress, settings, daily, ...saved }: Saved, to
   /** Why this card stands out when the way on is no longer a reason. */
   const near = (id: string): string | null => {
     if (id !== here || !isComplete(progress) || settings.level === 'daring') return null;
-    const { missing, wishes = [], rating: stars } = progress[id]!;
-    if (stars === 3 && totalStars(progress) === NIGHTS.length * 3) {
-      const letters = 3 - wishes.length;
-      return letters ? `<b>${letters} ${letters === 1 ? 'letter is' : 'letters are'} still open.</b>` : progress[id]!.wreaths ? null : '<b>Catch every wreath!</b>';
-    }
-    return missing ? `<b>Only ${presents(missing)} more for a star!</b>` : null;
+    const goal = goalOn(progress, id);
+    return goal && `<b>${goal}</b>`;
   };
   /** With three stars there is still somebody to beat. */
   const ahead = (id: string): string | null => {
@@ -54,7 +49,7 @@ export const cards = ({ nights: progress, settings, daily, ...saved }: Saved, to
       <span class="card-text">
         <span class="card-name">${i + 1}. ${night.name}</span>
         <span class="${open || i === closed ? 'card-hint' : 'sr'}">${near(night.id) ?? (open ? (ahead(night.id) ?? night.hint) : `Earn a star in ${NIGHTS[i - 1]!.name} to come here.`)}</span>
-        ${open ? best(night.id, progress[night.id], settings.level) : ''}
+        ${open ? best(night.id, progress[night.id], settings.level, totalStars(progress) === NIGHTS.length * 3) : ''}
       </span>`);
   });
   const stars = totalStars(progress);
