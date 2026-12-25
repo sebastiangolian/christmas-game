@@ -217,7 +217,7 @@ export class Actors {
       this.pickups.set(kind, new Pool(mesh(pickupShape(kind), this.material, false), this.group));
     }
     this.presents = PAPERS.map(([paper, ribbon]) => new Pool(mesh(buildPresent(paper, ribbon), this.material), this.group));
-const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow: 0.25 }, 14).build().geometry;
+    const ballShape = new Builder().ball(0.75, { paint: ['#7fb4ff', '#ffffff'], glow: 0.25 }, 14).build().geometry;
     // A dark outline, because white snow flies over white snow.
     const outline = plainMaterial('#0d1838', THREE.BackSide);
     this.snowballs = new Pool(() => {

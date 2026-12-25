@@ -153,6 +153,16 @@ export class Sound {
         this.tone(now, frequency(root), 0.1, 0.3, 'triangle', frequency(root - 5));
         break;
       }
+      case 'magpie':
+        // One soft chuckle. She is seen the whole time, so she does not have to be heard.
+        [0, 0.11, 0.22].forEach((later, i) => this.tone(now + later, 392 - i * 45, 0.09, 0.09, 'triangle', 330 - i * 45));
+        break;
+      case 'caught':
+        this.chime(now, 67 + Math.min(6, event.count) * 2, 4, 0.18, 0.8);
+        break;
+      case 'magpie-gone':
+        if (event.points) this.chime(now + 0.1, 72, 7, 0.2, 1.4);
+        break;
       case 'wreath':
         this.chime(now, 70 + Math.min(4, event.streak) * 2, 4, 0.16, 0.8);
         this.hiss(now, 0.35, 900, 2600, 0.1);

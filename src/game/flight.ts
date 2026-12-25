@@ -4,6 +4,7 @@ import { Express, EXPRESS_X } from './express';
 import { Giant, GIANT_FLIGHT, HEART_SIZE, HEART_Y } from './giant';
 import { distanceTo, hazardShapes } from './hazards';
 import { difficulty, ramp, type Night } from './nights';
+import { CATCH_REACH, theftFor, type Loot, type Theft } from './magpie';
 import { hasTrack } from './track';
 
 /** The longest step. Shorter ones give the same flight. */
@@ -47,6 +48,9 @@ export const RULES: Record<'gentle' | 'classic', Rules> = {
   gentle: { hearts: 5, reach: { x: 3.4, s: 6 }, autoThrow: true },
   classic: { hearts: 3, reach: { x: 2.6, s: 4.8 }, autoThrow: false },
 };
+
+/** Points for all presents that the magpie has stolen. */
+const ALL_LOOT = 1000;
 
 /** Points for a train with a present in every open car. */
 const FULL_TRAIN = 1500;
@@ -115,6 +119,10 @@ export type FlightEvent =
   | { type: 'hit'; hearts: number; x: number; y: number; s: number }
   | { type: 'smashed'; hazard: Hazard }
   | { type: 'wreath'; wreath: Wreath; streak: number; points: number }
+  | { type: 'magpie' }
+  | { type: 'caught'; loot: Loot; count: number; points: number }
+  /** She is gone. Points only when every present is back. */
+  | { type: 'magpie-gone'; count: number; all: number; points: number }
   | { type: 'wreath-missed'; wreath: Wreath }
   | { type: 'close'; points: number }
   | { type: 'snowball'; ball: Snowball }
@@ -163,6 +171,9 @@ export class Flight {
   /** Presents for the express, and how often all its open cars were full. */
   loaded = 0;
   fullTrains = 0;
+  /** The visit of the magpie, now or next. */
+  theft: Theft | null;
+  readonly caughtLoot = new Set<number>();
   giant: Giant | null = null;
   /** Where the night ends. The meeting with the giant moves it. */
   finish: number;
@@ -176,6 +187,8 @@ export class Flight {
   readonly pastWreaths = new Map<number, boolean>();
   events: FlightEvent[] = [];
 
+  private chasing = false;
+  private visits = 0;
   private reload = 0;
   private nextId = 1;
   private starStreak = 0;
@@ -196,6 +209,7 @@ export class Flight {
     this.hearts = rules.hearts;
     this.finish = night.length;
     this.express = hasTrack(night, 1) ? new Express(night) : null;
+    this.theft = theftFor(this.course, 0);
     this.updateAim();
   }
 
@@ -234,6 +248,7 @@ export class Flight {
     this.movePresents(dt);
     this.passTargets();
     this.collect(dt);
+    this.chaseMagpie();
     this.moveSnowballs(dt);
     this.checkHazards();
     this.course.forgetBefore(Math.floor(this.s / CHUNK) - 2);
@@ -552,6 +567,30 @@ export class Flight {
         this.events.push({ type: 'pickup', pickup, healed: this.use(pickup.kind) });
       }
     }
+  }
+
+  private chaseMagpie(): void {
+    const { theft, s } = this;
+    if (!theft || s < theft.from) return;
+    if (!this.chasing) {
+      this.chasing = true;
+      this.events.push({ type: 'magpie' });
+    }
+    const caught = (): number => theft.loot.filter(({ id }) => this.caughtLoot.has(id)).length;
+    for (const loot of theft.loot) {
+      if (this.caughtLoot.has(loot.id) || Math.hypot(loot.x - this.x, loot.y - this.y, loot.s - s) > CATCH_REACH) continue;
+      this.caughtLoot.add(loot.id);
+      const points = 150;
+      this.score += points;
+      this.events.push({ type: 'caught', loot, count: caught(), points });
+    }
+    if (s < theft.to) return;
+    this.chasing = false;
+    const count = caught();
+    const points = count === theft.loot.length ? ALL_LOOT : 0;
+    this.score += points;
+    this.events.push({ type: 'magpie-gone', count, all: theft.loot.length, points });
+    this.theft = theftFor(this.course, ++this.visits);
   }
 
   /** Returns true when cocoa gave a heart back. With full hearts it is worth points instead. */
