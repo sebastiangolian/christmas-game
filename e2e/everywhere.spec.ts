@@ -274,6 +274,14 @@ test('a gamepad starts, steers, throws and pauses, with sound', async ({ page })
   // Its battery is empty: nobody steers any more.
   await page.evaluate(() => window.dispatchEvent(new Event('gamepaddisconnected')));
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  // Taking a picture: the sticks move the camera and leave the chosen button alone.
+  await page.getByRole('button', { name: 'Take a picture' }).focus();
+  await press(0);
+  await expect(page.getByText('The sticks look around')).toBeVisible();
+  const before = await page.evaluate(() => window.sleigh.camera.x);
+  await page.evaluate(() => ((window as unknown as { pad: { axes: number[] } }).pad.axes = [-1, 0]));
+  await expect.poll(() => page.evaluate(() => window.sleigh.camera.x)).toBeLessThan(before - 3);
+  await expect(page.getByRole('button', { name: 'Save' })).toBeFocused();
 });
 
 test('plays without a network after the first visit', async ({ page, context }) => {

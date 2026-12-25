@@ -290,6 +290,7 @@ test('a picture can be taken in a pause, from any side', async ({ page }) => {
   expect((await settled()).x).toBeGreaterThan(above.x + 1);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^starlight-sleigh-hollow-\d+\.jpg$/);
+  await expect(page.getByText(`Saved: ${download.suggestedFilename()}`)).toBeVisible();
   // Back to the pause, and on with the flight from the same place.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
@@ -453,6 +454,8 @@ test('a wish and the team it brings are told during the flight', async ({ page }
 });
 
 test('whoever is still throwing at the end sees the result first', async ({ page }) => {
+  // A small picture keeps a computer without a graphics card fast enough.
+  await page.setViewportSize({ width: 320, height: 180 });
   await open(page);
   await page.evaluate(() => {
     window.sleigh.auto = true;
@@ -460,9 +463,11 @@ test('whoever is still throwing at the end sees the result first', async ({ page
     for (let i = 0; i < 400 && window.sleigh.state === 'flying'; i++) window.sleigh.skip(0.5);
     window.sleigh.skip(6);
   });
-  for (let i = 0; i < 6; i++) {
+  // Throws on and on until the result is there, and a little longer.
+  for (let i = 0, after = 0; i < 80 && after < 4; i++) {
     await page.keyboard.press('Space');
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(150);
+    if (after || (await page.evaluate(() => window.sleigh.state)) === 'result') after++;
   }
   expect(await page.evaluate(() => window.sleigh.state)).toBe('result');
   // The hands are quiet now.
@@ -476,7 +481,7 @@ test('whoever is still throwing at the end sees the result first', async ({ page
 
 test('a result that has just come keeps the chosen button and ignores a throw with B', async ({ page }) => {
   // The result waits less than a second for quiet hands. A small picture keeps a computer without a graphics card fast enough.
-  await page.setViewportSize({ width: 320, height: 180 });
+  await page.setViewportSize({ width: 160, height: 90 });
   await open(page);
   await page.evaluate(async () => {
     const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };

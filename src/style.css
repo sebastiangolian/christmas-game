@@ -141,6 +141,9 @@ body[data-state='ending'] .hud :is(.round, .throw, .hint, .powers) { opacity: 0;
 /* The picture stays free, and fingers and the mouse reach it. */
 .menus[data-open='camera'] { place-items: end center; }
 .viewfinder { display: grid; justify-items: center; gap: 0.5rem; }
+.viewfinder::before { content: ''; position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.viewfinder.is-snapped::before { animation: snap 0.45s ease-out; }
+@keyframes snap { from { opacity: 0.55; } }
 .viewfinder p { margin: 0; padding: 0.3rem 1rem; border-radius: 99px; background: var(--glass); font-size: 0.95rem; text-align: center; }
 .viewfinder div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .menus[data-open='pause'] { background: rgb(6 12 38 / 0.5); backdrop-filter: blur(5px); }
@@ -455,5 +458,5 @@ div.sleigh { border: 1.5px solid rgb(190 212 255 / 0.14); color: var(--dim); }
 
 @media (prefers-reduced-motion: reduce) {
   .float { animation-timing-function: step-end; }
-  .rating .on { animation: none; }
+  .rating .on, .viewfinder.is-snapped::before { animation: none; }
 }

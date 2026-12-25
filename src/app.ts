@@ -406,7 +406,9 @@ export class Game {
     const { innerWidth, innerHeight } = window;
     const scale = 2160 / Math.max(innerWidth, innerHeight);
     const picture = this.stage.photo(Math.round(innerWidth * scale), Math.round(innerHeight * scale));
-    picture.toBlob((blob) => blob && void this.hand(this.sendsPictures ? 'share' : 'save', new File([blob], `starlight-sleigh-${this.night.id}-${Math.floor(this.flight.s)}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', 0.92);
+    const file = `starlight-sleigh-${this.night.id}-${Math.floor(this.flight.s)}.jpg`;
+    this.menus.snapped(this.sendsPictures ? '' : `Saved: ${file}`);
+    picture.toBlob((blob) => blob && void this.hand(this.sendsPictures ? 'share' : 'save', new File([blob], file, { type: 'image/jpeg' })), 'image/jpeg', 0.92);
   }
 
   /** The link to fly against this flight: to the apps of the phone, or into the clipboard. */
@@ -540,7 +542,7 @@ export class Game {
     } else if (state === 'turn') {
       menus.turn(this.party!);
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name);
-    else if (state === 'camera') menus.camera(this.sendsPictures);
+    else if (state === 'camera') menus.camera(this.sendsPictures, this.input.device);
     else if (state === 'result') this.finish();
     else menus.hide();
     this.frameSleigh();
@@ -674,8 +676,13 @@ export class Game {
     if (this.input.device === 'pad') rumble(hit ? 260 : 70, hit ? 0.8 : 0, hit ? 0.5 : 0.35);
   }
 
-  private readPadMenu(): void {
-    const { move, press, back, start } = this.padMenu.read();
+  private readPadMenu(dt: number): void {
+    const looks = this.state === 'camera';
+    const { move, press, back, start } = this.padMenu.read(!looks);
+    if (looks) {
+      const { x, y, closer } = this.padMenu.sticks();
+      this.orbit.push(x, -y, closer, dt);
+    }
     if (press || back || start) this.sound.unlock();
     // A present can be thrown with this button too, so it is no way back from a result that has just come.
     const early = back && this.menus.waiting;
@@ -691,10 +698,10 @@ export class Game {
   }
 
   private frame(now: number): void {
-    this.readPadMenu();
     // A slow frame slows the game down instead of making the sleigh jump.
     const elapsed = now - this.last;
     const dt = Math.min(0.05, elapsed / 1000 || 0);
+    this.readPadMenu(dt);
     if (!this.forced && this.saved.settings.picture === 'auto' && this.state === 'flying') {
       const simpler = this.pace.frame(elapsed);
       if (simpler) this.stage.setQuality(QUALITY[simpler]);

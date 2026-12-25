@@ -87,7 +87,8 @@ export class Sky {
           float clear = (1.0 - uStorm) * (1.0 - uDawn * 0.8);
 
           // Stars in a grid over the sphere; the size of a star is the size of a cell.
-          vec2 polar = vec2(atan(dir.x, -dir.z), asin(clamp(dir.y, -1.0, 1.0)));
+          // Behind the player the sky is a mirror of the one in front. An angle that goes all around would leave a seam there.
+          vec2 polar = vec2(asin(0.985 * dir.x / max(0.0001, length(dir.xz))), asin(clamp(dir.y, -1.0, 1.0)));
           for (int layer = 0; layer < 2; layer++) {
             float scale = layer == 0 ? 60.0 : 28.0;
             vec2 grid = polar * scale, cell = floor(grid);

@@ -85,6 +85,11 @@ export class SleighView {
     });
   }
 
+  /** The red nose lights up the team from behind. Somebody who stands in front of it wants to see more than red. */
+  set seenFromAround(on: boolean) {
+    this.nose.intensity = on ? 2.5 : 14;
+  }
+
   /** Santa throws his arms up. */
   celebrate(): void {
     this.cheer = 1;
