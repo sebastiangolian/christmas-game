@@ -16,6 +16,12 @@ export const MAX_Y = 22;
 /** Quiet stretch before the first chimney and before the tree at the end. */
 const INTRO = 130;
 const OUTRO = 110;
+/** From one ice arch to the next: long enough to see the second one and to fly over to its opening. */
+const ARCH_GAP = 48;
+/** The first snowman waits until the hands know what they do. */
+const FIRST_SNOWMAN = 340;
+/** Before the giant hangs a cup of cocoa, this far from his plain. */
+const COCOA_BEFORE_GIANT = 30;
 
 export interface Target {
   id: number;
@@ -87,6 +93,8 @@ const weighted = <K extends string>(random: Random, weights: Partial<Record<K, n
   return entries[entries.length - 1]![0];
 };
 
+const lastArchOf = ({ hazards }: Chunk): number => hazards.reduce((last, { kind, s }) => (kind === 'arch' ? Math.max(last, s) : last), -Infinity);
+
 /** World position of a chimney mouth, on level ground. */
 export const chimneyOf = (house: Pick<House, 'kind' | 'x' | 's' | 'facing'>) => {
   const { chimney } = HOUSES[house.kind];
@@ -103,6 +111,8 @@ export class Course {
   private readonly chunks = new Map<number, Chunk>();
   private complete = false;
   private wreathTotal: number | null = null;
+  /** Where the last arch of a part stands, for the part behind it. */
+  private readonly lastArch = new Map<number, number>();
 
   constructor(
     readonly night: Night,
@@ -264,6 +274,7 @@ export class Course {
       const s = Math.floor(slot / ROW) * ROW;
       if (s < INTRO + 20 || s >= end || chunk.hazards.some((other) => Math.abs(other.s - s) < ROW)) continue;
       const kind = weighted(random, madeOf(night, start).hazards);
+      if (!night.harsh && ((kind === 'arch' && s - this.archBefore(chunk, s) < ARCH_GAP) || (kind === 'snowman' && s < FIRST_SNOWMAN))) continue;
       const path = this.guide(s);
       const hazard: Hazard = { id: chunk.index * 100 + n, kind, x: 0, y: 0, s, phase: random.range(0, Math.PI * 2) };
       if (kind === 'arch') {
@@ -293,6 +304,16 @@ export class Course {
       if (nearTarget && !FLOATING.has(kind) && kind !== 'arch') continue;
       chunk.hazards.push(hazard);
     }
+    this.lastArch.set(chunk.index, lastArchOf(chunk));
+  }
+
+  /** The arch before this place. Parts can be made in any order, so the one before may not be there yet. */
+  private archBefore(chunk: Chunk, s: number): number {
+    const here = lastArchOf(chunk);
+    const before = chunk.index - 1;
+    if (here > 0 || before < 0 || s - chunk.index * CHUNK >= ARCH_GAP) return here;
+    if (!this.lastArch.has(before)) this.build(before);
+    return this.lastArch.get(before)!;
   }
 
   private addStars(chunk: Chunk, start: number, end: number): void {
@@ -315,6 +336,13 @@ export class Course {
       chunk.stars = chunk.stars.filter((star) => Math.hypot(star.s - s, star.x - x) > 3);
       const blocked = chunk.hazards.some((hazard) => Math.abs(hazard.s - s) < 9 && Math.abs(hazard.x - x) < 7);
       if (!blocked) chunk.pickups.push({ id: chunk.index, kind, x, y, s });
+    }
+    const { giantAt, harsh } = this.night;
+    const s = (giantAt ?? 0) - COCOA_BEFORE_GIANT;
+    // Whoever has fought through the storm meets the giant with a heart more. It hangs on the line, so nobody has to look for it.
+    if (giantAt && !harsh && s >= start && s < end) {
+      chunk.stars = chunk.stars.filter((star) => Math.abs(star.s - s) > 4);
+      chunk.pickups = [{ id: chunk.index, kind: 'cocoa', ...this.guide(s), s }];
     }
   }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, MAX_Y, MIN_Y, ROW, type Chunk } from '../src/game/course';
 import { HOUSES } from '../src/game/houses';
-import { ENDLESS, endlessNight, LAND_LENGTH, landAt, madeOf, NIGHTS } from '../src/game/nights';
+import { daringNight, ENDLESS, endlessNight, LAND_LENGTH, landAt, madeOf, NIGHTS } from '../src/game/nights';
 import { groundHeight } from '../src/render/scenery';
 
 const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -107,4 +107,28 @@ it('Endless Night begins in every one of its lands and visits all of them', () =
     expect(Math.min(...hazards.map(({ s }) => s))).toBeGreaterThan(75);
   }
   expect(starts.size).toBe(7);
+});
+
+it('leaves room between two ice arches, however the parts are made', () => {
+  for (const night of [...NIGHTS, ENDLESS]) {
+    const length = Number.isFinite(night.length) ? night.length : 12_000;
+    for (const seed of [night.seed, ...seeds]) {
+      const arches = chunksOf(new Course(night, seed), length).flatMap(({ hazards }) => hazards).filter(({ kind }) => kind === 'arch').map(({ s }) => s).sort((a, b) => a - b);
+      arches.slice(1).forEach((s, i) => expect(s - arches[i]!, `${night.id} ${seed} at ${s}`).toBeGreaterThanOrEqual(48));
+    }
+  }
+  const peaks = NIGHTS.find(({ id }) => id === 'peaks')!;
+  // Still the land of arches.
+  expect(chunksOf(new Course(peaks, peaks.seed)).flatMap(({ hazards }) => hazards).filter(({ kind }) => kind === 'arch').length).toBeGreaterThan(6);
+});
+
+it('hangs a cup of cocoa before the giant', () => {
+  const night = NIGHTS.find(({ giantAt }) => giantAt)!;
+  const cocoaOf = (course: Course) => chunksOf(course).flatMap(({ pickups }) => pickups).filter(({ kind, s }) => kind === 'cocoa' && s > night.giantAt! - 60 && s < night.giantAt!);
+  const course = new Course(night, night.seed);
+  const [cup, ...more] = cocoaOf(course);
+  expect(more).toEqual([]);
+  expect(cup!.x).toBeCloseTo(course.guide(cup!.s).x);
+  // Who dares gets no comfort.
+  expect(cocoaOf(new Course(daringNight(night), daringNight(night).seed))).toEqual([]);
 });
