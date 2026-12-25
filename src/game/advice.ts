@@ -49,6 +49,14 @@ const main = <K extends string>(counts: Partial<Record<K, number>>, least: numbe
   return key && count >= least && count / all >= share ? key : null;
 };
 
+/** Where more points are, for somebody who has every star. `trails`: those of blue stars that were left. */
+export const richerWith = ({ hits }: Mishaps, trails: number, perfects: number, delivered: number): string | null => {
+  const hurt = Object.values(hits).reduce((sum, count) => sum + count, 0);
+  if (hurt) return `${hurt === 1 ? 'The hit took' : 'Every hit takes'} the whole multiplier, and it needs twelve presents in a row to be back at x5.`;
+  if (trails) return `${trails === 1 ? 'A trail' : `${trails} trails`} of blue stars ${trails === 1 ? 'was' : 'were'} left. Whoever catches a whole one gets points and the next step of the multiplier.`;
+  return perfects < delivered * 0.7 ? 'A throw right through the middle of the ring is worth half as much again.' : null;
+};
+
 /** One thing to do better next time, or nothing when no mistake stands out. */
 export const adviceFor = ({ faults, skipped, hits }: Mishaps, lost: boolean, autoThrow: boolean): string | null => {
   const danger = main(hits, 2, 0.5);

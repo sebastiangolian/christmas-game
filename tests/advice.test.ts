@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { adviceFor, noMishaps, type Mishaps } from '../src/game/advice';
+import { adviceFor, noMishaps, richerWith, type Mishaps } from '../src/game/advice';
 import { Flight } from '../src/game/flight';
 import { RULES } from '../src/game/rules';
 import { NIGHTS } from '../src/game/nights';
@@ -61,4 +61,14 @@ it('does not say that nobody threw at a chimney when the throw came far too earl
   });
   expect(adviceFor(flight.mishaps, false, false)).toContain('too early');
   expect(flight.mishaps.skipped).toBeLessThan(3);
+});
+
+it('tells somebody with every star where more points are', () => {
+  const richer = (hits: Mishaps['hits'], trails: number, perfects = 30) => richerWith({ ...noMishaps(), hits }, trails, perfects, 40);
+  expect(richer({ cloud: 1 }, 3)).toMatch(/^The hit took the whole multiplier/);
+  expect(richer({ cloud: 1, balloon: 1 }, 3)).toMatch(/^Every hit takes/);
+  expect(richer({}, 1)).toMatch(/^A trail of blue stars was left/);
+  expect(richer({}, 3)).toMatch(/^3 trails of blue stars were left/);
+  expect(richer({}, 0, 12)).toContain('the middle of the ring');
+  expect(richer({}, 0, 39)).toBeNull();
 });

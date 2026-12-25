@@ -163,6 +163,8 @@ export interface Contents {
   stars: number[];
   cocoa: number[];
   hazards: Pick<Hazard, 'kind' | 's'>[];
+  /** Trails of blue stars. */
+  dares: number[];
 }
 
 export class Course {
@@ -252,13 +254,14 @@ export class Course {
   /** Where everything lies in a night that ends. */
   get content(): Contents {
     if (this.contents) return this.contents;
-    const all: Contents = { wreaths: [], stars: [], cocoa: [], hazards: [] };
+    const all: Contents = { wreaths: [], stars: [], cocoa: [], hazards: [], dares: [] };
     for (let index = 0; index * CHUNK < this.night.length; index++) {
       // Built on the side, so the parts in use keep their state.
-      const { wreaths, stars, pickups, hazards } = this.chunks.get(index) ?? this.build(index);
+      const { wreaths, stars, pickups, hazards, dares } = this.chunks.get(index) ?? this.build(index);
       all.wreaths.push(...wreaths.map(({ s }) => s));
       all.stars.push(...stars.map(({ s }) => s));
       all.cocoa.push(...pickups.filter(({ kind }) => kind === 'cocoa').map(({ s }) => s));
+      all.dares.push(...dares.map((dare) => dare.stars[0]!.s));
       all.hazards.push(...hazards.map(({ kind, s }) => ({ kind, s })));
     }
     return (this.contents = all);
