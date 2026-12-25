@@ -34,7 +34,8 @@ import { currentSleigh, currentTeam, hasTeam, isComplete, isOpen, isUnlocked, ne
 import { QUALITY, Stage, type QualityName } from './render/stage';
 import { load, onSavedElsewhere, PICTURES, save, type Saved, type Settings, type Volume } from './store';
 import { DuelHud, howTo } from './ui/duelHud';
-import { Hud, ROLES } from './ui/hud';
+import { ROLES } from './ui/hints';
+import { Hud } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Orbit, type OrbitStep } from './ui/orbit';
 import { Menus, type Action } from './ui/menus';
@@ -210,7 +211,7 @@ export class Game {
   private adopt(saved: Saved): void {
     const { sleigh, team, settings } = this.saved;
     Object.assign(this.saved, saved);
-    this.hud.known = this.saved.known;
+    this.hud.hints.known = this.saved.known;
     this.sound.set(saved.settings.music, saved.settings.effects);
     if (saved.settings.picture !== settings.picture) this.applyPicture();
     if (saved.sleigh !== sleigh || saved.team !== team) this.stage.changeSleigh(currentSleigh(saved.nights, saved.sleigh, openCount(saved.windows)), currentTeam(saved.nights, saved.team));
@@ -269,7 +270,7 @@ export class Game {
     const edition = challenge && wanted !== 'daily' ? nightOf(challenge.course)! : night === ENDLESS ? this.nextEndless() : night;
     const course = this.level === 'daring' && night !== ENDLESS ? daringNight(edition) : edition;
     this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : this.racing ? DAWN_RULES : RULES[this.level]);
-    this.hud.pair = this.pair;
+    this.hud.hints.pair = this.pair;
     this.hold = 0;
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, to the flight of another day or to houses that have moved since. Those are only for fun.
@@ -290,13 +291,13 @@ export class Game {
     this.stage.show(this.flight, this.rival);
     this.before = structuredClone(this.saved.nights);
     this.record = this.saved[longestKey(this.level)];
-    this.hud.known = this.saved.known;
-    this.hud.isFirst = NIGHTS.includes(night) && !this.saved.nights[night.id]?.rating;
+    this.hud.hints.known = this.saved.known;
+    this.hud.hints.isFirst = NIGHTS.includes(night) && !this.saved.nights[night.id]?.rating;
     // New players have enough to read on their first night.
     this.hud.reset(this.lettersHere && this.saved.nights.hollow?.rating ? wishesOf(night.id).filter((_, i) => !this.before[night.id]?.wishes?.includes(i)) : [], (this.saved.nights.hollow?.rating ?? 0) > 0, night === ENDLESS ? this.record : 0, this.racing);
     if (night.id === 'daily') this.hud.announce(day === now ? today.twist.name : `${dayName(day)}: ${today.twist.name}`, today.twist.text);
     if (isPresent && this.gift) this.hud.announce(this.gift.name ? `A present from ${escape(this.gift.name)}` : 'A present for you', escape(this.gift.words || 'Merry Christmas!'));
-    if (opponent) this.hud.introduceOpponent(opponent);
+    if (opponent) this.hud.hints.introduceOpponent(opponent);
     else if (this.rival && !party && !challenge) this.hud.introduceGhost();
     this.input.begin(this.pair);
     this.enter('flying');
