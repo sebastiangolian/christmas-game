@@ -1,6 +1,6 @@
 import { noMishaps } from './advice';
 import { clamp, damp, noise1 } from '../core/math';
-import { CHUNK, COUNTDOWN, Course, DARE, FEAST, HALF_WIDTH, MAX_Y, MIN_Y, xOf, type Hazard, type PickupKind, type Target } from './course';
+import { CHUNK, COUNTDOWN, Course, DARE, FEAST, HALF_WIDTH, JELLY, MAX_Y, MIN_Y, xOf, type Hazard, type PickupKind, type Target } from './course';
 import { Dawn, DAWN } from './dawn';
 import type { Aim, Fault, FlightEvent, Present, Snowball } from './events';
 import { Express, EXPRESS_X, WAGONS } from './express';
@@ -150,6 +150,9 @@ export class Flight {
   feasts = 0;
   private readonly closest = new Map<number, number>();
   private readonly thrown = new Set<number>();
+  /** Giant jellies that have thrown the sleigh up, and when that was. */
+  readonly bounced = new Map<number, number>();
+  private flung = 0;
   /** Snowmen with a present on the way. */
   private readonly greeted = new Set<number>();
   /** Snowmen who have got theirs. */
@@ -220,6 +223,7 @@ export class Flight {
     this.comet = Math.max(0, this.comet - dt);
     this.magnet = Math.max(0, this.magnet - dt);
     this.fly(controls, dt);
+    this.landOnJelly();
     this.meetGiant(dt);
     this.express?.step(this.s, dt);
     if (this.crown && this.isDelivered) this.crown.step(dt, this.speed, this.finish - this.s);
@@ -251,7 +255,7 @@ export class Flight {
     this.s += this.speed * dt;
     const { goal } = controls;
     const wantX = goal ? clamp((goal.x - this.x) * 5.5, -SIDE_SPEED, SIDE_SPEED) : clamp(controls.x, -1, 1) * SIDE_SPEED;
-    const wantY = goal ? clamp((goal.y - this.y) * 5.5, -CLIMB_SPEED, CLIMB_SPEED) : clamp(controls.y, -1, 1) * CLIMB_SPEED;
+    const wantY = this.time < this.flung ? CLIMB_SPEED * 1.6 : goal ? clamp((goal.y - this.y) * 5.5, -CLIMB_SPEED, CLIMB_SPEED) : clamp(controls.y, -1, 1) * CLIMB_SPEED;
     this.vx = damp(this.vx, wantX, 9, dt);
     this.vy = damp(this.vy, wantY, 9, dt);
     this.x += (this.vx + this.gust) * dt;
@@ -264,6 +268,20 @@ export class Flight {
       this.y = clamp(this.y, MIN_Y, MAX_Y);
       this.vy = 0;
     }
+  }
+
+  /** Whoever comes down onto one flies up again at once. It pays like a daring moment. */
+  private landOnJelly(): void {
+    if (!this.night.jellies || this.y > JELLY.top) return;
+    const jelly = this.course.jellies.find(({ id, x, s }) => !this.bounced.has(id) && Math.abs(s - this.s) < JELLY.along && Math.abs(x - this.x) < JELLY.reach);
+    if (!jelly) return;
+    this.bounced.set(jelly.id, this.time);
+    this.flung = this.time + JELLY.seconds;
+    this.vy = CLIMB_SPEED * 1.6;
+    const points = JELLY.points * this.multiplier;
+    this.score += points;
+    this.events.push({ type: 'bounce', jelly, points });
+    this.row.lift();
   }
 
   /** Side wind right now, metres per second. */

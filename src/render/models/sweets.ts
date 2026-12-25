@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Random } from '../../core/random';
-import type { Builder } from '../builder';
+import { Builder, type Model } from '../builder';
 
 /** Decorations of Candy Canyon. */
 export type SweetKind = 'lollipop' | 'gumdrop' | 'cottonTree' | 'donut' | 'iceCream' | 'cookie' | 'gingerMan';
@@ -8,6 +8,28 @@ export type SweetKind = 'lollipop' | 'gumdrop' | 'cottonTree' | 'donut' | 'iceCr
 const SPRINKLES = ['#ff4b6b', '#ffd34d', '#58d6a0', '#5aa8ff', '#ffffff', '#b67cff'];
 const PASTELS = [['#ff9ccb', '#ffd9ec'], ['#9fd0ff', '#e0f1ff'], ['#c7a2ff', '#ecdcff'], ['#ffe08a', '#fff6cf']] as const;
 const CREAMS = [['#ff8fb4', '#ffd0e0'], ['#8fe0c0', '#d8fff0'], ['#f6e3b8', '#fffaf0'], ['#7a4630', '#a86a48']] as const;
+
+/** A giant jelly, soft and friendly: whoever lands on it flies up again. It stands on the ground, 9 metres high. */
+export const buildJelly = (): Model => {
+  const b = new Builder();
+  b.add(new THREE.SphereGeometry(4.2, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), { paint: ['#0c9f86', '#8ff5d6'], scale: [1, 2.1, 1], glow: 0.34, snow: 0 });
+  b.ring(4.25, 0.5, { paint: ['#ffd9ec', '#ffffff'], at: [0, 0.2, 0], turn: [Math.PI / 2, 0, 0], snow: 0.4 }, 28);
+  // Grains of sugar.
+  for (let i = 0; i < 46; i++) {
+    const angle = i * 2.4;
+    const up = 0.1 + (i / 46) * 0.82;
+    const wide = 4.2 * Math.sqrt(1 - up * up) + 0.03;
+    b.ball(0.13, { paint: '#ffffff', at: [Math.cos(angle) * wide, up * 8.8, Math.sin(angle) * wide], glow: 0.5, snow: 0 }, 5);
+  }
+  // It looks at whoever is coming.
+  for (const side of [-1, 1]) {
+    b.ball(0.5, { paint: '#2a1238', at: [side * 1.15, 5, 3.3], scale: [1, 1.3, 0.5], snow: 0 }, 10);
+    b.ball(0.16, { paint: '#ffffff', at: [side * 1.15 + 0.16, 5.3, 3.58], glow: 0.8, snow: 0 }, 6);
+    b.ball(0.4, { paint: '#ff5a9a', at: [side * 2, 4.1, 3.15], scale: [1, 0.6, 0.4], glow: 0.3, snow: 0 }, 8);
+  }
+  b.pipe([[-0.7, 4.1, 3.62], [0, 3.7, 3.75], [0.7, 4.1, 3.62]], 0.13, { paint: '#2a1238', snow: 0 }, 6);
+  return b.build();
+};
 
 /** A round lollipop with a spiral on both sides. The middle of the disc is at `y`. */
 export const swirl = (b: Builder, y: number, radius: number, sweet: string, stripe: string, glow = 0.18): void => {

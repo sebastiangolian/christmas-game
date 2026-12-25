@@ -48,6 +48,8 @@ export interface Night {
   drifting?: number;
   /** Share of the marked houses where many live: they catch three presents in a row. */
   feasts?: number;
+  /** So many giant jellies wait in the longest gaps: whoever dives onto one is thrown up to the stars. */
+  jellies?: number;
   /** So many times something dangerous stands right between two chimneys, in the middle of the way. */
   blockers?: number;
   /** The last chimneys are the last seconds of the year: a way from side to side, and nothing dangerous on it. */
@@ -206,6 +208,7 @@ export const NIGHTS: readonly Night[] = [
     // Three, five, three: before anybody gets used to it there is something else.
     rhythm: [0.6, 0.6, 1.8, 0.6, 0.6, 0.6, 0.6, 2.2, 0.6, 0.6, 1.8],
     blockers: 2,
+    jellies: 5,
     edition: 4,
     earlier: [{ rhythm: undefined }, { rhythm: [0.6, 0.6, 1.8] }, {}],
     hazardGap: [66, 36],
@@ -310,7 +313,7 @@ export const ENDLESS: Night = {
 export const courseId = ({ id, edition }: Night): string => (edition ? `${id}-${edition}` : id);
 
 /** Nights as they were before their houses moved. */
-export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, blockers: undefined, drifting: undefined, feasts: undefined, ...before, edition: i ? i + 1 : undefined })));
+export const EARLIER: readonly Night[] = NIGHTS.flatMap(({ earlier = [], ...night }) => earlier.map((before, i) => ({ ...night, blockers: undefined, drifting: undefined, feasts: undefined, jellies: undefined, ...before, edition: i ? i + 1 : undefined })));
 
 /** Where the best flight over the second course of a night is kept. A course that has changed gets a new edition: a ghost of the old one would fly through its houses. */
 export const daringCourse = ({ id, daringly }: Night): string => `${id}!${daringly?.edition ?? ''}`;
@@ -331,7 +334,7 @@ export const daringNight = (night: Night): Night => {
 
 /** Whether two daring courses ask for the same. Their houses may be the same without it. */
 export const isSameDaring = (a: Night, b: Night): boolean =>
-  a.curtains === b.curtains && a.countdown === b.countdown && a.drifting === b.drifting && a.feasts === b.feasts;
+  a.curtains === b.curtains && a.countdown === b.countdown && a.drifting === b.drifting && a.feasts === b.feasts && a.jellies === b.jellies;
 
 const DARING = { speed: 1.18, hazards: 0.7, closer: 0.8 };
 

@@ -76,7 +76,8 @@ Four banks of dark cloud do the same in Cloud Kingdom.
 
 A third of the islands there drift from side to side (`drifting`). Where an island is depends on the way of the sleigh and
 not on the time, so everybody meets the same, and when a present is due it is always on the good line. At the North Pole
-some houses catch three presents (`feasts`), and in every land a snowman can be given one. All of this is for points and
+some houses catch three presents (`feasts`), in Candy Canyon giant jellies throw the sleigh up to a bow of stars (`jellies`),
+and in every land a snowman can be given a present. All of this is for points and
 letters: a star never depends on it.
 
 From night 3 on, except in Lantern City with its curtains, one to four dangers stand in the middle of the way (`blockers`):

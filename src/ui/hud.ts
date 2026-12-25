@@ -45,14 +45,13 @@ const HOPELESS = 5000;
 /** Curtains of lanterns until everybody knows what the arrows mean. */
 const CURTAIN_HINTS = 4;
 /** What is explained during a flight, how often, and the seconds somebody needs to read it. */
-type Lesson = 'drifts' | 'feasts' | 'snowmen';
+type Lesson = 'drifts' | 'feasts' | 'snowmen' | 'jellies';
 const LESSONS = 3;
 const TIME_TO_READ = 1.4;
 /** For nights that bring something everybody can try at once. */
 const NEW_TONIGHT: Record<string, string> = {
   harbour: 'New tonight: balloons, and blue stars close beside them. Dare to follow a trail',
   peaks: 'New tonight: arches of ice. Fly through the middle',
-  candy: 'New tonight: chimneys come in quick volleys. Mind the hot chocolate',
   newyear: 'New tonight: rockets. A thin line shows where one will rise',
 };
 /** The first chimney is close, metres. */
@@ -95,7 +94,7 @@ export class Hud {
   /** The same, but it stays. */
   private best = 0;
   /** What nobody has to explain any more, also after a break of a year. */
-  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, feasts: 0, snowmen: 0, daresTold: 0, expressTold: 0, opponents: 0 };
+  known: Known = { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, feasts: 0, snowmen: 0, jellies: 0, daresTold: 0, expressTold: 0, opponents: 0 };
   /** The next rank of Endless Night on this flight. */
   private ahead: Rank | null = null;
   /** Seconds the hint about the train has been there on this flight. */
@@ -410,6 +409,10 @@ export class Hud {
     } else if (event.type === 'warm') {
       this.tellInTheMiddle('His heart is warm!', 3);
       this.say('The heart of the Snow Giant is warm. The storm is over.');
+    } else if (event.type === 'bounce') {
+      this.known.jellies = LESSONS;
+      this.tellInTheMiddle(`Boing! ${this.gain(event.points)}`, 2);
+      this.say('The jelly throws you up to the stars.');
     } else if (event.type === 'friend') {
       this.known.snowmen = LESSONS;
       const at = project(event.snowman.x, 8, event.snowman.s);
@@ -524,7 +527,7 @@ export class Hud {
   }
 
   /** No chimney is waiting in front of him. */
-  private isWayFree(flight: Flight, { s }: Hazard): boolean {
+  private isWayFree(flight: Flight, { s }: { s: number }): boolean {
     return !flight.course.targetsUpTo(s + 8).some(({ target }) => target!.s > flight.s + 20 && target!.s < s + 8 && !flight.isServed(target!));
   }
 
@@ -539,6 +542,7 @@ export class Hud {
     if (!known.curtains && !rules.calm && course.curtains.length) return `New tonight: ${night.land === 'clouds' ? 'banks of cloud' : 'curtains of lanterns'} across the way. The arrows say over or under`;
     const { length } = night;
     if (!known.drifts && course.targetsUpTo(length).some(({ target }) => target!.drift)) return 'New tonight: some islands drift. The stars lead to where they will be';
+    if (!known.jellies && night.jellies && course.jellies.length) return 'New tonight: giant jellies. Dive onto one, and it throws you up to the stars';
     if (!known.feasts && course.targetsUpTo(length).some(({ target }) => target!.feast)) return `New tonight: some houses want <b>three</b> presents${rules.autoThrow ? '' : '. Throw three times, quickly'}`;
     if (!known.snowmen && course.content.hazards.some(({ kind }) => kind === 'snowman')) return `New tonight: snowmen. Mind the snowballs, and ${rules.autoThrow ? 'fly over them with a present' : 'throw them a present'}`;
     if (!this.isFirst) return '';
@@ -571,7 +575,9 @@ export class Hud {
       // Only when the house before has its present: words that come while the hands are busy are not read.
       const next = flight.course.targetsUpTo(flight.s + 95).find(({ target }) => target!.s > flight.s + 12 && (!flight.isServed(target!) || (flight.isFeasting(target!) && flight.roomFor(target!) > 0)))?.target;
       const hasTime = next !== undefined && next.s > flight.s + 50 && next.s < flight.s + 95;
-      const lesson = (next?.drift && this.teach('drifts', next.id, hasTime && !flight.presents.length, 'This island drifts! Follow its light', dt))
+      const jelly = flight.night.jellies ? flight.course.jellies.find(({ id, s }) => s > flight.s + 12 && s < flight.s + 70 && !flight.bounced.has(id)) : undefined;
+      const lesson = (jelly && this.teach('jellies', jelly.id, jelly.s > flight.s + 35 && this.isWayFree(flight, jelly), 'A giant jelly! <b>▼</b> Dive onto it', dt))
+        || (next?.drift && this.teach('drifts', next.id, hasTime && !flight.presents.length, 'This island drifts! Follow its light', dt))
         || (next?.feast && this.teach('feasts', next.id, hasTime, flight.rules.autoThrow ? 'Many elves live here: three presents!' : 'Many elves live here! Throw <b>three</b> presents, quickly', dt))
         || (snowman && this.teach('snowmen', snowman.id, this.knowsHow && this.isExpressQuiet && this.isWayFree(flight, snowman), flight.rules.autoThrow ? 'Snowmen like presents too! Fly over him' : 'Snowmen like presents too! Throw him one', dt));
       if (lesson) return lesson;

@@ -91,6 +91,20 @@ export interface Hazard {
   blocks?: boolean;
 }
 
+/** A giant jelly beside or under the way. It hurts nobody. */
+export interface Jelly {
+  id: number;
+  x: number;
+  s: number;
+}
+
+/** How close to its middle the sleigh lands on it, how low it has to be, and how long it is thrown up. */
+export const JELLY = { reach: 3.8, along: 3.2, top: 12.2, seconds: 0.55, points: 150 };
+/** Stars that lead down to it and up again: metres from its middle, and their height. */
+const BOUNCE = [[-15, 13.4], [-11, 12.4], [-7, 11.4], [3, 13.2], [7, 16.2], [11, 18.8], [15, 20.4], [19.5, 20.8], [24, 20]] as const;
+const FIRST_JELLY = 400;
+const JELLIES_APART = 230;
+
 /** Five special stars that lead past something dangerous, within an arm's length of it. */
 export interface Dare {
   id: number;
@@ -105,6 +119,7 @@ export interface Chunk {
   hazards: Hazard[];
   wreaths: Wreath[];
   dares: Dare[];
+  jellies: Jelly[];
 }
 
 /** Those that stay about where they are. The room around them counts at their worst moment. */
@@ -198,6 +213,7 @@ export class Course {
   private marked = false;
   private hung: { s: number; high: boolean }[] | null = null;
   private standing: Blocker[] | null = null;
+  private springs: Jelly[] | null = null;
   /** Where the last arch of a part stands, for the part behind it. */
   private readonly lastArch = new Map<number, number>();
 
@@ -436,6 +452,49 @@ export class Course {
     return (this.standing = chosen.sort((a, b) => a.s - b.s));
   }
 
+  /** In the longest gaps between two throws, where nothing else is in the way there or up again. */
+  get jellies(): readonly Jelly[] {
+    if (this.springs) return this.springs;
+    this.springs = [];
+    const { night, openFrom } = this;
+    if (!night.jellies) return this.springs;
+    const houses = this.targetsUpTo(openFrom);
+    const throws = houses.map(({ s }) => s - throwLead(night, s));
+    const found: (Jelly & { room: number })[] = [];
+    const dangers = Array.from({ length: Math.ceil(openFrom / CHUNK) }, (_, i) => this.dangersOf(i)).flat();
+    const isFree = (x: number, s: number): boolean =>
+      dangers.every((danger) => danger.s < s - 14 || danger.s > s + 30 || Math.abs(danger.x - x) > (danger.kind === 'cloud' ? 9 : 7)) &&
+      houses.every((house) => Math.abs(house.s - s) > ROW || Math.abs(house.x - x) > HOUSES[house.kind].width / 2 + 4.6) &&
+      this.blockers.every((blocker) => Math.abs(blocker.s - s) > 50) &&
+      !(night.magpieAt && s > night.magpieAt - 60 && s < night.magpieAt + 360);
+    throws.slice(1).forEach((next, n) => {
+      const [from, to] = [throws[n]! + 16, next - 36];
+      for (let s = Math.ceil(from); s < to; s += 3) {
+        const line = this.guide(s).x;
+        const aside = [0, 2, -2, 4, -4].find((by) => Math.abs(line + by) < 10 && isFree(line + by, s));
+        if (aside === undefined) continue;
+        found.push({ id: n, x: line + aside, s, room: next - throws[n]! });
+        return;
+      }
+    });
+    const last = Math.min(openFrom - LAST_CURTAIN, this.countFrom - 60);
+    for (const { room: _, ...jelly } of found.sort((a, b) => b.room - a.room || a.s - b.s)) {
+      if (this.springs.length < night.jellies && jelly.s > FIRST_JELLY && jelly.s < last && this.springs.every(({ s }) => Math.abs(s - jelly.s) > JELLIES_APART)) this.springs.push(jelly);
+    }
+    return this.springs.sort((a, b) => a.s - b.s);
+  }
+
+  /** Its stars show the way down and up again. The good line stays as it is. */
+  private addJellies(chunk: Chunk, start: number, end: number): void {
+    this.jellies.forEach((jelly, i) => {
+      if (jelly.s >= start && jelly.s < end) chunk.jellies.push(jelly);
+      BOUNCE.forEach(([by, y], n) => {
+        const s = jelly.s + by;
+        if (s >= start && s < end) chunk.stars.push({ id: chunk.index * 100 + 40 + (i % 3) * 10 + n, x: jelly.x, y, s });
+      });
+    });
+  }
+
   private addBlockers(chunk: Chunk, start: number, end: number): void {
     if (!this.blockers.length) return;
     chunk.hazards = chunk.hazards.filter(({ s }) => this.blockers.every((blocker) => Math.abs(blocker.s - s) > BLOCKER_ROOM));
@@ -449,7 +508,7 @@ export class Course {
     const { night, seed } = this;
     const start = index * CHUNK;
     const end = start + CHUNK;
-    const chunk: Chunk = { index, houses: [], stars: [], pickups: [], hazards: [], wreaths: [], dares: [] };
+    const chunk: Chunk = { index, houses: [], stars: [], pickups: [], hazards: [], wreaths: [], dares: [], jellies: [] };
     if (index < 0) return chunk;
     const targets = this.targetsUpTo(end + 200).filter((house) => house.s >= start && house.s < end);
     chunk.houses.push(...targets);
@@ -458,6 +517,7 @@ export class Course {
     this.addHouses(chunk, start, Random.for(seed, 211, index));
     this.addCurtains(chunk, start, end);
     this.addStars(chunk, start, end);
+    this.addJellies(chunk, start, end);
     this.addWreath(chunk, start);
     this.addDare(chunk, start, end);
     // The sky is clear for the countdown, and a moment before it.
@@ -513,7 +573,8 @@ export class Course {
         const width = HOUSES[kind].width / 2;
         const free =
           chunk.houses.every((other) => other.s !== s || Math.abs(other.x - x) > width + HOUSES[other.kind].width / 2 + 0.8 + (other.target?.drift ? DRIFT.reach + 1.5 : 0)) &&
-          chunk.hazards.every((hazard) => Math.abs(hazard.s - s) > 7 || Math.abs(hazard.x - x) > width + 3);
+          chunk.hazards.every((hazard) => Math.abs(hazard.s - s) > 7 || Math.abs(hazard.x - x) > width + 3) &&
+          this.jellies.every((jelly) => Math.abs(jelly.s - s) > 9 || Math.abs(jelly.x - x) > width + 4.4);
         if (wanted && free) chunk.houses.push({ kind, x, s, facing, look });
       }
     }
@@ -607,7 +668,7 @@ export class Course {
   /** What is dangerous in a part of the course that nobody may have seen yet. */
   private dangersOf(index: number): Hazard[] {
     const [start, end] = [index * CHUNK, (index + 1) * CHUNK];
-    const chunk: Chunk = { index, houses: this.targetsUpTo(end + 200).filter(({ s }) => s >= start && s < end), stars: [], pickups: [], hazards: [], wreaths: [], dares: [] };
+    const chunk: Chunk = { index, houses: this.targetsUpTo(end + 200).filter(({ s }) => s >= start && s < end), stars: [], pickups: [], hazards: [], wreaths: [], dares: [], jellies: [] };
     this.addHazards(chunk, start, end);
     this.addBlockers(chunk, start, end);
     this.addCurtains(chunk, start, end);
@@ -662,7 +723,8 @@ export class Course {
     for (let attempt = 0; attempt < 8; attempt++) {
       const s = start + random.range(8, CHUNK - 8);
       const { x, y } = this.guide(s);
-      const free = [...chunk.hazards, ...chunk.pickups].every((thing) => Math.abs(thing.s - s) > 15);
+      // Whoever is thrown up by a jelly would fly over it.
+      const free = [...chunk.hazards, ...chunk.pickups].every((thing) => Math.abs(thing.s - s) > 15) && this.jellies.every((jelly) => s < jelly.s - 16 || s > jelly.s + 42);
       if (!free) continue;
       chunk.wreaths.push({ id: chunk.index, x, y: clamp(y + random.range(-1.5, 1.5), MIN_Y + 1.5, MAX_Y - 1.5), s });
       return;

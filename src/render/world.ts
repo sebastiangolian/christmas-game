@@ -222,6 +222,7 @@ export class World {
       put(`house ${house.kind} ${look}`, (simple) => buildHouse(house.kind, look, simple), house.x, house.s, house.turn, house.scale, y);
     }
     props.forEach((prop, i) => {
+      if (course.jellies.some(({ x, s }) => Math.abs(s - prop.s) < 6.5 && Math.abs(x - prop.x) < 6.5)) return;
       if (detail < 1 && i % 3 === 2 && prop.kind !== 'lamp') return;
       const key = `prop ${land} ${prop.kind} ${prop.variant}`;
       const build = (simple: boolean) => buildProp(prop.kind, prop.variant, LANDS[land], simple);
