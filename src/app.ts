@@ -20,7 +20,8 @@ import { load, onSavedElsewhere, PICTURES, save, type Saved, type Volume } from 
 import { Hud } from './ui/hud';
 import { CARD, drawCard, GREETINGS, PHOTO } from './ui/postcard';
 import { Orbit, type OrbitStep } from './ui/orbit';
-import { Menus, type Action, type WishState } from './ui/menus';
+import { Menus, type Action } from './ui/menus';
+import type { WishState } from './ui/panels/parts';
 
 type State = 'title' | 'challenge' | 'map' | 'workshop' | 'stable' | 'tree' | 'gather' | 'turn' | 'flying' | 'paused' | 'camera' | 'ending' | 'result' | 'postcard';
 

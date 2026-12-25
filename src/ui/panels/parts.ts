@@ -1,0 +1,55 @@
+import { LEVELS, type Level } from '../../game/flight';
+import { wishesOf } from '../../game/wishes';
+import type { Settings, Volume } from '../../store';
+import { icons } from '../icons';
+
+export const number = new Intl.NumberFormat('en-US');
+
+export const VOLUMES = ['off', 'quiet', 'medium', 'loud'] as const;
+export const LOUDNESS = { music: 'Music', effects: 'Sounds' } as const;
+
+export const PICTURE = { auto: 'Automatic', low: 'Simple', medium: 'Rich', high: 'Full' } as const;
+
+export const LEVEL_TEXTS: Record<Level, { name: string; text: string }> = {
+  gentle: { name: 'Gentle', text: 'Five hearts, and Santa throws the presents by himself.' },
+  classic: { name: 'Classic', text: 'Three hearts, and you throw.' },
+  daring: { name: 'Daring', text: 'Two hearts, faster, with a course of its own. Three stars earn the crown of a night.' },
+};
+
+export const levels = (chosen: Level): string => `
+  <div class="levels"><div class="choice" role="group" aria-label="How to fly">${LEVELS.map((level) => `<button type="button" data-action="level" data-id="${level}" aria-pressed="${level === chosen}">${level === 'daring' ? icons.crown : level === 'gentle' ? icons.gentle : ''}${LEVEL_TEXTS[level].name}</button>`).join('')}</div>
+  <p aria-live="polite" data-level-text>${LEVEL_TEXTS[chosen].text}</p></div>`;
+
+const loudness = (action: keyof typeof LOUDNESS, volume: Volume): string =>
+  `<button type="button" class="toggle" data-action="${action}" aria-label="${LOUDNESS[action]}: ${VOLUMES[volume]}">${icons[action]}<span>${LOUDNESS[action]}</span><span class="bars" data-level="${volume}"><u></u><u></u><u></u></span></button>`;
+
+export const switches = ({ music, effects, picture }: Settings): string =>
+  `<div class="toggles">${loudness('music', music)}${loudness('effects', effects)}
+    <button type="button" class="toggle" data-action="picture">${icons.picture}<span>Picture: <b data-picture>${PICTURE[picture]}</b></span></button></div>`;
+
+export const rating = (stars: number, label = `${stars} of 3 stars`): string => `
+  <span class="rating" role="img" aria-label="${label}">
+    ${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : ''}" style="--n:${n}">${icons.star}</span>`).join('')}
+  </span>`;
+
+/** What the letters of a night say about this flight or the best so far. */
+export interface WishState {
+  /** Granted on an earlier flight or on this one. */
+  done: boolean;
+  /** Came true just now. */
+  fresh?: boolean;
+  /** How far this flight has got. */
+  progress?: string;
+}
+
+export const letters = (nightId: string, states: readonly WishState[]): string => {
+  const wishes = wishesOf(nightId);
+  // A flight that is only for fun has no letters.
+  if (!wishes.length || !states.length) return '';
+  return `<ul class="letters" aria-label="Wishes">${wishes
+    .map(({ from, text }, i) => {
+      const { done, fresh, progress } = states[i]!;
+      return `<li class="${done ? 'is-done' : ''}${fresh ? ' is-fresh' : ''}">${done ? icons.check : icons.letter}<span><b>${from}</b>${text}</span><span class="${done ? 'sr' : 'letters-count'}">${done ? 'Granted' : (progress ?? '')}</span></li>`;
+    })
+    .join('')}</ul>`;
+};

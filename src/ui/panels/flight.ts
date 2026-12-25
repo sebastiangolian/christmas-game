@@ -1,0 +1,142 @@
+import { NAME_LENGTH } from '../../game/challenge';
+import type { Night } from '../../game/nights';
+import { RATING_STEPS, type Result } from '../../game/rating';
+import type { Settings } from '../../store';
+import { icons } from '../icons';
+import type { OrbitStep } from '../orbit';
+import { escape } from '../text';
+import { letters, number, rating, switches, type WishState } from './parts';
+
+export interface ResultDetails {
+  wishes: readonly WishState[];
+  /** Caught, and all there are on a night that ends. */
+  wreaths: [caught: number, all: number | null];
+  bestCombo: number;
+  perfects: number;
+  lost: boolean;
+  newBest: boolean;
+  /** What this flight has opened: nights and sleighs. */
+  news: string[];
+  /** Metres of an endless flight, and whether nobody has flown further. */
+  distance: number | null;
+  /** Flown with two hearts on the course for experts. */
+  daring: boolean;
+  /** How a challenge has ended. */
+  race: { headline: string; message: string; won: boolean } | null;
+  /** There is a lit tree to take a picture of. */
+  postcard: boolean;
+  /** There is a next night and it is open. */
+  canGoOn: boolean;
+  /** No star on a usual flight: a gentle one may be the better choice. */
+  offerGentle: boolean;
+}
+
+/** One line for each piece of news. A great flight brings so many that they share lines, so the buttons stay on the screen. */
+const newsLines = (news: readonly string[]): string =>
+  (news.length > 3 ? [news.join(' ')] : news).map((item) => `<p class="news">${item}</p>`).join('');
+
+export const pause = (night: Night, settings: Settings, wishes: readonly WishState[], player?: string): string => {
+  return `
+    <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <h2 id="panel-title">Paused</h2>
+      ${player === undefined ? letters(night.id, wishes) || '<p>The team is catching its breath.</p>' : `<p>${escape(player)} is flying.</p>`}
+      <div class="buttons">
+        <button type="button" class="main-button" data-action="resume" data-focus>${icons.play} Resume</button>
+        ${player === undefined
+          ? '<button type="button" data-action="retry">Start again</button><button type="button" data-action="map">Leave the flight</button>'
+          : '<button type="button" data-action="give-up">Land here</button><button type="button" data-action="end-party">End the game</button>'}
+        <button type="button" data-action="camera">${icons.camera} Take a picture</button>
+      </div>
+      ${switches(settings)}
+    </section>`;
+};
+
+/** Buttons for a look around the sleigh. The rest of the window belongs to the picture. */
+export const camera = (canShare: boolean): string => {
+  const look = (step: OrbitStep, label: string, icon: string): string => `<button type="button" class="round" data-action="look" data-id="${step}" aria-label="${label}">${icon}</button>`;
+  return `
+    <section class="viewfinder" aria-label="Take a picture">
+      <p>Drag to look around. Scroll or pinch to come closer.</p>
+      <div>
+        <button type="button" class="round" data-action="paused" aria-label="Back to the pause">${icons.back}</button>
+        ${look('left', 'Turn left', icons.left)}${look('right', 'Turn right', icons.right)}${look('up', 'Higher', icons.plus.replace('M12 5v14M5 12h14', 'm6 14 6-6 6 6'))}${look('down', 'Lower', icons.plus.replace('M12 5v14M5 12h14', 'm6 10 6 6 6-6'))}${look('closer', 'Closer', icons.plus)}${look('further', 'Further away', icons.minus)}
+        <button type="button" class="main-button" data-action="snap" data-focus>${icons.camera} ${canShare ? 'Send' : 'Save'}</button>
+      </div>
+    </section>`;
+};
+
+export const result = (night: Night, result: Result, details: ResultDetails): string => {
+  const percent = Math.round(result.share * 100);
+  const next = RATING_STEPS[result.rating as 0 | 1 | 2];
+  const endless = details.distance !== null;
+  const { race } = details;
+  const headline = race && !details.lost
+    ? escape(race.headline)
+    : endless
+    ? `${number.format(details.distance!)} metres`
+    : details.lost
+    ? 'The sleigh needs a rest'
+    : night.ending && result.rating > 0
+      ? night.ending
+      : [night.land === 'newyear' ? 'Midnight came too soon' : 'Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][result.rating]!;
+  const message = race
+    ? race.message
+    : endless
+    ? 'The sleigh lands on a quiet roof. Time for a rest and a carrot.'
+    : details.lost
+    ? `You lost your last heart after ${percent}% of the presents.`
+    : next
+      ? `${percent}% delivered. ${Math.ceil(next * result.targets) - result.delivered} more for the next star.`
+      : `${percent}% delivered. The whole valley is awake and waving${night.giantAt ? ', and so is a giant' : ''}.`;
+  // After a lost flight most people want to try the same night again.
+  const goOn = details.canGoOn && !details.lost;
+  const nextNight = details.canGoOn ? `<button type="button" ${goOn ? 'class="main-button" data-focus' : ''} data-action="next">${goOn ? icons.play : ''} Next night</button>` : '';
+  const again = `<button type="button" ${goOn ? '' : 'class="main-button" data-focus'} data-action="retry">Fly again</button>`;
+  return `
+    <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <p class="eyebrow">${night.name}${details.daring ? ', daring flight' : ''}</p>
+      <h2 id="panel-title">${headline}</h2>
+      ${endless ? '' : rating(result.rating)}
+      <p>${message}</p>
+      ${details.offerGentle ? '<p>A gentle flight has five hearts, and Santa throws by himself.</p>' : ''}
+      ${newsLines(details.news.length ? details.news : details.newBest ? [details.distance === null ? 'A new best score!' : 'Your longest flight so far!'] : [])}
+      <dl class="numbers">
+        <div><dt>Score</dt><dd>${number.format(result.score)}</dd></div>
+        <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>
+        <div><dt>Perfect</dt><dd>${details.perfects}</dd></div>
+        <div><dt>Best row</dt><dd>${details.bestCombo}</dd></div>
+        <div><dt>Wreaths</dt><dd>${details.wreaths[0]}${details.wreaths[1] === null ? '' : `/${details.wreaths[1]}`}</dd></div>
+      </dl>
+      ${letters(night.id, details.wishes)}
+      <div class="buttons">
+        ${goOn ? `${nextNight}${again}` : `${again}${nextNight}`}
+        ${details.offerGentle ? `<button type="button" data-action="gentle">${icons.gentle} Gentle flight</button>` : ''}
+        <button type="button" data-action="map">Journey</button>
+        ${details.postcard && !details.offerGentle ? `<button type="button" data-action="postcard">${icons.letter}<span class="label">${race ? 'Send it back' : 'Send to a friend'}</span></button>` : ''}
+      </div>
+    </section>`;
+};
+
+export const postcard = (canShare: boolean, from: string, rival: string | null = null): string => {
+  const main = 'class="main-button" data-focus';
+  const challenge = `<button type="button" ${rival ? main : ''} data-action="challenge">${icons.sleigh} Send a challenge</button>`;
+  return `
+    <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <header>
+        <button type="button" class="round" data-action="result" aria-label="Back to the result">${icons.back}</button>
+        <h2 id="panel-title">${rival ? `Send it back to ${escape(rival)}` : 'Send to a friend'}</h2>
+      </header>
+      <img class="card-picture" alt="Your postcard: the lit tree of this night with a greeting" />
+      <div class="card-choices">
+        <button type="button" data-action="greeting">Another greeting</button>
+        <label>From <input type="text" maxlength="${NAME_LENGTH}" autocomplete="off" value="${escape(from)}" placeholder="Your name" /></label>
+      </div>
+      <div class="buttons">
+        ${rival ? challenge : ''}
+        ${canShare ? `<button type="button" ${rival ? '' : main} data-action="share">Send the postcard</button>` : ''}
+        <button type="button" ${canShare || rival ? '' : main} data-action="save">Save the postcard</button>
+        ${rival ? '' : challenge}
+      </div>
+      <p class="link" aria-live="polite">A challenge is a link. Your friend flies the same course beside your sleigh.</p>
+    </section>`;
+};
