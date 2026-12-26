@@ -349,7 +349,7 @@ export class Game {
       if (party) saved.party = party.toSaved();
       save(saved);
     }
-    const { night, racers } = this.sides.plan(saved.players, saved.nights);
+    const { night, racers } = this.sides.plan(saved.players);
     this.race(night, racers);
   }
 
@@ -854,7 +854,7 @@ export class Game {
     } else if (state === 'turn') {
       menus.turn(this.party!);
     } else if (state === 'duel') {
-      menus.duel(this.duel!, this.sides.won);
+      menus.duel(this.duel!, this.sides.won, this.sides.colors);
     } else if (state === 'paused' && this.duel) {
       menus.pause(this.night, this.saved.settings, [], undefined, this.sides.roles);
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name, this.pair ? ROLES[this.input.device] : this.single ? `Santa steers. ${PRESS[this.input.device]} to throw` : undefined);

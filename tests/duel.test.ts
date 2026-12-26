@@ -101,6 +101,7 @@ it('a hit costs points but ends nothing, and nobody falls behind', () => {
 });
 
 it('the first player sees everything in a mirror', () => {
+  expect(mirrored({ type: 'wasted', x: 3, fault: 'left' })).toEqual({ type: 'wasted', x: -3, fault: 'right' });
   expect(mirrored({ type: 'x', x: 3, target: { x: -2, y: 1 }, list: [1] })).toEqual({ type: 'x', x: -3, target: { x: 2, y: 1 }, list: [1] });
   const duel = new Duel(duelNight('hollow', 3), racers);
   const before = duel.placeOf(0).x;
@@ -112,3 +113,35 @@ it('the first player sees everything in a mirror', () => {
   expect(duel.placeOf(0).x).toBeLessThan(-1);
   expect(duel.placeOf(1).x).toBeGreaterThan(1);
 });
+
+it('a golden chimney is worth double for whoever is behind, and nobody runs away with a multiplier', () => {
+  const duel = new Duel(duelNight('hollow', 3), racers);
+  const [left, right] = duel.flights;
+  const idle: Controls = { x: 0, y: 0, goal: null, throwing: false };
+  duel.step([idle, idle], 1 / 60);
+  expect([left.goldWorth, right.goldWorth]).toEqual([3, 3]);
+  Object.assign(left, { score: 1000 });
+  Object.assign(right, { score: 950 });
+  duel.step([idle, idle], 1 / 60);
+  expect([left.goldWorth, right.goldWorth]).toEqual([3, 3]);
+  Object.assign(right, { score: 800 });
+  duel.step([idle, idle], 1 / 60);
+  expect([left.goldWorth, right.goldWorth]).toEqual([3, 6]);
+  run(duel);
+  expect(Math.max(left.multiplier, right.multiplier)).toBe(2);
+});
+
+it('with unequal hands the race stays open for longer than half of the way, and the better one still wins more often', () => {
+  let [close, better] = [0, 0];
+  const lands = DUEL_LANDS.slice(0, 5);
+  for (const { land } of lands) for (const seed of [7919, 15838, 23757]) {
+    const duel = new Duel(duelNight(land, seed), racers);
+    run(duel, [human(SKILLS.regular, seed), human(SKILLS.child, seed + 1)]);
+    const [left, right] = duel.flights.map(({ score }) => score) as [number, number];
+    close += Math.min(left, right) / Math.max(left, right);
+    if (left > right) better++;
+  }
+  expect(close / (lands.length * 3)).toBeGreaterThan(0.78);
+  expect(better).toBeGreaterThan(lands.length * 1.5);
+});
+

@@ -333,6 +333,8 @@ button:disabled { opacity: 0.35; cursor: default; }
 .racer-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .racer-name i { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--own); border: 2px solid #fff; }
 .racer > b { font-size: 2.3rem; line-height: 1.2; font-variant-numeric: tabular-nums; -webkit-text-stroke: 0.2em rgb(16 14 52 / 0.72); paint-order: stroke fill; stroke-linejoin: round; }
+.own { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.5em; border-radius: 50%; background: var(--own); border: 2px solid #fff; vertical-align: -0.05em; }
+.panel p:has(kbd) { line-height: 2.7; }
 .racer-more { display: flex; align-items: center; gap: 0.8rem; }
 .racer-more .tally { padding-top: 0; }
 .racer em { font-weight: 800; font-size: 1.7rem; color: var(--gold); }

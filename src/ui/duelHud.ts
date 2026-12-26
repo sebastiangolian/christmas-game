@@ -1,12 +1,15 @@
 import type { Hands } from '../duelInput';
 import type { Duel } from '../game/duel';
-import type { FlightEvent } from '../game/events';
+import type { Fault, FlightEvent } from '../game/events';
 import { icons } from './icons';
 import { escape } from './text';
 
 const number = new Intl.NumberFormat('en-US');
 /** Metres during which both read how to steer. */
 const TOLD_UNTIL = 95;
+/** Whoever has not delivered anything until here has read enough. */
+const TAUGHT_UNTIL = 500;
+const FAULTS: Record<Fault, string> = { early: 'Too early', late: 'Too late', left: 'Too far left', right: 'Too far right' };
 /** Milliseconds for the name of whoever was first in the middle. */
 const FIRST_TIME = 1600;
 /** Then for a while what the chimneys in the middle are. */
@@ -33,6 +36,7 @@ export class DuelHud {
   readonly element = document.createElement('div');
   private readonly shown = new Map<string, string>();
   private readonly scores = [0, 0];
+  private readonly missed: [HTMLElement | null, HTMLElement | null] = [null, null];
   private racers: Duel['racers'] | null = null;
   private first: { text: string; at: number } | null = null;
 
@@ -81,6 +85,7 @@ export class DuelHud {
   update(duel: Duel, hands: readonly [Hands, Hands], dt: number): void {
     const { flights, racers } = duel;
     const { s, progress } = flights[1];
+    const gold = flights[1].course.targetsUpTo(s + 200).some(({ target }) => target!.gold && target!.s > s && target!.s < s + 130 && !duel.middles.has(target!.id));
     flights.forEach((flight, i) => {
       const player = i as 0 | 1;
       const gap = flight.score - this.scores[player]!;
@@ -88,15 +93,14 @@ export class DuelHud {
       this.set(`score${player}`, number.format(Math.round(this.scores[player]!)));
       this.set(`combo${player}`, flight.multiplier > 1 ? `x${flight.multiplier}` : '');
       this.set(`gifts${player}`, String(flight.delivered));
-      this.set(`hint${player}`, s < TOLD_UNTIL && flight.phase === 'flying' ? howTo(hands[player], player, racers[player].gentle) : '');
+      this.set(`hint${player}`, flight.phase !== 'flying' ? '' : s < TOLD_UNTIL ? howTo(hands[player], player, racers[player].gentle) : !flight.delivered && s < TAUGHT_UNTIL ? `Bring the ring over a glowing chimney${racers[player].gentle ? '' : `. ${flight.aim.target ? '<b>Now!</b> ' : ''}${THROW[hands[player]][player]}`}` : gold && duel.isBehind(player) ? '<b>Gold counts double for you!</b>' : '');
     });
     const percent = `${(progress * 100).toFixed(1)}%`;
     this.style('route', 'width', percent);
     this.style('sleigh', 'left', percent);
-    const next = flights[1].course.targetsUpTo(s + 200).some(({ target }) => target!.gold && target!.s > s && target!.s < s + 130);
     const isNarrow = window.innerWidth < 560 && window.innerWidth < window.innerHeight;
     const first = this.first && performance.now() - this.first.at < FIRST_TIME ? this.first.text : '';
-    this.set('lead', first || (s < MIDDLE_UNTIL && next && !duel.middles.size ? 'The golden one in the middle: who is first?' : isNarrow && s < TOLD_UNTIL ? 'Turn the phone on its side: more room for both' : ''));
+    this.set('lead', first || (s < MIDDLE_UNTIL && gold && !duel.middles.size ? 'The golden one in the middle: who is first?' : isNarrow && s < TOLD_UNTIL ? 'Turn the phone on its side: more room for both' : ''));
   }
 
   react(player: 0 | 1, event: FlightEvent, project: Project): void {
@@ -107,7 +111,9 @@ export class DuelHud {
       if (at) at.x += (player ? 1 : -1) * 70;
       this.float(at, `${event.perfect ? 'Perfect! ' : ''}+${number.format(event.points)}`, first || event.perfect ? 'perfect' : 'good');
     } else if (event.type === 'wasted') {
-      this.float(project(event.x, 2, event.s + 6), 'Missed', 'bad');
+      // One word on each side: whoever throws all the time would fill the picture.
+      this.missed[player]?.remove();
+      this.missed[player] = this.float(project(event.x, 2, event.s + 6), event.fault ? FAULTS[event.fault] : 'Missed', 'bad');
     } else if (event.type === 'hit') {
       this.float(project(event.x, event.y + 3, event.s + 4), 'Ouch!', 'bad');
     } else if (event.type === 'wreath' || event.type === 'close' || event.type === 'friend') {
@@ -116,8 +122,8 @@ export class DuelHud {
     }
   }
 
-  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'bad'): void {
-    if (!at) return;
+  private float(at: { x: number; y: number } | null, text: string, tone: 'good' | 'perfect' | 'bad'): HTMLElement | null {
+    if (!at) return null;
     const item = document.createElement('span');
     item.className = `float float-${tone}`;
     item.textContent = text;
@@ -128,6 +134,7 @@ export class DuelHud {
     item.style.top = `${Math.min(window.innerHeight - 40, Math.max(130, at.y))}px`;
     item.addEventListener('animationend', () => item.remove());
     while (place.childElementCount > 8) place.firstElementChild!.remove();
+    return item;
   }
 
   private set(name: string, html: string): void {

@@ -7,8 +7,17 @@ import { RULES } from './rules';
 /** Metres of a race of two: about a minute. */
 const LENGTH = 1700;
 
+/** Whoever wins so many races wins the match. */
+export const MATCH = 2;
+
 /** Two sleighs next to each other in the middle do not fly through one another. */
 export const LANE = 1.4;
+/** A high multiplier pays the leader for leading, and the race would be over at half of the way. */
+const MOST = 2;
+/** Whoever is behind by more than a tenth gets twice as much for a golden chimney. */
+const BEHIND = 0.9;
+const GOLD = { usual: 3, behind: 6 };
+
 /** What fits on one half of the valley. An arch or a plane needs all of it. */
 const NARROW: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'pine', 'tower', 'snowman', 'lollipop', 'geyser', 'thunder', 'rocket']);
 
@@ -51,10 +60,12 @@ export interface Racer {
   gentle: boolean;
 }
 
+const SIDES: Record<string, string> = { left: 'right', right: 'left' };
+
 /** Everything that says where something is, on the other side of the valley. */
 export const mirrored = <T>(event: T): T => {
   if (typeof event !== 'object' || event === null) return event;
-  return Object.fromEntries(Object.entries(event).map(([key, value]) => [key, key === 'x' && typeof value === 'number' ? -value : typeof value === 'object' && !Array.isArray(value) ? mirrored(value) : value])) as T;
+  return Object.fromEntries(Object.entries(event).map(([key, value]) => [key, key === 'x' && typeof value === 'number' ? -value : key === 'fault' ? (SIDES[value as string] ?? value) : typeof value === 'object' && !Array.isArray(value) ? mirrored(value) : value])) as T;
 };
 
 /** The same for what a player wants. */
@@ -67,13 +78,18 @@ export class Duel {
   readonly middles = new Map<number, 0 | 1>();
 
   constructor(readonly night: Night, readonly racers: readonly [Racer, Racer]) {
-    const [left, right] = racers.map(({ gentle }) => new Flight(night, night.seed, { ...RULES.classic, reach: gentle ? RULES.gentle.reach : RULES.classic.reach, autoThrow: gentle, noBonus: gentle })) as [Flight, Flight];
+    const [left, right] = racers.map(({ gentle }) => new Flight(night, night.seed, { ...RULES.classic, most: MOST, reach: gentle ? RULES.gentle.reach : RULES.classic.reach, autoThrow: gentle, noBonus: gentle })) as [Flight, Flight];
     this.flights = [left, right];
     for (const flight of this.flights) flight.beginAt(6);
   }
 
   get isOver(): boolean {
     return this.flights.some(({ phase }) => phase !== 'flying');
+  }
+
+  /** A golden chimney is worth double for this player now. */
+  isBehind(player: 0 | 1): boolean {
+    return this.flights[player].score < this.flights[1 - player]!.score * BEHIND;
   }
 
   /** The one with more points, or nobody. */
@@ -86,6 +102,7 @@ export class Duel {
   step(controls: readonly [Controls, Controls], dt: number): void {
     const { flights } = this;
     // Whoever throws first is first; with both at the same moment chance decides, not the place.
+    for (const i of [0, 1] as const) flights[i].goldWorth = this.isBehind(i) ? GOLD.behind : GOLD.usual;
     const order = Math.random() < 0.5 ? ([0, 1] as const) : ([1, 0] as const);
     for (const i of order) {
       const flight = flights[i];

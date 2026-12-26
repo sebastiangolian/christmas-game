@@ -1,10 +1,9 @@
 import { DuelInput } from './duelInput';
-import { Duel, DUEL_LANDS, duelNight, type Racer } from './game/duel';
+import { Duel, DUEL_LANDS, duelNight, MATCH, type Racer } from './game/duel';
 import type { FlightEvent } from './game/events';
 import type { Controls, Flight } from './game/flight';
 import type { Night } from './game/nights';
 import { autopilot } from './game/pilot';
-import { isOpen, type Progress } from './progress';
 import type { Player } from './game/party';
 import { DuelHud, howTo } from './ui/duelHud';
 import { escape } from './ui/text';
@@ -20,7 +19,7 @@ export class Race {
   duel: Duel | null = null;
   private readonly input: DuelInput;
   private readonly hud: DuelHud;
-  /** Races won today by the two on the left and on the right, as long as they are the same two. */
+  /** Races of this match won by the two on the left and on the right, as long as they are the same two. */
   private wins: { who: string; count: [number, number] } = { who: '', count: [0, 0] };
 
   constructor(surface: HTMLElement, isFlying: () => boolean, onPause: () => void) {
@@ -28,17 +27,21 @@ export class Race {
     this.hud = new DuelHud(onPause);
   }
 
-  /** The first two of the list, over a land that is open and that they have not just seen. */
-  plan(players: readonly Player[], nights: Progress): { night: Night; racers: [Racer, Racer] } {
+  /** The first two of the list, over another land than the one they have just seen. For friends all lands are open, as in an evening of turns. */
+  plan(players: readonly Player[]): { night: Night; racers: [Racer, Racer] } {
     const racer = (i: number): Racer => ({ name: players[i]?.name || `Player ${i + 1}`, gentle: players[i]?.gentle ?? false });
-    const lands = DUEL_LANDS.filter((night, i) => i < 2 || isOpen(nights, night)).filter(({ land }) => land !== this.duel?.night.land);
+    const lands = DUEL_LANDS.filter(({ land }) => land !== this.duel?.night.land);
     const seed = 1 + (Date.now() % 999_999);
     return { night: duelNight(lands[seed % lands.length]!.land, seed), racers: [racer(0), racer(1)] };
   }
 
+  /** Of the two sleighs, for the result. */
+  colors: readonly [string, string] = ['', ''];
+
   /** `colors`: of the two sleighs. */
   begin(night: Night, racers: Duel['racers'], colors: readonly [string, string]): Duel {
     this.duel = new Duel(night, racers);
+    this.colors = colors;
     this.hud.begin(this.duel, colors);
     this.input.begin();
     return this.duel;
@@ -97,12 +100,13 @@ export class Race {
     this.hud.update(this.duel, this.input.hands, dt);
   }
 
-  /** It is over: races won by both so far. */
+  /** It is over: who has won it? */
   finish(): void {
     if (!this.duel) return;
     const { racers, winner } = this.duel;
     const who = racers.map(({ name }) => name).join('\n');
-    if (this.wins.who !== who) this.wins = { who, count: [0, 0] };
+    // A match that is over makes room for the next one.
+    if (this.wins.who !== who || this.wins.count.includes(MATCH)) this.wins = { who, count: [0, 0] };
     if (winner !== null) this.wins.count[winner]++;
   }
 
