@@ -271,7 +271,8 @@ export class Game {
     const course = this.level === 'daring' && night !== ENDLESS ? daringNight(edition) : edition;
     this.flight = new Flight(course, course.seed, party && this.level === 'gentle' ? { ...RULES.gentle, noBonus: true } : this.pair ? { ...RULES.gentle, autoThrow: false } : this.single ? ONE_BUTTON_RULES : this.racing ? DAWN_RULES : RULES[this.level]);
     this.hud.hints.pair = this.pair;
-    this.hold = 0;
+    // Two people first take their places.
+    this.hold = this.pair ? READY : 0;
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, to the flight of another day or to houses that have moved since. Those are only for fun.
     // How far Santa flies by himself is no record of the player.
@@ -918,7 +919,8 @@ export class Game {
     this.failed = offerGentle ? { id: night.id, times: this.failed.id === night.id ? this.failed.times + 1 : 1 } : { id: '', times: 0 };
     menus.result(night, result, {
       // Whoever is happy to have found the way is not asked for ten in a row.
-      wishes: (this.lettersHere && !(result.kind && !wishes.length) ? wishesOf(night.id) : []).map((wish, i) => ({
+      // On the very first night nobody has told yet who writes.
+      wishes: (this.lettersHere && !(result.kind && !wishes.length) && (before.hollow?.rating || wishes.length) ? wishesOf(night.id) : []).map((wish, i) => ({
         done: this.saved.nights[night.id]?.wishes?.includes(i) ?? false,
         fresh: wishes.includes(i) && !before[night.id]?.wishes?.includes(i),
         progress: wish.goal > 1 ? `${progressOf(wish, flight)}/${wish.goal}` : '',
@@ -934,6 +936,7 @@ export class Game {
       triumph: this.triumph !== null,
       offerGentle,
       gentleFirst: this.failed.times > 1,
+      isWanted: this.lettersHere && this.counts && totalStars(before) === NIGHTS.length * 3 && (this.saved.nights[night.id]?.wishes?.length ?? 0) < wishesOf(night.id).length,
       opensNext: next !== undefined && !isOpen(this.saved.nights, next),
     });
     for (let n = 1; n <= result.rating; n++) this.sound.award(n);

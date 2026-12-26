@@ -2,6 +2,7 @@ import { LEVELS, type Level } from '../../game/rules';
 import { wishesOf, type Measure } from '../../game/wishes';
 import type { Settings, Volume } from '../../store';
 import { icons, type IconName } from '../icons';
+import { writer } from './goal';
 import { canFill, isFull } from '../screen';
 
 export const number = new Intl.NumberFormat('en-US');
@@ -72,7 +73,7 @@ export const letters = (nightId: string, states: readonly WishState[], news = fa
   return `<ul class="letters" aria-label="Letters">${shown
     .sort((a, b) => Number(a.done) - Number(b.done))
     .map(({ from, text, measure, done, fresh, lost, progress }) => {
-      return `<li class="${done ? 'is-done' : ''}${fresh ? ' is-fresh' : ''}${lost ? ' is-lost' : ''}">${done ? icons.check : wishIcon(measure)}<span><b>${from}</b>${text}</span><span class="${done ? 'sr' : 'letters-count'}">${done ? 'Granted' : lost ? '<small>Not on this flight</small>' : (progress ?? '')}</span></li>`;
+      return `<li class="${done ? 'is-done' : ''}${fresh ? ' is-fresh' : ''}${lost ? ' is-lost' : ''}">${done ? icons.check : wishIcon(measure)}<span><b>${writer(from)} ${done ? 'wished' : 'wishes'}:</b>${text}</span><span class="${done ? 'sr' : 'letters-count'}">${done ? 'Granted' : lost ? '<small>Not on this flight</small>' : (progress ?? '')}</span></li>`;
     })
     .join('')}</ul>`;
 };
