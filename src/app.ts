@@ -272,7 +272,8 @@ export class Game {
     this.hold = 0;
     this.trace = new Trace();
     // A challenge may lead to a night that is not open yet, to the flight of another day or to houses that have moved since. Those are only for fun.
-    this.counts = !party && !isPresent && (this.level === 'daring' ? isSameDaring(course, daringNight(night)) : course.edition === night.edition) && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
+    // How far Santa flies by himself is no record of the player.
+    this.counts = !party && !isPresent && !(this.single && night === ENDLESS) && (this.level === 'daring' ? isSameDaring(course, daringNight(night)) : course.edition === night.edition) && (!challenge || (night.id === 'daily' ? totalStars(this.saved.nights) > 0 && day === now : isOpen(this.saved.nights, night)));
     const best = Trace.read(this.saved.traces[courseOf(night, day, this.level)]);
     const team = currentTeam(this.saved.nights, this.saved.team);
     // Somebody of the story flies along until all three are beaten. A night without a star has enough to look at.
@@ -893,7 +894,7 @@ export class Game {
     const metres = challenge && metresOf(challenge.course);
     const race = challenge && this.rival ? (metres ? verdict(Math.floor(flight.s), this.rival.name, metres, 'metres') : verdict(flight.score, this.rival.name, this.rival.trace.total)) : null;
     const wishes = this.lettersHere ? granted(night.id, flight) : [];
-    const { newBest, news, behind } = this.counts ? keep(this.saved, { night, day: this.day, late: this.late, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, behind: null, news: isGift(night.id) ? [] : [night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : isOpen(this.saved.nights, night) && night.id !== 'daily' ? 'Only for fun: the houses of this night have moved since.' : 'Only for fun: your journey has not come to this flight yet.'] };
+    const { newBest, news, behind } = this.counts ? keep(this.saved, { night, day: this.day, late: this.late, level: this.level, flight, trace: this.trace, result, wishes, before, record: this.record }) : { newBest: false, behind: null, news: isGift(night.id) ? [] : [night === ENDLESS ? 'Only for fun: Santa has steered.' : night.id === 'daily' && totalStars(before) ? 'Only for fun: this was the flight of another day.' : isOpen(this.saved.nights, night) && night.id !== 'daily' ? 'Only for fun: the houses of this night have moved since.' : 'Only for fun: your journey has not come to this flight yet.'] };
     this.triumph = this.counts ? triumphOf(this.saved.nights, this.saved.told) : null;
     const near = this.counts && this.level !== 'daring' && NIGHTS.includes(night) && isComplete(this.saved.nights) ? suggested(this.saved.nights, this.level, night.id) : night.id;
     const missing = near !== night.id && this.saved.nights[near]?.missing;

@@ -2062,3 +2062,23 @@ test('with one button Santa steers, and any key throws', async ({ page }) => {
   await page.getByRole('button', { name: 'Start flying' }).click();
   await expect(one).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('how far Santa steers by himself is no record', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":3,"score":9},"pines":{"rating":3,"score":9}},"distance":1234,"settings":{"level":"gentle","single":true}}'));
+  await page.goto('/?test&quality=minimal');
+  await page.evaluate(() => {
+    window.sleigh.start('endless');
+    window.sleigh.flight.hearts = 1;
+    for (let i = 0; i < 900 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(1);
+  });
+  await expect(page.getByRole('dialog')).toContainText('Only for fun: Santa has steered.');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).distance)).toBe(1234);
+  // Whoever leaves in the middle has no record either.
+  await page.evaluate(() => {
+    window.sleigh.start('endless');
+    window.sleigh.skip(60);
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).distance)).toBe(1234);
+});
