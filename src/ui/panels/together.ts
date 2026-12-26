@@ -13,28 +13,32 @@ export const gather = (players: readonly (Player & { seat?: number })[], courses
     <li>
       <input type="text" maxlength="${PLAYER_NAME}" autocomplete="off" data-player="${i}" value="${escape(name)}" placeholder="Player ${i + 1}" aria-label="Name of player ${i + 1}" />
       <button type="button" class="toggle" data-arrange="gentle" data-id="${i}" role="switch" aria-checked="${gentle}" aria-label="Gentle flight for player ${i + 1}">${icons.gentle}<i></i></button>
-      <button type="button" class="round" data-arrange="remove" data-id="${i}" aria-label="Remove player ${i + 1}" ${players.length <= FEWEST_PLAYERS ? 'disabled' : ''}>${icons.cross}</button>
+      ${players.length <= FEWEST_PLAYERS ? '' : `<button type="button" class="round" data-arrange="remove" data-id="${i}" aria-label="Remove player ${i + 1}">${icons.cross}</button>`}
     </li>`);
+  // Every way to play begins with a press on it, so none of them looks like the only one.
+  const way = (action: string, icon: string, name: string, text: string, isFirst = false): string => `<button type="button" class="two" data-action="${action}" ${isFirst ? 'data-focus' : ''}>${icon}<span>${name}<small>${text}</small></span></button>`;
+  const isTwo = players.length === 2;
   return `
-    <section class="panel gather" aria-labelledby="panel-title">
+    <section class="panel gather evening" aria-labelledby="panel-title">
       <header>
         <button type="button" class="round" data-action="title" aria-label="Back to the title">${icons.back}</button>
         <h2 id="panel-title">Play together</h2>
       </header>
-      <button type="button" class="two" data-action="two">${icons.sleigh}<span>Two on one sleigh<small>One steers, the other throws. Five hearts, on the journey.</small></span></button>
-      <button type="button" class="two" data-action="duel">${icons.race}<span>Two sleighs side by side<small>Both at once, for the first two names below. On one keyboard, with gamepads or on a tablet.</small></span></button>
-      <h3>Or one after another</h3>
-      <p>You take turns on the same course, each beside the ghost of the leader.</p>
       ${unfinished ? `<button type="button" class="resume main-button" data-action="continue" data-focus>${icons.play} Go on: it is ${escape(players.find(({ seat }) => seat === unfinished.turn)?.name.trim() || unfinished.players[unfinished.turn]!.name)}'s turn</button>` : ''}
       ${unfinished && (players.length !== unfinished.players.length || players.some(({ seat }) => seat === undefined)) ? `<p class="small">That game goes on with its ${unfinished.players.length} players.</p>` : ''}
-      <ul class="players">${rows.join('')}</ul>
-      <p class="small">${icons.gentle} Gentle flight for children: five hearts, and Santa throws.</p>
-      <div class="card-choices">
+      <div class="who">
+        <h3>Who plays?</h3>
+        <ul class="players">${rows.join('')}</ul>
+        <p class="small">${icons.gentle} For children: Santa throws.</p>
         <button type="button" data-arrange="add" ${players.length >= MOST_PLAYERS ? 'disabled' : ''}>Add a player</button>
-        <button type="button" data-arrange="courses">Courses to fly: <b>${courses}</b></button>
-        <span class="small">About ${Math.ceil(players.length * courses * FLIGHT_MINUTES)} minutes</span>
       </div>
-      <div class="buttons"><button type="button" ${unfinished ? '' : 'class="main-button" data-focus'} data-action="party">${unfinished ? 'Begin a new game' : `${icons.play} Begin`}</button></div>
+      <div class="how">
+        <h3>${unfinished ? 'Or something new' : 'What do you play?'}</h3>
+        ${way('duel', icons.race, 'Two sleighs side by side', isTwo ? 'A race, both at once. On one keyboard, with gamepads or on a tablet.' : 'A race of the first two, both at once.', !unfinished && isTwo)}
+        ${way('party', icons.people, 'One after another', `You take turns on the same course, beside the ghost of the leader. About ${Math.ceil(players.length * courses * FLIGHT_MINUTES)} minutes.`, !unfinished && !isTwo)}
+        <button type="button" class="courses" data-arrange="courses">Courses to fly: <b>${courses}</b></button>
+        ${way('two', icons.sleigh, 'Two on one sleigh', 'One steers, the other throws. Five hearts, on the journey.')}
+      </div>
     </section>`;
 };
 

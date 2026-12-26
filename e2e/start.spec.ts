@@ -947,7 +947,7 @@ test('a family plays together on one computer', async ({ page }) => {
   await page.getByRole('switch', { name: 'Gentle flight for player 1' }).click();
   await page.getByRole('button', { name: 'Add a player' }).click();
   await expect(page.getByRole('textbox', { name: 'Name of player 3' })).toBeFocused();
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: /^One after another/ }).click();
   const fly = (auto: boolean) =>
     page.evaluate((on) => {
       window.sleigh.auto = on;
@@ -1075,7 +1075,7 @@ test('a waiting link opens when the player leaves the flight', async ({ page }) 
 test('a damaged link does not end an evening together', async ({ page }) => {
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Play together' }).click();
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: /^One after another/ }).click();
   await expect(page.getByRole('heading', { name: 'Player 1 begins' })).toBeVisible();
   await page.evaluate(() => (location.hash = '#race=2.city.0.x'));
   await page.waitForTimeout(200);
@@ -1124,7 +1124,7 @@ test('an evening that was finished in another tab cannot go on', async ({ page, 
   await other.evaluate(() => localStorage.setItem('starlight-sleigh', '{}'));
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
   await expect(page.getByRole('textbox', { name: 'Name of player 1' })).toHaveValue('Zuza');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: /^One after another/ }).click();
   await expect(page.getByRole('heading', { name: 'Zuza begins' })).toBeVisible();
 });
 
@@ -1134,7 +1134,7 @@ test('an evening together survives a reload and ends on the podium when somebody
   await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Ola');
   await page.getByRole('textbox', { name: 'Name of player 2' }).fill('Tata');
   await page.getByRole('button', { name: /Courses to fly: 1/ }).click();
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: /^One after another/ }).click();
   const turn = async (player: string) => {
     await page.getByRole('button', { name: `${player} is ready` }).click();
     await page.evaluate(() => {
@@ -1167,7 +1167,7 @@ test('an evening together survives a reload and ends on the podium when somebody
   await expect(page.getByRole('heading', { name: / wins?!$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Finish' }).click();
   await page.getByRole('button', { name: 'Play together' }).click();
-  await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^One after another/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
 });
 
@@ -1951,7 +1951,7 @@ test('a race that is left counts for both, and an evening that can go on knows t
   await page.addInitScript((saved) => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', saved), SIDE_BY_SIDE);
   await page.goto('/?test&quality=minimal');
   await page.getByRole('button', { name: 'Play together' }).click();
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: /^One after another/ }).click();
   await page.getByRole('button', { name: 'Zosia is ready' }).click();
   await page.evaluate(() => {
     window.sleigh.auto = true;
@@ -2113,4 +2113,29 @@ test('the phone goes to a small child and comes back as it was', async ({ browse
   await page.getByRole('button', { name: 'Start flying' }).tap();
   await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
   await page.context().close();
+});
+
+test('no choice hides behind the buttons at the edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const nights = Object.fromEntries(['hollow', 'pines', 'harbour', 'peaks', 'city', 'blizzard', 'candy', 'clouds', 'pole', 'newyear'].map((id) => [id, { rating: 3, score: 9, wishes: id === 'hollow' ? [0, 1] : [] }]));
+  await page.addInitScript((nights) => localStorage.setItem('starlight-sleigh', JSON.stringify({ nights })), nights);
+  await page.goto('/?test&quality=minimal');
+  /** What a click in its middle would meet. */
+  const isFree = (name: string) => page.getByRole('button', { name }).evaluate((button) => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+  await page.getByRole('button', { name: 'Give a flight' }).click();
+  expect(await isFree('For a small child')).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  for (const name of ['Add a player', 'Two sleighs side by side', 'One after another', 'Courses to fly', 'Two on one sleigh']) expect(await isFree(name), name).toBe(true);
+  // The letter that is still open is the first one, and those of other flights are not told again.
+  await page.evaluate(() => {
+    window.sleigh.start('hollow');
+    const { flight } = window.sleigh;
+    flight.s = flight.finish - 5;
+    window.sleigh.skip(10);
+  });
+  await expect(page.getByRole('list', { name: 'Letters' }).getByRole('listitem')).toHaveCount(1);
 });

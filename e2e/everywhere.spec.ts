@@ -67,7 +67,7 @@ test('playing together has no accessibility problems and fits on the smallest ph
   for (let i = 1; i <= 6; i++) await page.getByRole('textbox', { name: `Name of player ${i}` }).fill('W'.repeat(14));
   expect(await problems(page)).toEqual([]);
   expect(await outside()).toEqual([]);
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: /^One after another/ }).click();
   expect(await problems(page)).toEqual([]);
   for (let i = 0; i < 6; i++) {
     await page.getByRole('button', { name: 'is ready' }).click();
