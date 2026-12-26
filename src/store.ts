@@ -1,3 +1,4 @@
+import { HASTIEST } from './game/duel';
 import { LEVELS, type Level } from './game/rules';
 import { opened, readWindows, type Windows } from './game/calendar';
 import { isDay } from './game/challenge';
@@ -73,6 +74,8 @@ export interface Saved {
   distance: number;
   /** The same for a race against the dawn. */
   dawn: number;
+  /** The highest valley that two have lit up together. */
+  valleys: number;
   daily: DailyRecord | null;
   /** The calendar with the flights of all days. */
   windows: Windows;
@@ -116,7 +119,7 @@ export const readNights = (data: unknown): Progress => {
   return nights;
 };
 
-const fresh = (): Saved => ({ known: { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, feasts: 0, snowmen: 0, jellies: 0, buoys: 0, daresTold: 0, expressTold: 0, opponents: 0 }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false, single: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, told: [], signature: '' });
+const fresh = (): Saved => ({ known: { express: false, magpie: false, dares: false, crown: false, ghost: false, curtains: 0, drifts: 0, feasts: 0, snowmen: 0, jellies: 0, buoys: 0, daresTold: 0, expressTold: 0, opponents: 0 }, settings: { music: 3, effects: 3, picture: 'auto', level: 'classic', pair: false, single: false }, nights: {}, sleigh: 'classic', team: 'reindeer', distance: 0, dawn: 0, valleys: 0, daily: null, windows: {}, logbook: EMPTY, traces: {}, players: [], courses: 1, party: null, told: [], signature: '' });
 
 export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Saved => {
   const saved = fresh();
@@ -128,6 +131,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
       team?: unknown;
       distance?: unknown;
       dawn?: unknown;
+      valleys?: unknown;
       daily?: unknown;
       windows?: unknown;
       logbook?: unknown;
@@ -155,6 +159,7 @@ export const load = (storage: Pick<Storage, 'getItem'> | undefined = safeStorage
     if (typeof data?.team === 'string') saved.team = data.team;
     saved.distance = readAmount(data?.distance);
     saved.dawn = readAmount(data?.dawn);
+    saved.valleys = Math.min(HASTIEST + 1, readAmount(data?.valleys));
     saved.known = { express: data?.known?.express === true, magpie: data?.known?.magpie === true, dares: data?.known?.dares === true, crown: data?.known?.crown === true, ghost: data?.known?.ghost === true, curtains: readAmount(data?.known?.curtains), drifts: readAmount(data?.known?.drifts), feasts: readAmount(data?.known?.feasts), snowmen: readAmount(data?.known?.snowmen), jellies: readAmount(data?.known?.jellies), buoys: readAmount(data?.known?.buoys), daresTold: readAmount(data?.known?.daresTold), expressTold: readAmount(data?.known?.expressTold), opponents: readAmount(data?.known?.opponents) };
     saved.daily = readDaily(data?.daily);
     saved.windows = data?.windows === undefined ? firstWindows(saved.daily) : readWindows(data.windows);

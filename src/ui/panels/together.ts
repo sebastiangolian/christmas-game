@@ -1,8 +1,9 @@
 import { FEWEST_PLAYERS, MOST_PLAYERS, PLAYER_NAME, type Party, type Player } from '../../game/party';
-import { MATCH, type Duel } from '../../game/duel';
+import { HASTIEST, MATCH, type Duel } from '../../game/duel';
 import { icons } from '../icons';
 import { escape } from '../text';
-import { number } from './parts';
+import { RATING_STEPS } from '../../game/rating';
+import { number, rating } from './parts';
 
 /** One flight with the change of players. */
 const FLIGHT_MINUTES = 1.6;
@@ -35,6 +36,7 @@ export const gather = (players: readonly (Player & { seat?: number })[], courses
       <div class="how">
         <h3>${unfinished ? 'Or something new' : 'What do you play?'}</h3>
         ${way('duel', icons.race, 'Two sleighs side by side', isTwo ? 'A race, both at once. On one keyboard, with gamepads or on a tablet.' : 'A race of the first two, both at once.', !unfinished && isTwo)}
+        ${way('duo', icons.star, 'Two sleighs, one goal', 'Side by side for the same valley. The golden chimneys need you both.')}
         ${way('party', icons.people, 'One after another', `You take turns on the same course, beside the ghost of the leader. About ${Math.ceil(players.length * courses * FLIGHT_MINUTES)} minutes.`, !unfinished && !isTwo)}
         <button type="button" class="courses" data-arrange="courses">Courses to fly: <b>${courses}</b></button>
         ${way('two', icons.sleigh, 'Two on one sleigh', 'One steers, the other throws. Five hearts, on the journey.')}
@@ -61,6 +63,27 @@ export const duel = ({ racers, flights, winner, middles, night }: Duel, wins: re
       <p class="wins">Races won: ${name(0)} <strong>${wins[0]}</strong>, ${name(1)} <strong>${wins[1]}</strong>${isOver ? '' : '. Two wins make a match.'}</p>
       <div class="buttons">
         <button type="button" class="main-button" data-action="duel" data-focus>${icons.play} ${isOver ? 'A new match' : 'Next race'}</button>
+        <button type="button" data-action="gather">Change the players</button>
+        <button type="button" data-action="title">Finish</button>
+      </div>
+    </section>`;
+};
+
+/** Two have flown for the same valley. `furthest`: the highest number of a valley that anybody has lit up here. */
+export const duo = ({ racers, flights, pair, night }: Duel, colors: readonly [string, string], furthest: number): string => {
+  const valley = (night.haste ?? 0) + 1;
+  const next = RATING_STEPS[pair.rating as 0 | 1 | 2];
+  const more = next ? Math.ceil(next * pair.targets) - pair.delivered : 0;
+  return `
+    <section class="panel party" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <p class="eyebrow">Valley ${valley}, ${night.name}</p>
+      <h2 id="panel-title">${['Dawn came too soon', 'The tree is glowing', 'A bright Christmas', 'Every window is singing'][pair.rating]!}</h2>
+      ${rating(pair.rating)}
+      <p>Together you delivered ${pair.delivered} of ${pair.targets} presents${pair.golds ? ` and found ${pair.shared} of ${pair.golds} golden chimneys` : ''}.${more ? ` ${more} more for ${pair.rating ? 'the next' : 'the first'} star.` : ''}</p>
+      <p class="wins">${pair.rating === 3 && valley <= HASTIEST ? 'The next valley is faster.' : pair.rating ? 'Three stars lead to a faster valley.' : valley > 1 ? 'The next valley is a little slower.' : 'Try again: every present counts.'}${furthest > 1 ? ` Your furthest: valley <strong>${furthest}</strong>.` : ''}</p>
+      <ul class="standings" aria-label="What each has delivered">${racers.map(({ name }, i) => `<li><i></i><span><u class="own" style="--own: ${colors[i]}"></u>${escape(name)}</span><b>${flights[i]!.delivered}</b></li>`).join('')}</ul>
+      <div class="buttons">
+        <button type="button" class="main-button" data-action="duo" data-focus>${icons.play} Next valley</button>
         <button type="button" data-action="gather">Change the players</button>
         <button type="button" data-action="title">Finish</button>
       </div>

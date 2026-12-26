@@ -20,7 +20,7 @@ import { escape } from './text';
 
 type Switch = 'music' | 'effects';
 
-export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'single' | 'two' | 'duel' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
+export type Action = 'play' | 'resume' | 'retry' | 'title' | 'map' | 'next' | 'fly' | 'workshop' | 'stable' | 'tree' | 'calendar' | 'month' | 'sleigh' | 'team' | 'picture' | 'postcard' | 'greeting' | 'save' | 'share' | 'challenge' | 'accept' | 'result' | 'gather' | 'gentle' | 'child' | 'dare' | 'usual' | 'home' | 'pair' | 'single' | 'two' | 'duel' | 'duo' | 'party' | 'ready' | 'continue' | 'give-up' | 'end-party' | 'leave-turn' | 'level' | 'camera' | 'look' | 'snap' | 'paused' | 'carry' | 'screen' | 'unpack' | 'wrap' | 'give' | 'try' | 'unwrap' | Switch;
 
 /** Milliseconds without a press until the result listens, and the longest it waits for them. */
 const QUIET = 700;
@@ -291,8 +291,8 @@ export class Menus {
   }
 
   /** A race of two is over. */
-  duel(duel: Duel, wins: readonly [number, number], colors: readonly [string, string]): void {
-    this.open('result', together.duel(duel, wins, colors));
+  duel(duel: Duel, wins: readonly [number, number], colors: readonly [string, string], furthest: number): void {
+    this.open('result', duel.aim === 'against' ? together.duel(duel, wins, colors) : together.duo(duel, colors, furthest));
     this.waitForQuiet(TURN_PATIENCE);
   }
 

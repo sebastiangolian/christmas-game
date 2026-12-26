@@ -327,7 +327,13 @@ button:disabled { opacity: 0.35; cursor: default; }
 .duel-middle { display: grid; justify-items: center; gap: 0.6rem; padding-top: 0.6rem; }
 .duel-middle .route { width: calc(100% - 1.8rem); }
 .duel-middle p { width: max-content; max-width: 46vw; text-align: center; text-wrap: balance; font-weight: 650; background: var(--glass); border: 1px solid var(--edge); border-radius: 1.2rem; padding: 0.35rem 0.9rem; }
-.duel p:empty { display: none; }
+.duel :is(p, .pair-count):empty { display: none; }
+.is-pair .racer-more { display: none; }
+.pair-count { display: flex; align-items: center; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.pair-count small { font-size: 0.7em; opacity: 0.85; }
+.pair-count .stars { display: flex; margin-right: 0.5rem; }
+.pair-count i { opacity: 0.35; filter: grayscale(1); }
+.pair-count i.is-on { opacity: 1; filter: none; }
 .duel-middle p b { color: var(--gold); }
 .racer { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.1rem; }
 .racer[data-player='1'] { justify-items: end; text-align: right; }

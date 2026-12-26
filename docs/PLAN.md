@@ -107,6 +107,7 @@ chase for points in between the chimneys. No star depends on it.
 | Play together | Two to six players, one sleigh, new courses every time. Gentle flight for each player who wants it. Leaves the journey as it is. Nothing ends an evening for good but "Finish": it waits on the title |
 | Two sleighs side by side | Both at once in one picture (`src/game/duel.ts`). There is only one half of a course: both flights take place on it, and the first player sees it in a mirror, so it is the same for both. Every fifth chimney stands in the middle for whoever throws first. Hearts do not count, a hit costs the multiplier, and nobody falls behind. The multiplier ends at x2, and a golden chimney is worth double for whoever is more than a tenth behind: simulated, a child against a regular player then has 86 percent of the points instead of 68, and still wins only every fifth race. Two wins make a match. A land has to have two kinds of dangers that fit on one half |
 | One button | Santa steers, any key, tap or button throws (`ONE_BUTTON_RULES`). A present counts up to 11 metres from the chimney, which leaves a second from the green ring to the hand, and one that misses costs nothing. Simulated: somebody who presses all the time brings every present, a slow hand three of four or more |
+| Two sleighs, one goal | The same two flights for one valley. A golden chimney counts once, when both have found it. The stars are those of a night, for both. Every valley with three stars makes the next one 8 percent faster and a little fuller, up to the eleventh. Simulated: two regular players get their first two-star valley at the fifth step, a child with a regular player at the third |
 | Two on one sleigh | One steers, the other throws. Whoever throws cannot take the steering away: beside the arrow keys the mouse only throws, beside a steering mouse only Space throws |
 | Workshop | Twelve sleighs for stars, one for wreaths, two for crowns, two for beaten opponents, two for windows of the calendar |
 | Your tree | Every night with a star hangs a keepsake on the tree at the end of every flight, a crown puts it into a golden ring. The own tree stands in the workshop and gets its lights piece by piece |
@@ -181,6 +182,7 @@ Each step was one pull request that left the game working.
 29. For people who play for points: opponents that can be seen, counted and followed, dangers in the middle of the way, a race against the dawn, and words for what a hit has cost
 30. Something new to do on the nights that had nothing of their own: snowmen who like presents, islands that drift, elves who want three
 31. For the people around the player: new things told in time, snowmen who come to the tree, a word about tomorrow, and a flight as a present
+32. Two at the same time: a race side by side, one valley for both, one button for the smallest, a phone that goes to a child and comes back
 
 ## Done means
 

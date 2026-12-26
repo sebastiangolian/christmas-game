@@ -2227,3 +2227,31 @@ test('the title says where the journey goes on, and the first result has no lett
   await come(full([0, 1, 2]));
   await expect(lead).toContainText('Fly low, line up the ring');
 });
+
+test('two sleighs with one goal: both are needed, and three stars lead to a faster valley', async ({ page }) => {
+  await page.addInitScript((saved) => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', saved), SIDE_BY_SIDE);
+  await page.goto('/?test&quality=minimal');
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: /^Two sleighs, one goal/ }).click();
+  const display = page.getByRole('region', { name: 'Side by side' });
+  await expect(display.getByRole('img', { name: '0 of 3 stars' })).toBeVisible();
+  // One is at the golden chimney, the other one not yet.
+  await page.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 4000 && !window.sleigh.duel!.middles.size; i++) window.sleigh.skip(1 / 60);
+  });
+  await expect(page.locator('.duel [data-slot="lead"]')).toHaveText(/is there. Now|Both of you!/);
+  await race(page);
+  const result = page.getByRole('dialog', { name: 'Every window is singing' });
+  await expect(result).toContainText(/Valley 1, .*Together you delivered \d+ of \d+ presents.*The next valley is faster\./s);
+  await expect(result.getByRole('button', { name: 'Next valley' })).toBeEnabled();
+  await result.getByRole('button', { name: 'Next valley' }).click();
+  expect(await page.evaluate(() => [window.sleigh.duel!.aim, window.sleigh.night.haste])).toEqual(['together', 1]);
+  await race(page);
+  await expect(page.getByRole('dialog')).toContainText('Your furthest: valley 2.');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).valleys)).toBe(2);
+  // A race after it is a race again.
+  await page.getByRole('button', { name: 'Change the players' }).click();
+  await page.getByRole('button', { name: /^Two sleighs side by side/ }).click();
+  expect(await page.evaluate(() => [window.sleigh.duel!.aim, window.sleigh.night.haste])).toEqual(['against', 0]);
+});

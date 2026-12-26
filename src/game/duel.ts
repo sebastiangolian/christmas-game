@@ -2,6 +2,7 @@ import { Course, isMiddle, type Chunk } from './course';
 import { Flight, type Controls } from './flight';
 import type { FlightEvent } from './events';
 import { NIGHTS, rhythmFor, type HazardKind, type Land, type Night } from './nights';
+import { RATING_STEPS } from './rating';
 import { RULES } from './rules';
 
 /** Metres of a race of two: about a minute. */
@@ -24,13 +25,17 @@ const NARROW: ReadonlySet<HazardKind> = new Set(['cloud', 'balloon', 'pine', 'to
 /** Lands for a race of two: those where at least two kinds of dangers fit. */
 export const DUEL_LANDS: readonly Night[] = NIGHTS.filter(({ giantAt, hazards }) => giantAt === undefined && Object.keys(hazards).filter((kind) => NARROW.has(kind as HazardKind)).length > 1);
 
-/** The course of one player, on the right half. The other one flies over the same, seen in a mirror. */
-export const duelNight = (land: Land, seed: number): Night => {
+/** Two who bring everything together get a faster valley next time, up to this step. */
+export const HASTIEST = 10;
+
+/** The course of one player, on the right half. The other one flies over the same, seen in a mirror. `haste`: steps faster and fuller than usual. */
+export const duelNight = (land: Land, seed: number, haste = 0): Night => {
+  const [faster, closer] = [1 + haste * 0.08, 1 - haste * 0.035];
   const { ending: _, edition: __, earlier: ___, giantAt: ____, magpieAt: _____, ...base } = NIGHTS.find((night) => night.land === land)!;
   const hazards = Object.fromEntries(Object.entries(base.hazards).filter(([kind]) => NARROW.has(kind as HazardKind)));
   return {
-    ...base, hazards, id: 'duel', seed, length: LENGTH, duel: true, wind: 0, golds: 0,
-    speed: [24, 29], gap: [58, 46], hazardGap: [90, 58], rhythm: rhythmFor(seed, land),
+    ...base, hazards, id: 'duel', seed, length: LENGTH, duel: true, haste, wind: 0, golds: 0,
+    speed: [24 * faster, 29 * faster], gap: [58, 46], hazardGap: [90 * closer, 58 * closer], rhythm: rhythmFor(seed, land),
     curtains: undefined, drifting: undefined, feasts: undefined, jellies: undefined, buoys: undefined, blockers: undefined, countdown: undefined,
     // Hearts do not count here, and the sleighs stay side by side.
     pickups: { magnet: 1 }, pickupChance: 0.25,
@@ -52,6 +57,20 @@ export class Mirrored extends Course {
     }
     return chunk;
   }
+}
+
+/** Against each other, or both for the same valley. */
+export type Aim = 'against' | 'together';
+
+/** What two have brought together. */
+export interface Pair {
+  delivered: number;
+  targets: number;
+  /** Golden chimneys that have got a present from both, and all of them. */
+  shared: number;
+  golds: number;
+  share: number;
+  rating: 0 | 1 | 2 | 3;
 }
 
 export interface Racer {
@@ -76,20 +95,33 @@ export class Duel {
   readonly flights: readonly [Flight, Flight];
   /** Golden chimneys in the middle that somebody has got, and who. */
   readonly middles = new Map<number, 0 | 1>();
+  /** Together: those that both have found. */
+  readonly shared = new Set<number>();
+  private readonly golds: number;
 
-  constructor(readonly night: Night, readonly racers: readonly [Racer, Racer]) {
+  constructor(readonly night: Night, readonly racers: readonly [Racer, Racer], readonly aim: Aim = 'against') {
     const [left, right] = racers.map(({ gentle }) => new Flight(night, night.seed, { ...RULES.classic, most: MOST, reach: gentle ? RULES.gentle.reach : RULES.classic.reach, autoThrow: gentle, noBonus: gentle })) as [Flight, Flight];
     this.flights = [left, right];
     for (const flight of this.flights) flight.beginAt(6);
+    this.golds = right.course.targetsUpTo(night.length).filter(({ target }) => isMiddle(target!.id)).length;
   }
 
   get isOver(): boolean {
     return this.flights.some(({ phase }) => phase !== 'flying');
   }
 
+  /** Every chimney of the valley counts once, and a golden one only when both have found it. */
+  get pair(): Pair {
+    const { flights, shared: { size: shared }, golds } = this;
+    const targets = (flights[1].course.targetCount - golds) * 2 + golds;
+    const delivered = flights.reduce((sum, flight) => sum + flight.delivered - flight.golds, 0) + shared;
+    const share = delivered / targets;
+    return { delivered, targets, shared, golds, share, rating: RATING_STEPS.filter((step) => share >= step).length as Pair['rating'] };
+  }
+
   /** A golden chimney is worth double for this player now. */
   isBehind(player: 0 | 1): boolean {
-    return this.flights[player].score < this.flights[1 - player]!.score * BEHIND;
+    return this.aim === 'against' && this.flights[player].score < this.flights[1 - player]!.score * BEHIND;
   }
 
   /** The one with more points, or nobody. */
@@ -110,7 +142,7 @@ export class Duel {
       // A hit costs the multiplier and a moment, but nobody has to stop.
       flight.hearts = flight.rules.hearts;
       if (flight.x < LANE) [flight.x, flight.vx] = [LANE, Math.max(0, flight.vx)];
-      for (const { target } of flight.presents) if (target && isMiddle(target.id) && !this.middles.has(target.id)) {
+      if (this.aim === 'against') for (const { target } of flight.presents) if (target && isMiddle(target.id) && !this.middles.has(target.id)) {
         this.middles.set(target.id, i);
         flights[1 - i]!.leave(target);
       }
@@ -122,7 +154,14 @@ export class Duel {
 
   /** What has happened, as it is seen: on the left half for the first player. */
   drainEvents(): { player: 0 | 1; event: FlightEvent }[] {
-    return this.flights.flatMap((flight, i) => flight.drainEvents().map((event) => ({ player: i as 0 | 1, event: i ? event : mirrored(event) })));
+    return this.flights.flatMap((flight, i) => flight.drainEvents().map((event) => {
+      if (this.aim === 'together' && event.type === 'delivered' && event.target.gold) {
+        const { id } = event.target;
+        if (this.middles.has(id)) this.shared.add(id);
+        else this.middles.set(id, i as 0 | 1);
+      }
+      return { player: i as 0 | 1, event: i ? event : mirrored(event) };
+    }));
   }
 
   /** Where a sleigh is seen. */

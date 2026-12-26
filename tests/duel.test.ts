@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { CHUNK, Course, HALF_WIDTH, isMiddle } from '../src/game/course';
-import { Duel, DUEL_LANDS, duelNight, Mirrored, mirrored } from '../src/game/duel';
+import { Duel, DUEL_LANDS, duelNight, HASTIEST, Mirrored, mirrored } from '../src/game/duel';
 import type { Controls } from '../src/game/flight';
 import { autopilot } from '../src/game/pilot';
 import { human, SKILLS } from './human';
@@ -145,3 +145,30 @@ it('with unequal hands the race stays open for longer than half of the way, and 
   expect(better).toBeGreaterThan(lands.length * 1.5);
 });
 
+it('for one goal a golden chimney needs both, and every other one counts for the valley', () => {
+  const duel = new Duel(duelNight('hollow', 3), racers, 'together');
+  run(duel);
+  const { pair, middles, shared, flights } = duel;
+  expect(pair.golds).toBeGreaterThan(3);
+  expect(pair.targets).toBe((flights[1].course.targetCount - pair.golds) * 2 + pair.golds);
+  expect(shared.size).toBeGreaterThan(pair.golds - 2);
+  expect([...shared].every((id) => middles.has(id))).toBe(true);
+  expect(pair.delivered).toBe(flights[0].delivered + flights[1].delivered - flights[0].golds - flights[1].golds + shared.size);
+  expect(pair.rating).toBe(3);
+  // With one who sleeps no golden one counts, and half of the others.
+  const lonely = new Duel(duelNight('hollow', 3), racers, 'together');
+  run(lonely, [() => ({ x: 0, y: 0, goal: null, throwing: false }), autopilot]);
+  expect(lonely.pair.shared).toBe(0);
+  expect(lonely.pair.rating).toBe(0);
+  expect(lonely.pair.share).toBeGreaterThan(0.4);
+});
+
+it('every step of the way together is faster, and the last one can still be flown', () => {
+  const speeds = [0, 5, HASTIEST].map((haste) => duelNight('pines', 3, haste).speed[1]);
+  expect(speeds).toEqual([...speeds].sort((a, b) => a - b));
+  for (const { land } of DUEL_LANDS) {
+    const duel = new Duel(duelNight(land, 5, HASTIEST), racers, 'together');
+    run(duel);
+    expect(duel.pair.rating, land).toBeGreaterThan(1);
+  }
+});
