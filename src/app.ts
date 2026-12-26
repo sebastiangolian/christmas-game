@@ -5,7 +5,7 @@ import { Sound } from './audio/sound';
 import { endlessCourse, isDay, metresOf, nightOf, verdict, writeChallenge, type Challenge } from './game/challenge';
 import { dayName, monthOf, openCount, starsOn } from './game/calendar';
 import { dailyFlight, dayOf, isNewYear } from './game/daily';
-import type { Duel } from './game/duel';
+import type { Aim, Duel } from './game/duel';
 import { giftCourse, giftNight, isGift, writeGift, type Gift } from './game/gift';
 import { HALF_WIDTH, xOf, type Target } from './game/course';
 import { Flight, STEP, type Controls } from './game/flight';
@@ -321,10 +321,10 @@ export class Game {
   }
 
   /** Two sleighs side by side, over a course that nobody knows. */
-  private race(night: Night, racers: Duel['racers']): void {
+  private race(night: Night, racers: Duel['racers'], aim: Aim): void {
     this.dress();
     const own = currentSleigh(this.saved.nights, this.saved.sleigh, openCount(this.saved.windows));
-    const duel = this.sides.begin(night, racers, [otherSleigh(own).body, own.body]);
+    const duel = this.sides.begin(night, racers, [otherSleigh(own).body, own.body], aim);
     this.night = night;
     this.flight = duel.flights[1];
     this.level = 'classic';
@@ -339,8 +339,8 @@ export class Game {
     this.enter('flying');
   }
 
-  /** A new race for the first two of the list, over a land that is open. */
-  private challengeEachOther(): void {
+  /** A new course for the first two of the list. */
+  private flySideBySide(aim: Aim): void {
     const { saved } = this;
     if (this.state === 'gather') {
       saved.players = this.menus.evening.players;
@@ -350,8 +350,8 @@ export class Game {
       if (party) saved.party = party.toSaved();
       save(saved);
     }
-    const { night, racers } = this.sides.plan(saved.players);
-    this.race(night, racers);
+    const { night, racers } = this.sides.plan(saved.players, aim, saved.valleys);
+    this.race(night, racers, aim);
   }
 
   /** The player's settings, with what is meant only for now. */
@@ -551,7 +551,7 @@ export class Game {
       Object.assign(this.saved.settings, { level: 'gentle', pair: false, single: false });
       save(this.saved);
     }
-    if (action === 'retry' && this.duel) return this.race(this.duel.night, this.duel.racers);
+    if (action === 'retry' && this.duel) return this.race(this.duel.night, this.duel.racers, this.duel.aim);
     if (action === 'retry' || action === 'gentle') return this.start();
     if (action === 'accept') return this.start(nightOf(this.challenge!.course)!);
     if (action === 'unwrap') return this.start(giftNight(this.gift!.course)!);
@@ -578,7 +578,7 @@ export class Game {
     if (action === 'map' && this.gift?.own) action = 'wrap';
     if (action === 'unpack' && this.luggage) this.unpack(this.luggage);
     this.dropLink();
-    if (action === 'duel') return this.challengeEachOther();
+    if (action === 'duel' || action === 'duo') return this.flySideBySide(action === 'duel' ? 'against' : 'together');
     this.endRace();
     if (action === 'party' || action === 'continue') return this.gatherParty(action === 'continue');
     this.party = null;
@@ -855,7 +855,7 @@ export class Game {
     } else if (state === 'turn') {
       menus.turn(this.party!);
     } else if (state === 'duel') {
-      menus.duel(this.duel!, this.sides.won, this.sides.colors);
+      menus.duel(this.duel!, this.sides.won, this.sides.colors, this.saved.valleys);
     } else if (state === 'paused' && this.duel) {
       menus.pause(this.night, this.saved.settings, [], undefined, this.sides.roles);
     } else if (state === 'paused') menus.pause(this.night, this.saved.settings, this.wishStates(), this.party?.players[this.party.turn]?.name, this.pair ? ROLES[this.input.device] : this.single ? `Santa steers. ${PRESS[this.input.device]} to throw` : undefined);
@@ -883,6 +883,11 @@ export class Game {
     this.log();
     if (this.duel) {
       this.sides.finish();
+      const { aim, pair, night: { haste = 0 } } = this.duel;
+      if (aim === 'together' && pair.rating && haste + 1 > this.saved.valleys) {
+        this.saved.valleys = haste + 1;
+        save(this.saved);
+      }
       return this.enter('duel');
     }
     if (party) {
@@ -1063,15 +1068,19 @@ export class Game {
       this.sound.react(event);
       if (event.type === 'hit') this.buzz(true, player);
       if (event.type === 'delivered' && event.target.gold) {
-        const [a, b] = duel.racers.map(({ name }, i) => `${name} ${duel.flights[i]!.golds}`);
-        this.hud.spoken.textContent = `${duel.racers[player].name} was first. ${a}, ${b}.`;
+        const { name } = duel.racers[player];
+        const [a, b] = duel.racers.map((racer, i) => `${racer.name} ${duel.flights[i]!.golds}`);
+        const { shared, golds } = duel.pair;
+        this.hud.spoken.textContent = duel.aim === 'against' ? `${name} was first. ${a}, ${b}.` : duel.shared.has(event.target.id) ? `Both of you! ${shared} of ${golds}.` : `${name} is there. Now ${duel.racers[1 - player]!.name}!`;
       }
       this.sides.react(player, event, (x, y, s) => this.stage.project(x, y, s));
     }
     if (!duel.isOver) return;
     this.sound.react({ type: 'arrived' });
     this.wait = ENDING.arrived;
-    this.stage.celebrate(1, 3);
+    const { share, rating } = duel.pair;
+    if (duel.aim === 'against') this.stage.celebrate(1, 3);
+    else this.stage.celebrate(rating ? Math.max(share, RATING_STEPS[0]) : share, rating);
     this.enter('ending');
   }
 

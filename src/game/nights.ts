@@ -59,6 +59,8 @@ export interface Night {
   /** The magpie comes with stolen presents after this many metres, on an endless night again and again. */
   magpieAt?: number;
   /** Two sleighs at once: every house stands on the right half or in the middle, and nothing needs the whole valley. */
+  /** Together: the first valley is 0, and every step is faster. */
+  haste?: number;
   duel?: boolean;
   /** Headline after a night that ends a part of the story. */
   ending?: string;
