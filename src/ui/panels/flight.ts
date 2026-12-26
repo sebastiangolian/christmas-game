@@ -160,7 +160,7 @@ export const result = (night: Night, result: Result, details: ResultDetails): st
       ${details.offerGentle ? `<p>A gentle flight has five hearts, and Santa throws by himself.${details.gentleFirst && details.opensNext ? ' Its stars open the next night too.' : ''}</p>` : ''}
       ${newsLines(details.news)}
       <dl class="numbers">
-        <div ${details.newBest && !endless ? 'class="is-best"><dt>New best' : '><dt>Score'}</dt><dd>${number.format(result.score)}</dd>${!details.newBest && !endless && details.before.score > result.score ? `<dd class="was">Best ${number.format(details.before.score)}</dd>` : ''}</div>
+        <div ${details.newBest && !endless ? 'class="is-best"><dt>New best' : '><dt>Score'}</dt><dd>${number.format(result.score)}</dd>${!details.newBest && !endless && details.level !== 'gentle' && details.before.score > result.score ? `<dd class="was">Best ${number.format(details.before.score)}</dd>` : ''}</div>
         <div><dt>Presents</dt><dd>${result.delivered}/${result.targets}</dd></div>
         <div><dt>Perfect</dt><dd>${details.perfects}</dd></div>
         <div><dt>Best row</dt><dd>${details.bestCombo}</dd></div>

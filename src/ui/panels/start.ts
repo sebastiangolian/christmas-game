@@ -28,8 +28,8 @@ export const title = (saved: Saved, today: string): string => {
       <p class="lead">Fly low, line up the ring and drop every present down its chimney.</p>
       <button type="button" class="main-button" data-action="play" data-focus>${icons.play} Start flying</button>
       <div class="others">
-        ${Object.keys(nights).length ? '' : `<button type="button" data-action="child">${icons.gentle} Fly with a small child</button>`}
         ${totalStars(nights) ? todays(saved, today) : ''}
+        <button type="button" data-action="child">${icons.gentle} Fly with a small child</button>
         <button type="button" data-action="gather">${icons.people} ${evening ? `Go on together: ${escape(evening.players[evening.turn]!.name)}'s turn` : 'Play together'}</button>
         ${totalStars(nights) ? `<button type="button" data-action="wrap">${icons.gift} Give a flight</button>` : ''}
       </div>

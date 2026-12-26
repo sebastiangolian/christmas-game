@@ -2082,3 +2082,35 @@ test('how far Santa steers by himself is no record', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).distance)).toBe(1234);
 });
+
+test('the phone goes to a small child and comes back as it was', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+  await page.addInitScript(() => localStorage.getItem('starlight-sleigh') ?? localStorage.setItem('starlight-sleigh', '{"nights":{"hollow":{"rating":2,"score":9000}}}'));
+  await page.goto('/?test&quality=minimal');
+  // The grown-up flies first, and leaves a line behind.
+  const fly = () => page.evaluate(() => {
+    window.sleigh.auto = true;
+    for (let i = 0; i < 400 && window.sleigh.state !== 'result'; i++) window.sleigh.skip(0.5);
+    window.sleigh.auto = false;
+  });
+  await page.evaluate(() => window.sleigh.start('hollow'));
+  await fly();
+  await page.evaluate(() => (window.sleigh as unknown as { act(action: string): void }).act('title'));
+  await page.getByRole('button', { name: 'Fly with a small child' }).tap();
+  await expect(page.getByRole('button', { name: 'Gentle' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Snowy Hollow' }).tap();
+  await expect(page.locator('.hint')).toContainText('Drag anywhere to steer, or tap a chimney');
+  await expect(page.locator('.hud')).toHaveClass(/shows-hand/);
+  await expect(page.locator('.post')).toBeHidden();
+  await page.evaluate(() => window.sleigh.skip(12));
+  // Nobody tells a child how far behind it is.
+  await expect(page.locator('.lead-by')).toBeEmpty();
+  await fly();
+  await expect(page.getByRole('dialog')).toContainText('gentle flight');
+  await expect(page.locator('.was')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-sleigh')!).settings.level)).toBe('classic');
+  await page.evaluate(() => (window.sleigh as unknown as { act(action: string): void }).act('title'));
+  await page.getByRole('button', { name: 'Start flying' }).tap();
+  await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
+  await page.context().close();
+});
